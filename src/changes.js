@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 756, lines: ['Co-op: friends no longer freeze when the host switches tab or covers the window.', 'When it does lag, the top of the screen says so, and whose side it is.', 'A friend can plan ponds, open the market doors with E, and open Farm 101 (H).'] },
   { build: 755, lines: ['The pixel font is there from the first screen, not a moment after plain text.'] },
   { build: 754, lines: ['Farm 101 opens with What opens next: every unlock in order, how far along you', 'are, and what the rest need. H opens the book.', 'Online and freight has its own chapter: orders, reviews, the website, adverts,', 'regulars, the crane, the railway, trains, the road and the police.'] },
   { build: 753, lines: ['The race: the infield mown in stripes, and a new stamina panel with', 'PUSHING, COVER, SETTLED and BLOWN. Farm 101 explains every race word, number.', 'Garlic breath shows as green lines; a friend close by says phew and steps back.', 'Tipsy hits much harder, stronger drinks more so, and the world sways.', 'A land deed waits to be claimed. The ale flies into your pocket again.'] },

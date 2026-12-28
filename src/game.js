@@ -279,7 +279,7 @@ export class Game {
       if (this.cut || this.intro || this.arrive) { if (['escape', ' ', 'enter'].includes(k)) { e.preventDefault(); this.skipCut(this.arrive?.stage === 'join' ? null : 'arrival', () => this.endArrival()); } return; }   // the arrival: skip, nothing else
       if (/^(INPUT|TEXTAREA)$/.test(e.target?.tagName || '') && k !== 'escape') return;   // typing a label or a save: the keys are letters, not moves
       if (this.trip?.walk) { if (k === 'tab') { e.preventDefault(); this.spectate = this.coop?.nextWatch(this.spectate) ?? null; return; } if (!['m', 'p', 'escape'].includes(k)) return; }   // Build 289: on the walk: the map, the plan, the settings, a look at the farm
-      if (this.coop?.visiting && !['escape', 'm', 'i', 'n', 'e', 'p', 't', 'q', 'tab', 'w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k) && !/^[0-9]$/.test(k)) return;   // Build 281/285: on a friend's farm: E and P open things through the host
+      if (this.coop?.visiting && !(k === 'enter' && this.pondMode) && !['escape', 'm', 'i', 'n', 'e', 'p', 't', 'q', 'h', 'tab', 'w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k) && !/^[0-9]$/.test(k)) return;   // Build 281/285: on a friend's farm: E and P open things through the host
       if (k === 'q' && !e.repeat && !this.ui.openPanel && !this.trip && !this.sleeping) { if (this.coop?.visiting) this.coop.input('drop', { all: e.shiftKey }); else this.dropKey(e.shiftKey); return; }   // Build 318: drop what is in hand (Build 393: one at a time; Shift: the stack)
       if (this.coop?.visiting && !this.trip?.walk && (k === 'e' || (k === 'p' && !this.ui.openPanel))) { if (this.ui.openPanel) this.ui.closePanel(); else this.coop.input(k === 'e' ? 'e' : 'open', k === 'p' ? { m: 'openPlan' } : {}); return; }
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { e.preventDefault(); this.keys.add(k); if (!e.repeat && this.action && !this.coop?.visiting) { this.action = null; this.mouseHeld = false; this.dropAgain = false; this.coop?.markDirty(); } /* Build 464: a step mid-way stops the action, nothing done */ }
@@ -311,7 +311,7 @@ export class Game {
     window.addEventListener('beforeunload', () => this.save());
     document.addEventListener('visibilitychange', () => {   // the farm stands still while the tab is hidden; nothing catches up on return
       if (document.hidden) this.save(); else this.last = performance.now();
-      clearInterval(this.bgTimer); this.bgTimer = document.hidden ? setInterval(() => this.backTick(), 250) : null;   // Build 340: a host's farm goes on for the friends on it
+      clearInterval(this.bgTimer); this.bgTimer = document.hidden ? setInterval(() => this.backTick(), 250) : null; this.backWorker(document.hidden && this.coop?.role === 'host');   /* Build 756: at full pace */   // Build 340: a host's farm goes on for the friends on it
     });
   }
   // Press on a movable object: a short press uses it, holding lifts it. Everything else acts on press.
@@ -321,6 +321,7 @@ export class Game {
       if (on(this.hudRects?.sign)) return this.coop.input('open', { m: 'openProblems' }); if (on(this.hudRects?.money)) return this.coop.input('open', { m: 'openStats' });   // Build 285
       const hb = hotbarRects(this.vw, this.vh, this.state.inventory.slots.length), slot = hb.slots.findIndex(r => m.x >= r.x && m.x < r.x + r.w && m.y >= r.y && m.y < r.y + r.h);
       if (slot >= 0) { this.drag = { from: slot, x0: m.x, y0: m.y, moved: false }; return; }
+      if (this.pondMode && !this.state.market?.at) return this.markPond(this.mouse.tx, this.mouse.ty);   // Build 756
       return this.coop.input('down');
     }
     const hb = hotbarRects(this.vw, this.vh, this.state.inventory.slots.length), slot = hb.slots.findIndex(r => this.mouse.x >= r.x && this.mouse.x < r.x + r.w && this.mouse.y >= r.y && this.mouse.y < r.y + r.h);
@@ -695,8 +696,9 @@ export class Game {
     return best;
   }
   // Build 717: Pond plan, from the catalogue: the farm's owner marks tiles; Enter digs them tonight, paid by the tile
-  startPondPlan() { if (this.coop?.visiting || this.guest) { this.ui.toast('The farm\'s owner plans the ponds.', 'warn'); return; } if (this.state.market?.at) { this.ui.toast('Plan the pond at the farm.', 'warn'); return; } this.landMode = false; this.pondMode = true; this.pondMarks.clear(); }   /* 720: the banner says how, no toast over it */
-  digMarked() { const s = this.state, r = S.pondDig(s, [...this.pondMarks]); this.ui.toastRes(r); if (!r.ok) return; const first = [...this.pondMarks][0]; this.pondMode = false; this.pondMarks.clear(); this.sound.play('stake'); this.addFloat(r.float, first % s.world.w + 0.5, Math.floor(first / s.world.w), '#f6c453'); this.coop?.markDirty(); this.save(); }
+  markPond(tx, ty) { const s = this.state, i = ty * s.world.w + tx; if (this.pondMarks.has(i)) { this.pondMarks.delete(i); this.sound.play('move'); return; } const why = S.pondMarkWhy(s, tx, ty); if (why) { this.ui.toast(why, 'warn'); return; } this.pondMarks.add(i); this.sound.play('move'); }
+  startPondPlan() { if (this.guest) { this.ui.closePanel(); this.guest.link.send({ t: 'pond' }); return; }   /* Build 756: a guest marks it out on their own screen; the host digs it */ if (this.state.market?.at) { this.ui.toast('Plan the pond at the farm.', 'warn'); return; } this.landMode = false; this.pondMode = true; this.pondMarks.clear(); }   /* 720: the banner says how, no toast over it */
+  digMarked() { if (this.coop?.visiting) { this.coop.input('pond', { tiles: [...this.pondMarks] }); this.pondMode = false; this.pondMarks.clear(); return; } const s = this.state, r = S.pondDig(s, [...this.pondMarks]); this.ui.toastRes(r); if (!r.ok) return; const first = [...this.pondMarks][0]; this.pondMode = false; this.pondMarks.clear(); this.sound.play('stake'); this.addFloat(r.float, first % s.world.w + 0.5, Math.floor(first / s.world.w), '#f6c453'); this.coop?.markDirty(); this.save(); }
   // Build 718: which ponds have water going in (a fed inlet and room, or a drain letting it through), worked out once a second for the drawing
   pondFlowMap() { const d0 = dr => dr.length ? dr[0].y * this.state.world.w + dr[0].x : -1, k = Math.floor(performance.now() / 1000); if (this._pondFlow?.k === k && this._pondFlow.rev === this.state.pipeRev) return this._pondFlow; const s = this.state, pour = new Set(), drainOn = new Set(); for (const P of S.pondsOf(s)) { const Wt = S.pondWater(s, P), fedIn = S.pondInlets(s, P).some(q => q.fed), dr = S.pondDrains(s, P); const full = Wt.fill >= 0.999; if (fedIn && (!full || dr.length)) for (const i of P.tiles) pour.add(i); if (full && (fedIn || s.world.tiles[d0(dr)]?.obj?.over)) for (const d of dr) drainOn.add(d.y * s.world.w + d.x); } this._pondFlow = { k, rev: this.state.pipeRev, pour, drainOn }; return this._pondFlow; }
   // Build 723: the fish swimming, each at its own depth; where it swims is the drawing's (state.fish keeps only which pond it is in)
@@ -771,7 +773,7 @@ export class Game {
   click() {
     const s = this.state, { tx, ty } = this.mouse;
     if (this.action || this.sleeping || this.ui.openPanel) return;
-    if (this.pondMode && !s.market?.at) { const i = ty * s.world.w + tx; if (this.pondMarks.has(i)) { this.pondMarks.delete(i); this.sound.play('move'); return; } const why = S.pondMarkWhy(s, tx, ty); if (why) { this.ui.toast(why, 'warn'); return; } this.pondMarks.add(i); this.sound.play('move'); return; }   // Build 717: a click marks a tile, again unmarks it
+    if (this.pondMode && !this.guest && !s.market?.at) { this.markPond(tx, ty); return; }   // Build 717: a click marks a tile, again unmarks it
     if (tileAt(s.world, tx, ty)?.t === 'pond' && !s.carrying && !s.market?.at && !(this.hotbarItem()?.kind === 'tool' && this.hotbarItem()?.tool === 'can') && this.hotbarItem()?.kind !== 'pondmat') { this.ui.openPond(tx, ty); return; }   // Build 723: the pond's panel
     if (this.landMode && !s.market?.at && buyableChunks(s.world).some(q => { const c = chunkOfTile(tx, ty); return q.cx === c.cx && q.cy === c.cy; })) {   // claim a highlighted plot with a deed; Build 236: a click anywhere else works as usual
       const c = chunkOfTile(tx, ty), r = S.claimLand(s, c.cx, c.cy);
@@ -1346,6 +1348,12 @@ export class Game {
   }
   // Build 340: a host with friends on the farm, the tab hidden: no frames come, so the farm and the walk are run from a timer
   // (the browser slows it to about once a second), in tenths of a second as the frames would, and the farm sent on
+  // Build 756 (Cillian: friends froze): a hidden tab's own timers are slowed to about one a second, so everything a friend did
+  // waited for it; a worker's timer is not, so it keeps the pace. The plain timer stays, for a browser that allows no worker
+  backWorker(on) {
+    if (on && !this.bgWork) { try { const url = URL.createObjectURL(new Blob(['let t; onmessage = e => { clearInterval(t); if (e.data) t = setInterval(() => postMessage(0), 50); };'], { type: 'text/javascript' })); this.bgWork = new Worker(url); URL.revokeObjectURL(url); this.bgWork.onmessage = () => this.backTick(); } catch { this.bgWork = null; } }
+    this.bgWork?.postMessage(on ? 1 : 0);
+  }
   backTick() {
     if (!document.hidden || this.coop?.role !== 'host' || !this.coop.together || this.title) return;
     const now = performance.now(), gap = Math.min(60, (now - this.last) / 1000); this.last = now;
@@ -3221,7 +3229,7 @@ export class Game {
   // Build 143: walk into the door (or up the stairs) and you go: you walk on into it, smaller and darker as you go; the
   // dark, the place's name; then you come out at the other end, growing back to your size as you step off.
   useStairs(dir) {
-    if (this.guest) return;
+    if (this.guest) { this.guest.link.send({ t: 'door', dir }); return; }   // Build 756: E at a door did nothing for a guest: their screen walks them in
     if (this.stairs || this.travelling || this.sleeping) return;
     if (this.coop?.visiting && (this.state.riding || this.coop.self?.ride) && this.state.market?.at) { this.ui.toast('Get off her first: E, and she waits in the square'); return; }   // Build 701 (Cillian: into the racecourse on horseback, a guest was stuck in the middle of the square)
     if (this.coop?.visiting) { const no = this.doorNo(dir); if (no) { const now = performance.now(); if (!(this.shutToast > now - 2500)) { this.shutToast = now; this.ui.toast(no, 'warn'); } return; } }   /* Build 750: a guest is turned away before the walk, not after it in the dark (Cillian: the cellar and the fish market) */

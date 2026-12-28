@@ -1288,6 +1288,11 @@ export class UI {
     card.style.left = (x + 24 + cw <= gw - 8 ? x + 24 : Math.max(8, x - 24 - cw)) + 'px'; card.style.top = Math.min(gh - ch - 8, Math.max(8, y - 12)) + 'px';
   }
   // the line under the screen while a farm is shared or visited
+  // Build 756: what is slowing you, at the top of the screen: the link, the other side, or this computer
+  lagChip(L) {
+    let b = document.getElementById('lag-chip'); if (!L) { b?.remove(); return; }
+    if (!b) { b = el('div'); b.id = 'lag-chip'; document.getElementById('game').appendChild(b); } b.className = L.k; b.innerHTML = `<i></i><b>${esc(L.t)}</b><span>${esc(L.s)}</span>`;
+  }
   coopBanner() {
     const C = this.game.coop; let b = document.getElementById('coop-banner');
     const txt = C?.visiting ? `On ${esc(C.host)}'s farm · Esc, then Co-op, to leave` : C?.role === 'host' && C.guests.length && !this.game.title ? `Playing with ${C.guests.map(l => esc(l.name || 'a friend')).join(', ')}` : '';

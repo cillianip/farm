@@ -1253,3 +1253,8 @@ button:active:not(:disabled) { transform: translate(2px, 2px); box-shadow: none;
 .up-text { flex: 1; min-width: 0; font-family: "VT323", monospace; font-size: 25px; line-height: 1; color: #5a4632; } .up-text b { color: var(--ink); font-weight: normal; margin-right: 12px; } .up-text span { color: #7a6340; } .up-text p { margin: 3px 0 0; }
 .up-step.done .up-text span { display: none; } .up-step.done .up-text p { display: none; } .up-step.later { opacity: .68; } .up-step.next { background: #fdeec4; }
 .up-bar { display: flex; align-items: center; gap: 10px; margin-top: 6px; } .up-bar > div { flex: 1; height: 10px; border: 2px solid var(--ink); background: #fff8e6; } .up-bar > div > i { display: block; height: 100%; background: #5fa14a; } .up-bar small { font-family: "Press Start 2P", monospace; font-size: 8px; }
+
+/* Build 756: lag, said: over everything, so a freeze explains itself */
+#lag-chip { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); z-index: 60; display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: #3b2314; color: #f5e6c3; border: 2px solid #f6c453; font-size: 10px; white-space: nowrap; pointer-events: none; }
+#lag-chip.lost { border-color: #e2583a; } #lag-chip i { width: 10px; height: 10px; background: #f6c453; } #lag-chip.lost i { background: #e2583a; animation: lagblink 0.8s steps(2) infinite; } #lag-chip b { font-weight: normal; } #lag-chip span { color: #d3b98a; font-size: 8px; }
+@keyframes lagblink { 50% { opacity: .25; } }

@@ -22,7 +22,8 @@ const money = v => v >= 1000 && v % 1000 === 0 ? `$${v / 1000}K` : `$${v}`;   /*
 
 let passed = 0, failed = 0;
 const TIMES = [], FULL = !!process.env.FULL;   // Build 228: FULL=1 runs the long checks in full (every old save played, every sample)
- async function test(name, fn) { if (process.env.ONLY && !name.includes(process.env.ONLY)) return; const t0 = Date.now(); try { await fn(); passed++; console.log('  ✓', name); } catch (e) { failed++; console.log('  ✗', name, '\n    ', e.message, process.env.STACK ? e.stack : ''); } TIMES.push([Date.now() - t0, name]); }
+ let testN = 0; const [SH, SHN] = (process.env.SHARD || '0/1').split('/').map(Number);   // Build 756: SHARD=0/4 … 3/4: every fourth test, so four run at once
+async function test(name, fn) { if (process.env.ONLY && !name.includes(process.env.ONLY)) return; if (testN++ % SHN !== SH) return; const t0 = Date.now(); try { await fn(); passed++; console.log('  ✓', name); } catch (e) { failed++; console.log('  ✗', name, '\n    ', e.message, process.env.STACK ? e.stack : ''); } TIMES.push([Date.now() - t0, name]); }
 const byName = (s, n) => Object.values(s.species).find(sp => sp.name === n);
 const wet = (s, t) => { t.moisture = 60; };
 const arm = s => { S.takeTools(s); S.fillCan(s); addItem(s.inventory, { kind: 'seed', species: byName(s, 'Carrot').id, qty: 5 }); addItem(s.inventory, { kind: 'seed', species: byName(s, 'Turnip').id, qty: 4 }); return s; };
@@ -5512,6 +5513,14 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const CH = await import('../src/cheese.js'); assert.equal(CH.cropTint({ hue1: 2, sat1: 0.9, light1: 0.45 }), 'hsl(2, 86%, 44%)');
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
+});
+await test('Build 756: lag says whose it is; a hidden host keeps its pace; a guest may plan ponds, use E at a door and H', async () => {
+  const fs = await import('node:fs'), g = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8'), co = fs.readFileSync(new URL('../src/coop.js', import.meta.url), 'utf8'), said = [], sent = [];
+  const at = co.indexOf('  health(now) {'), C = new Function(`return { ${co.slice(at, co.indexOf('\n  }\n', at) + 4)} }`)(), link   /* the method alone: the module needs a page */ = { state: 'open', name: 'Ann', C: {}, send: m => sent.push(m) }; Object.assign(C, { game: { title: null, perf: { fps: 60 } }, ui: { lagChip: L => said.push(L) }, links: [link], role: 'guest', host: 'Bo' });
+  Object.assign(C, { visiting: true, phase: 'play', guests: [] }); C.heard = 1000; for (let t = 1000; t <= 1700; t += 100) C.health(t); assert.equal(C.lag ?? null, null, 'a short gap is nothing');
+  for (let t = 1800; t <= 3000; t += 100) C.health(t); assert.ok(sent.some(m => m.t === 'ping')); assert.equal(C.lag.t, 'Connection lag'); assert.ok(/Bo's game/.test(C.lag.s)); C.heard = 3000; C.health(3300); assert.equal(C.lag, null, 'heard again: gone');
+  C.heard = 3300; C.health(9000); C.health(9300); assert.equal(C.lag, null, 'this page stood still: not the link'); C.rtt = 500; C.heard = 9500; C.health(9600); assert.equal(C.lag.t, 'Slow connection'); C.rtt = 50; C.game.perf.fps = 12; for (let t = 9700; t < 13000; t += 260) { C.heard = t; C.health(t); } assert.equal(C.lag.t, 'This computer is slow');
+  assert.ok(g.includes('new Worker(url)') && g.includes("this.backWorker(document.hidden && this.coop?.role === 'host')")); assert.ok(g.includes("'q', 'h', 'tab'") && g.includes("this.guest.link.send({ t: 'door', dir })") && !g.includes('owner plans the ponds'));
 });
 await test('Build 755: both fonts are in before the first screen, three seconds at most', async () => {
   const fs = await import('node:fs'), rd = f => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8'), ix = rd('index.html'), mn = rd('src/main.js'), css = rd('style.css');

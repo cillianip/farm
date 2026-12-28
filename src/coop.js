@@ -229,6 +229,7 @@ export class Coop {
       else if (m.k === 'e') { g.aimHit(); g.interactKey(); }
       else if (m.k === 'drop') g.dropKey(m.all !== false);   // Build 318: Q   // Build 285: E opens what they stand by
       else if (m.k === 'stairs' && typeof m.dir === 'string') g.guestStairs(m.dir);
+      else if (m.k === 'pond' && Array.isArray(m.tiles)) { const r = S.pondDig(g.state, m.tiles.slice(0, 400)); g.ui.toastRes(r); if (r.ok) { const i = m.tiles[0] | 0, w = g.state.world.w; g.addFloat(r.float, i % w + 0.5, Math.floor(i / w), '#f6c453'); this.dirty = true; } }   // Build 756: a guest's pond, marked on their screen
       else if (m.k === 'land') g.landMode = false;   // Build 291: Esc: the deed kept for later   // Build 289: through a door at the market
       else if (m.k === 'open' && ['openProblems', 'openStats', 'openPlan', 'openCourse', 'openBookie', 'openSnacks'].includes(m.m)) g.ui[m.m]();   // Build 480: the racecourse's office for a guest
       else if (m.k === 'snow') { let r = { ok: false, msg: '' }; g.asGuest(C, () => { r = S.throwSnowball(g.state, C.g.selected | 0); }); if (r.msg) C.link.send({ t: 'toast', msg: r.msg }); if (r.ok) { const a = [C.player.x, C.player.y - 0.6, +m.x || 0, +m.y || 0]; g.snowAt(...a); this.shareSnow(a); } }   // Build 644: a guest's snowball
@@ -413,6 +414,7 @@ export class Coop {
   }
   freeSlot() { for (let k = 1; k < this.max; k++) if (!this.guests.some(l => l.slot === k)) return k; return -1; }
   hostMsg(m, l) {
+    l.heard = performance.now(); if (m.t === 'ping') { l.send({ t: 'pong', at: m.at }); return; } if (m.t === 'pong') { l.rtt = l.heard - m.at; return; }   // Build 756
     if (m.t === 'bye') { l.bye = true; return; }   // Build 317: they meant to go
     if (m.t === 'needfull') { l.needFull = true; this.dirty = true; return; }   // Build 746: a guest's copy went astray: the whole farm next
     if (m.t === 'rpos' && m.R) { const C = l.C; this.view = { R: m.R, at: performance.now() }; for (const q of this.links) if (q !== l) q.send({ t: 'rpos', R: m.R }); if (C) this.dirty = true; return; }   // Build 484: a guest's race, for every stand
@@ -450,9 +452,23 @@ export class Coop {
     if (this.pick === 'new' || !g.title?.hasSave) { this.fresh = true; g.startNewFarm(name || g.state.player.name || 'Farmer', this.newSlot ?? undefined); } else g.continueFarm();   // Build 313: in the slot the host chose
     this.ui.closePanel();
   }
+  // Build 756 (Cillian: a freeze should say it is lag, and whose): the two sides ping each other every two seconds, and note when
+  // they last heard anything (the host speaks 15 times a second). `lag` is what to say, or null: the other side silent, this
+  // computer too slow to keep up, or a slow road between. A stretch when this page itself stood still is not the link's
+  health(now) {
+    const still = now - (this.healthAt || now) > 700; this.healthAt = now; const g = this.game, host = this.role === 'host', on = this.phase === 'play' && (host ? this.guests.length > 0 : !!this.visiting);
+    if (!on) { this.heard = null; if (this.lag) { this.lag = null; this.ui.lagChip?.(null); } return; }
+    if (still) { this.heard = now; for (const l of this.links) l.heard = now; }
+    if (now - (this.pingAt || 0) > 2000) { this.pingAt = now; for (const l of host ? this.guests : this.links) l.send({ t: 'ping', at: now }); }
+    if (now - (this.lagAt || 0) < 250) return; this.lagAt = now; let L = null; const fps = g.perf?.fps || 60; this.slowN = fps < 20 ? (this.slowN || 0) + 1 : 0;
+    if (host) { const q = this.guests.filter(l => l.heard && now - l.heard > 4000).sort((a, b) => a.heard - b.heard)[0]; if (q) L = { k: 'lost', t: `${q.name || 'A friend'} is not answering`, s: `${Math.round((now - q.heard) / 1000)} s: their link, or their tab is hidden` }; }
+    else { const gap = this.heard ? now - this.heard : 0; if (gap > 800) L = { k: 'lost', t: 'Connection lag', s: `Waiting for ${this.host}'s game: ${(gap / 1000).toFixed(gap < 10000 ? 1 : 0)} s` }; else if (this.rtt > 350) L = { k: 'slow', t: 'Slow connection', s: `${Math.round(this.rtt)} ms there and back` }; }
+    if (!L && this.slowN > 8) L = { k: 'slow', t: 'This computer is slow', s: `${fps} frames a second` };
+    if (JSON.stringify(L) !== JSON.stringify(this.lag)) { this.lag = L; this.ui.lagChip?.(L); }
+  }
   // every frame: the host sends where everyone is often and the whole farm now and then; a guest sends where they are
   tick(now, dt = 0) {
-    this.glide(dt);
+    this.glide(dt); this.health(now);
     if (this.role === 'host') {
       const G = this.guests; if (!G.length) { delete this.game.state.company; this.sentPhase = this.phase; return; }
       const ph = this.phase;
@@ -531,6 +547,7 @@ export class Coop {
     this.say('guest', 'wait', 'Sent. Waiting for the host: a few seconds, usually.'); return code;
   }
   async guestMsg(m) {
+    this.heard = performance.now(); if (m.t === 'ping') { this.links[0]?.send({ t: 'pong', at: m.at }); return; } if (m.t === 'pong') { this.rtt = this.heard - m.at; return; }   // Build 756
     if (m.t === 'bye') { this.byeFrom = true; return; }   // Build 317: the host closed the game on purpose
     if (m.t === 'welcome') { this.host = m.host || 'the host'; this.hostBuild = m.build; this.slot = m.slot || 1; this.look = normLook(m.look); this.role = 'guest'; this.say('guest', 'ok', `Linked to ${this.host}'s game`); return; }
     if (m.t === 'old') { this.old = m.build; return; }
@@ -552,6 +569,8 @@ export class Coop {
     if (m.t === 'mk') { const mk = this.game.state.market; if (this.visiting && mk) Object.assign(mk, { npcs: m.npcs || [], haggle: m.haggle || null, open: !!m.open, counter: m.counter || mk.counter }); return; }
     if (m.t === 'trip') { if (!this.visiting) return; const g = this.game; g.ui.closePanel(); g.ui.hideHover?.(); g.travelling = true; g.spectate = null; g.trip = { t: 0, dest: m.dest, walk: m.secs, remote: true, moved: false, at: performance.now() }; return; }
     if (m.t === 'nudge') { if (this.visiting) this.game.nudgeMe(+m.dx || 0, +m.dy || 0); return; }   // Build 753: a friend's garlic breath
+    if (m.t === 'door') { if (this.visiting && typeof m.dir === 'string') this.game.useStairs(m.dir); return; }   // Build 756: E at a door
+    if (m.t === 'pond') { if (this.visiting) this.game.startPondPlan(); return; }   // Build 756
     if (m.t === 'stairsNo') { const g = this.game, st = g.stairs; if (st?.remote && !st.landed) { Object.assign(g.state.player, st.start); g.stairs = null; g.playerFx = null; } return; }   // Build 750: the host said no at the door
     if (m.t === 'place') { if (!this.visiting) return; const g = this.game, s = g.state, p = s.player; this.place = m.place; const mk = M.ensureMarket(s); Object.assign(mk, m.place); Object.assign(p, { x: m.x, y: m.y, dir: m.dir || p.dir, sit: null }); const st = g.stairs; if (st?.remote && st.done && !st.landed) { st.landed = true; st.to = { x: m.x, y: m.y }; st.from = { x: m.x, y: m.y + (m.dir === 'up' ? 0.9 : -0.9) }; Object.assign(p, st.from); } g.cam && g.followCam(s); if (g.trip?.remote) { g.trip.landed = true; if (g.trip.t < g.trip.walk - 0.45) g.trip.t = g.trip.walk - 0.45; } return; }   // Build 343: a guest through a door comes out of the dark walking in from it
     if (m.t === 'pos') { const p = this.game.state.player; if (this.visiting) Object.assign(p, { x: m.x, y: m.y, dir: m.dir || p.dir }); return; }
