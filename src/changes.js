@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 772, lines: ['The forest has birches, spruces, pines and a few willows now.', 'Co-op: friends can work while the host watches the podium or a building go up.', 'Co-op: picking a pocket and clicking at once no longer stops the stroke.'] },
   { build: 771, lines: ['A tree with more fruit than you have room for can be picked now:', 'you take what fits, the rest stays on the tree.'] },
   { build: 770, lines: ['Every crop now stays inside its own bed: no leaves or roots over the edge.', 'The breeding bench keeps one shape: nothing moves as you point or click.', 'Pie machines count pies, not bags.'] },
   { build: 769, lines: ['Co-op: hoe, water, plant and pick show at once on your own screen,', 'without waiting for the host.', 'A quick second press is no longer lost when the connection is slow.'] },

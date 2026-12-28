@@ -1,6 +1,7 @@
 // Browser glue: input, camera, the render loop and the world drawing. Rules live in sim.js.
 import { outNow, titleOf, standPic } from './dealer.js';   // Build 763
 import { realCanvas } from './render/offer.js';
+import { woodSprite, treeKind } from './render/woods.js';   // Build 772
 import { drawEasel, easelIcon, EASEL_W, EASEL_H } from './render/easel.js';   // Build 768
 import { CONFIG } from './config.js';
 import { festive } from './festive.js';   // Build 622
@@ -1384,7 +1385,7 @@ export class Game {
   }
   update(dt, now) {
     const s = this.state;
-    if (this.jail || this.station || this.drive || this.trainCut || this.race) this.runBehind(dt);   // Build 381: in co-op the farm goes on meanwhile
+    if (this.jail || this.station || this.drive || this.trainCut || this.race || this.podium) this.runBehind(dt);   /* 772: the podium too: friends' work stood still while the host watched it */   // Build 381: in co-op the farm goes on meanwhile
     if (this.podium) { const C = this.podium; C.t = (performance.now() - C.at) / 1000; if (C.t > PODIUM_LEN || (C.skip && C.t > 1.5)) this.endPodium(); return; }   // Build 542
     if (this.trainCut) { const C = this.trainCut; C.t = (performance.now() - C.at) / 1000; if (C.t > 9.5) this.endTrainCut(); else if (C.skip && C.t > 1) { C.skip = false; this.skipCut('train', () => this.endTrainCut()); } this.ui.renderGuide(); return; }   // Build 386 (387: a vote in co-op)
     if (this.jail) { this.ui.renderGuide(); this.sceneLoops(dt, 'jail'); return this.updateJail(dt); }   // Build 375
@@ -1407,7 +1408,7 @@ export class Game {
     document.getElementById('game')?.classList.toggle('walking', !!this.trip?.walk);   // Build 289: no co-op line over the road
     if (this.stairs) this.updateStairs(dt);
     if (this.kcut) {   // Build 243: the kitchen going up: no time passes; the view eases over to it
-      this.updateKitchenCut(dt);
+      this.updateKitchenCut(dt); this.coop?.guestTicks(dt);   /* 772: friends' hands go on */
       if (this.kcut) { const K = this.kcut.K, ww = s.world.w * T, wh = FARM_H * T, k = Math.min(1, this.kcut.t / 1.2), e = k * k * (3 - 2 * k), hx = Math.max(0, Math.min(ww - this.vw, (K.x + K.w / 2) * T - this.vw / 2)), hy = Math.max(0, Math.min(wh - this.vh, (K.y + K.h / 2) * T - this.vh / 2)); this.cam.x = this.kcut.cam0.x + (hx - this.kcut.cam0.x) * e; this.cam.y = this.kcut.cam0.y + (hy - this.kcut.cam0.y) * e; }
       this.hit = null; return;
     }
@@ -1980,9 +1981,9 @@ export class Game {
         }
       }
       { const dc = !tree && !t.kfloor && !(w.warehouse && (inWarehouse(x, y) || (w.coldroom && inColdRoom(x, y)) || (whDockAt(x, y) && S.whDockOn(s, whDockAt(x, y))))) && decorAt(w, x, y); if (dc) ctx.drawImage(seasonal(se => decorSprite(dc.kind, dc.v, se), look), sx, sy, T, T); }   // weeds, flowers, mushrooms, stones: plain grass only
-      if (tree && !oakTile(x, y)) drawables.push({ y: y + 1 + t.jy / 16, draw: () => { const im = seasonal(se => treeSprite(t.v, se), look), u = CONFIG.scale, X = sx - 2 * u + t.jx * u, Y = sy - T + t.jy * u, sw = Math.round(Math.sin(now / 1400 + x * 1.3 + y * 0.7) * (0.75 + this.windNow * 1.4)) * u;   /* Build 750: never still: a slow pixel each way on a calm day, more in a wind */   /* Build 690: the crown sways with the wind, the trunk stays */
+      if (tree && !oakTile(x, y)) drawables.push({ y: y + 1 + t.jy / 16, draw: () => { const wk = treeKind(x, y), im = seasonal(se => wk ? woodSprite(wk, t.v, se) : treeSprite(t.v, se), look), u = CONFIG.scale, X = sx - 2 * u + t.jx * u, Y = sy - T + t.jy * u, sw = Math.round(Math.sin(now / 1400 + x * 1.3 + y * 0.7) * (0.75 + this.windNow * 1.4)) * u;   /* Build 750: never still: a slow pixel each way on a calm day, more in a wind */   /* Build 690: the crown sways with the wind, the trunk stays */
         if (!sw) ctx.drawImage(im, X, Y, 20 * u, 32 * u); else { ctx.drawImage(im, 0, 0, 20, 21, X + sw, Y, 20 * u, 21 * u); ctx.drawImage(im, 0, 21, 20, 11, X, Y + 21 * u, 20 * u, 11 * u); } } });
-      if (tree && autumn && (x * 7 + y * 13) % 9 === 0) leafTrees.push([x, y]);
+      if (tree && autumn && (x * 7 + y * 13) % 9 === 0 && !['spruce', 'pine'].includes(treeKind(x, y))) leafTrees.push([x, y]);
       if (t.obj?.kind === 'sprinkler') { const on = (t.obj.sprayUntil || 0) > s.minutes, head = sprinklerSprite(t.obj.level || 0, on ? 1 + Math.floor(now / 160) % 2 : 0);
         if (S.isTower(t)) {   // Build 89: the picker and planter stacked on its post, the sprinkler's head on top
           const u = CONFIG.scale, top = sy + T - 28 * u, pk = S.stackedOf(t, 'picker'), pl = S.stackedOf(t, 'planter'), st = t.stack;
@@ -3629,7 +3630,7 @@ export class Game {
     const Ce = MARKET.cellar, inGap = (x, y) => x >= Ce.x && x < Ce.x + Ce.w && y >= Ce.y - 1 && y <= Ce.y + Ce.h;   // Build 138: the trees part for the cellar's mound
     for (let x = 20; x < 22; x++) ctx.drawImage(trackTile((x + 6) % 3), x * T - cx, (Ce.y + Ce.h) * T - cy, T, T);   // a path round to it
     drawables.push({ y: Ce.y + Ce.h, draw: () => { ctx.drawImage(cellarEntranceSprite(), Ce.x * T - cx, (Ce.y + Ce.h) * T - cy - 36 * u, 32 * u, 36 * u); } });   // Build 143: its name on a plank over the arch
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if ((y <= 1 || y >= H - 1 || x === 0 || x === W - 1 || (x === MARKET.gap.x && (y < MARKET.gap.y0 || y > MARKET.gap.y1))) && !(y >= H - 1 && x >= G.x && x < G.x + G.w) && !inGap(x, y)) { const v = (x * 7 + y * 13) % 3; drawables.push({ y: y + 1, draw: () => ctx.drawImage(treeSprite(v), x * T - cx - 2 * u, y * T - cy - T, 20 * u, 32 * u) }); }
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if ((y <= 1 || y >= H - 1 || x === 0 || x === W - 1 || (x === MARKET.gap.x && (y < MARKET.gap.y0 || y > MARKET.gap.y1))) && !(y >= H - 1 && x >= G.x && x < G.x + G.w) && !inGap(x, y)) { const v = (x * 7 + y * 13) % 3; const wk = treeKind(x + 10, y + 3); drawables.push({ y: y + 1, draw: () => ctx.drawImage(wk ? woodSprite(wk, v) : treeSprite(v), x * T - cx - 2 * u, y * T - cy - T, 20 * u, 32 * u) }); }
     for (const st of Object.values(MARKET.stalls)) {
       const sx = st.x * T - cx;
       if (st.key === 'yours') {

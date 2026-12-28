@@ -6116,7 +6116,7 @@ await test('Build 692: the places\' own sound: wind, birds, crickets, drip, tyre
 });
 await test('Build 691: the horse\'s swish, autumn leaves, the flock, lit windows, fireflies', async () => {
   const fs = await import('node:fs'), gm = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8'), sp = fs.readFileSync(new URL('../src/render/sprites.js', import.meta.url), 'utf8');
-  for (const k of ['/* Build 691: a swish of the tail while she stands */', '/* Build 691: autumn leaves drift down from the trees */', '/* Build 691: a small flock crosses on a fair day */', '/* Build 691: the farmhouse\'s windows lit at night */', '/* Build 691: fireflies on a summer night */', 'if (tree && autumn && (x * 7 + y * 13) % 9 === 0) leafTrees.push([x, y]);', 'for (let q = 0; q < 36; q++) {', 'F.at = now + 120000 + Math.random() * 120000;']) assert.ok(gm.includes(k), k);
+  for (const k of ['/* Build 691: a swish of the tail while she stands */', '/* Build 691: autumn leaves drift down from the trees */', '/* Build 691: a small flock crosses on a fair day */', '/* Build 691: the farmhouse\'s windows lit at night */', '/* Build 691: fireflies on a summer night */', 'if (tree && autumn && (x * 7 + y * 13) % 9 === 0 && ![\'spruce\', \'pine\'].includes(treeKind(x, y))) leafTrees.push([x, y]);', 'for (let q = 0; q < 36; q++) {', 'F.at = now + 120000 + Math.random() * 120000;']) assert.ok(gm.includes(k), k);
   assert.ok(sp.includes('const horseSwish = m =>') && sp.includes("frame === 4 ? horseSwish(HORSE_MAP[0])"), 'the swish frame');
 });
 await test('Build 690: the day\'s wind, swaying crowns, leaning crops, chimney smoke, dust off dry ground', async () => {
@@ -7535,6 +7535,13 @@ await test('Build 771: a tree with more fruit than there is room for is picked f
   r = S.useItem(s, 3, X, Y); assert.ok(!r.ok, 'no room at all'); assert.equal(t.crop.left.qty, 8); s.inventory.slots[3] = null; const back = JSON.parse(JSON.stringify(t.crop)); assert.equal(back.left.qty, 8, 'kept in a save');
   r = S.useItem(s, 3, X, Y); assert.ok(r.ok, r.msg); assert.equal(held(ch.id), 12 + 8); assert.ok(!t.crop.left && t.crop.growth < 100, 'picked clean, it grows again'); assert.equal(t.crop.harvests, 1);
   S.unlinkParts?.(s, X, Y, t.crop); t.crop = crop(be); s.inventory.slots = [0, 1, 2, 3, 4].map(() => ({ kind: 'crop', species: pr.id, q: 0, qty: 12 })); s.inventory.slots[0] = { kind: 'crop', species: be.id, q: S.harvestYield(s, structuredClone(t), X, Y).q, qty: 10 }; r = S.useItem(s, -1, X, Y); assert.ok(!r.ok && !t.crop.left, 'a single bed is all or none');
+});
+await test('Build 772: the forest has five kinds of tree, standing in stands, the same ones every time; friends\' work goes on behind the host\'s scenes; an old message never changes the pocket in hand', async () => {
+  const fs = await import('node:fs'), W = await import('../src/render/woods.js'), n = { round: 0 }; assert.deepEqual(W.WOOD_KINDS, ['birch', 'spruce', 'pine', 'willow']); let same = 0, all = 0;
+  for (let y = 0; y < 60; y++) for (let x = 0; x < 80; x++) { const k = W.treeKind(x, y) || 'round'; assert.equal(W.treeKind(x, y) || 'round', k); n[k] = (n[k] || 0) + 1; if (k === 'spruce') { all++; if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => W.treeKind(x + a, y + b) === 'spruce')) same++; } }
+  for (const k of W.WOOD_KINDS) assert.ok(n[k] > 40, `${k} ${n[k]}`); assert.ok(n.round > 4800 * 0.45, 'most stay round'); assert.ok(same / all > 0.9, 'spruces stand together');
+  const g = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8'), c = fs.readFileSync(new URL('../src/coop.js', import.meta.url), 'utf8'), up = g.slice(g.indexOf('  update(dt, now) {'));
+  assert.ok(up.indexOf('this.podium) this.runBehind(dt)') > 0 && up.indexOf('this.podium) this.runBehind(dt)') < up.indexOf('if (this.podium) {'), 'the podium'); assert.ok(g.includes('this.updateKitchenCut(dt); this.coop?.guestTicks(dt);'), 'the kitchen going up'); assert.ok(c.includes('if (m.sel != null && !((C.pressN || 0) > (m.pn ?? Infinity))) C.g.selected'), 'the pocket');
 });
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
