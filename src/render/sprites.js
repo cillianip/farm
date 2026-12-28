@@ -2167,6 +2167,10 @@ function stallXmas(P, w, rail, hem = null) {
   if (hem != null) for (let x = 2, i = 0; x < w; x += 4, i++) P.px(x, hem + 2, LIGHTS[i % LIGHTS.length]);
 }
 // Build 624: a red hat with a white brim and a pom, 8×6, laid over a figure's head at Christmas
+// Build 757: the town's notice board: a roofed board on two posts, papers pinned to it
+export const townBoardSprite = () => sprite('townboard', 36, 32, P => { P.rect(2, 31, 32, 1, 'rgba(20,12,6,0.25)'); for (const x of [4, 29]) { P.rect(x, 17, 3, 14, '#5a3a1e'); P.rect(x, 17, 1, 14, '#8a5a2e'); }
+  P.rect(1, 3, 34, 18, '#3b2314'); P.rect(2, 4, 32, 16, '#8a5a2e'); P.rect(4, 6, 28, 12, '#c99a66'); P.rect(4, 6, 28, 1, '#a87c4c'); P.rect(0, 0, 36, 3, '#5a3a1e'); P.rect(0, 0, 36, 1, '#a0693a'); P.rect(0, 3, 36, 1, '#2f1d10');
+  for (const [a, b, w, h, c] of [[6, 7, 9, 10, '#fbf1d6'], [17, 7, 6, 6, '#f1e2c4'], [25, 8, 6, 8, '#fbf1d6'], [18, 14, 5, 3, '#fbf1d6']]) { P.rect(a, b, w, h, c); P.rect(a, b + h - 1, w, 1, '#d9c39a'); for (let q = 3; q < h - 1; q += 2) P.rect(a + 1, b + q, w - 2, 1, '#b7a27a'); P.px(a + (w >> 1), b, '#c43a1c'); } });
 export const santaHatSprite = () => sprite('santahat', 8, 6, P => { const red = '#d9342b', redLo = '#a8231c', white = '#fbfbfb'; P.rect(1, 3, 6, 2, red); P.rect(2, 2, 4, 1, red); P.rect(3, 1, 2, 1, red); P.px(4, 0, redLo); P.px(5, 0, white); P.px(6, 1, white); P.rect(0, 5, 8, 1, white); P.px(1, 3, redLo); P.px(1, 4, redLo); });
 // Build 120: the market's other stalls. Awning colours by variant (0 yours, 1 seeds, 2 hardware, 3 bakery, 4 flowers,
 // 5 dairy, 6 honey) and the goods set out on a counter whose top is at row y0.

@@ -9,6 +9,8 @@ import { salePrice, breedCost, seedBookBonus, formatMoney, dryHours, SELLABLE, l
 import { makeCompost } from './fertiliser.js';
 import { deliverOrders, collectParcels, parcelMine } from './catalog.js';
 import * as M from './market.js';
+import { loseName } from './known.js';
+export * from './known.js';   // Build 757
 import { loanRate, bankNight, creditMove, creditWord } from './bank.js';
 import { exNight, exClock } from './stocks.js';
 import * as HL from './hall.js';
@@ -3286,7 +3288,7 @@ export function sleep(state, opts = {}) {
       if (Lo.owed <= 0) { state.loan = null; report.loan.paid = true; creditMove(state, LC.credit.paid); }
     }
     if (late) {
-      if (!Lo.late) { Lo.late = true; const fee = Math.round(Lo.owed * LC.lateFee * 100) / 100; Lo.owed = Math.round((Lo.owed + fee) * 100) / 100; report.loan.fee = fee; report.loan.credit = creditMove(state, LC.credit.late); if (state.market) state.market.rep = Math.max(0, (state.market.rep || 0) - LC.credit.stallHit); }   // Build 240: word gets round the square too
+      if (!Lo.late) { Lo.late = true; const fee = Math.round(Lo.owed * LC.lateFee * 100) / 100; Lo.owed = Math.round((Lo.owed + fee) * 100) / 100; report.loan.fee = fee; report.loan.credit = creditMove(state, LC.credit.late); if (state.market) loseName(state, LC.credit.stallHit); }   // Build 240: word gets round the square too
       const take = Math.min(Lo.owed, Math.round((report.sale?.total || 0) * LC.share * 100) / 100, state.money);
       if (take > 0) { state.money = Math.round((state.money - take) * 100) / 100; Lo.owed = Math.round((Lo.owed - take) * 100) / 100; D.loanTaken = take; }
       Object.assign(report.loan, { taken: take, owed: Lo.owed, late: true });

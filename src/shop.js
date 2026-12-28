@@ -11,6 +11,7 @@ import { hashString } from './rng.js';
 import { freshness, isFrozen, isPoor, keepOf } from './cold.js';   // Build 401: food
 import { isFoodItem, foodCrate } from './van.js';
 import { nextTrains, trainSlots, ensureFreight } from './station.js';
+import { addKnown, knownOrders } from './known.js';   // Build 757
 import { autoCrates } from './whauto.js';   // Build 421   // Build 400: far buyers' trains
 
 const O = () => CONFIG.online, r2 = v => Math.round(v * 100) / 100, fail = msg => ({ ok: false, msg });
@@ -64,7 +65,7 @@ export function buyAdUp(state, id) {
 }
 // Build 418: your usual orders a day: the buyers the shop opened with, and your regulars
 export const regularsOf = state => state.shop?.regulars || 0;
-export const usualOrders = state => ensureShop(state).perDay + regularsOf(state) * adUpValue(state, 'loyalty');   // Build 419: the loyalty card
+export const usualOrders = state => ensureShop(state).perDay + regularsOf(state) * adUpValue(state, 'loyalty') + knownOrders(state);   /* Build 757: and an order a day for each 10,000 who know the farm */   // Build 419: the loyalty card
 const adNote = (state, t) => { const D = state.shop?.ads; if (!D) return; D.log.unshift(t); D.log.length = Math.min(D.log.length, O().ads.log); };
 // Build 425: an order that went wrong was a regular's as often as regulars make up your orders: only then does one go
 const loseRegular = (state, why, key = '') => { const S = ensureShop(state); if (!(S.regulars > 0)) return; const share = S.regulars * adUpValue(state, 'loyalty') / Math.max(1, usualOrders(state)); if ((hashString(`lose${key}${S.regulars}${dayOf(state)}`) % 1000) / 1000 >= share) return; S.regulars--; adNote(state, `A regular stopped ordering: ${why}`); };
@@ -183,7 +184,7 @@ export function answerComplaint(state, id, choice) {
 // on a truck's run: its bought crates are delivered and paid for; returns { n, value, crates } and takes them off the bed
 export function deliverBed(state, bed) {
   let n = 0, value = 0, count = 0; const keep = [];
-  for (const c of bed) { if (!c.sold) { keep.push(c); continue; } n++; value += c.sold.value; for (const it of c.items || []) { count += it.qty || 1; tally(state, it.species, 'sold', it.qty); }
+  for (const c of bed) { if (!c.sold) { keep.push(c); continue; } n++; value += c.sold.value; for (const it of c.items || []) { count += it.qty || 1; tally(state, it.species, 'sold', it.qty); } addKnown(state, c.sold.late ? CONFIG.known.online.late : CONFIG.known.online.crate);
     const crop = state.species[leadSpecies(c)]?.name || 'crops', h = hashString(`cmp${c.sold.no}`);
     if (h % 1000 < O().complain * 1000) { const ci = (h >>> 3) % COMPLAINTS.length, who = pick(WHO, h >>> 7), says = COMPLAINTS[ci].says.replace(/%c/g, crop);
       if ((state.shop?.web?.stage || 0) >= 4) inboxOf(state).push({ id: c.sold.no, c: ci, crop, who, says, day: dayOf(state), ...(c.sold.via === 'ad' ? { ad: true } : {}) }); else { review(state, 2, crop, says, c.sold.no); loseRegular(state, `“${says}”`, c.sold.no); } }
@@ -222,7 +223,7 @@ export function shopNight(state) {
   const cs = (state.shop?.web?.stage || 0) >= 4;   // Build 416: with customer service a late near order gets a day's grace, once
   for (const c of allCrates(state)) if (c.sold && (c.sold.far ? c.sold.day < dayOf(state) : state.minutes - c.sold.at >= O().grace)) {   // Build 426: a far order once its train's day is over (the night runs as you wake: on the train's own morning it was still to go)
     if (cs && !c.sold.far && !c.sold.late) { c.sold.late = true; c.sold.at = state.minutes; continue; }
-    delete c.sold; c.listedAt = state.minutes; missed++; review(state, 1); loseRegular(state, 'an order never came', missed); }   // Build 400: a far order, once its train has gone
+    delete c.sold; c.listedAt = state.minutes; missed++; addKnown(state, CONFIG.known.online.missed); review(state, 1); loseRegular(state, 'an order never came', missed); }   // Build 400: a far order, once its train has gone
   const I = inboxOf(state); for (const m of I.filter(m => dayOf(state) - m.day >= O().inboxDays)) { review(state, 2, m.crop, `${m.says} (no answer)`, m.id); I.splice(I.indexOf(m), 1); loseRegular(state, `${m.who} got no answer`, m.id); }   // Build 416: an unanswered complaint
   const fr = adUpValue(state, 'friend') * (S.regulars || 0); if (fr > 0) { const n = Math.floor(fr) + ((hashString(`friend${dayOf(state)}`) % 1000) / 1000 < fr % 1 ? 1 : 0); if (n) gainRegular(state, '', n, `${n} ${n === 1 ? 'friend' : 'friends'} of your regulars started ordering`); }   // Build 419: tell a friend
   if (S.regulars > 0) { const want = S.regulars * (S.turned ? O().regulars.leaveEmpty : O().regulars.leave) * adUpValue(state, 'newsletter'), go = Math.min(S.regulars, Math.floor(want) + ((hashString(`left${dayOf(state)}`) % 1000) / 1000 < want % 1 ? 1 : 0));   // Build 418: regulars drift off, faster after a day with nothing listed

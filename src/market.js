@@ -9,6 +9,7 @@ import { fertGrade, STAT_LABEL, GRADE_NUMERAL } from './fertiliser.js';
 import { WILD_BASES, WILD_NAMES, STARTER_KEYS } from './genetics.js';
 import { seedSpecies } from './catalog.js';
 import { creditMove } from './bank.js';
+import { known, addKnown, knownPatience } from './known.js';   // Build 757
 
 const MIN_PER_DAY = 1440;
 const hourOf = s => (s.minutes % MIN_PER_DAY) / 60;
@@ -34,6 +35,7 @@ export const MARKET = {
     { x: 2, y: 4, home: 'compost', vendor: 10, fixed: true, spot: { at: [3, 6.5], via: [6.9, 6.6], ring: 0 } },   // Build 132: the compost sellers, beside the seed merchant; always here: their prices are the going rate
   ],
   fountain: { x: 9, y: 6, w: 4, h: 3 },                      // Build 127: four tiles wide, two bowls
+  board: { x: 15.6, y: 7.9, w: 2.1, h: 1 },                  // Build 757: the town's notice board, right of the fountain
   store: { x: 12, y: 4 },                                    // the chest, on the ground beside your counter
   seats: [{ x: 6, y: 10, w: 3, face: 'up' }, { x: 13, y: 10, w: 3, face: 'up' }, { x: 23, y: 11, w: 2, face: 'up' }],   // Build 333: a bench on the lane, looking at the shop   // three-seat benches below the fountain, looking at it
   gate: { x: 10, w: 2, y0: 12 },                             // the track into the square, from the bottom edge
@@ -64,6 +66,7 @@ const BLOCKED = [
   // Build 151: a stall stands where its counter and keeper are, not where its awning hangs: walk right up to the front
   ...['seeds', 'hardware'].map(k => stallFoot(MARKET.stalls[k].x, MARKET.stalls[k].y)),   // the merchants' stalls
   ...MARKET.deco.map(d => stallFoot(d.x, d.y, d.back)),
+  { x: MARKET.board.x, y: MARKET.board.y + 0.5, w: MARKET.board.w, h: 0.5 },   // Build 757
   { x: 9, y: 4, w: 3, h: 1 }, { ...MARKET.store, w: 1, h: 1 },   // your counter and the chest beside it: nothing else of the stall is in the way
   ...MARKET.seats.map(s => ({ x: s.x, y: s.y, w: s.w || 1, h: 1 })), { ...MARKET.homeSign, w: 1, h: 1 },
   { x: 20.9, y: 0, w: 1.2, h: MARKET.gap.y0 }, { x: 20.9, y: MARKET.gap.y1 + 1, w: 1.2, h: 4 },   // Build 333: the trees between the square and the lane, but for the gap
@@ -178,11 +181,11 @@ export function spawnShopper(state, want) {
   if (want === undefined) want = r.chance(C.wantChance) ? (r.chance(CONFIG.dried.wantChance) ? 'dried' : r.chance(C.sell.gardenerChance) ? r.pick(['seeds', 'compost']) : r.pick(FAMILIES)) : null;
   // Build 127: an errand list: your stall (most of them), a stall or two of the others, maybe a sit or a look at the fountain
   const others = ['seeds', 'hardware', ...MARKET.deco.map((d, i) => 'deco' + i)], plan = [];
-  for (let k = r.int(1, 2); k > 0; k--) plan.push(r.pick(others));
-  if (r.chance(0.45)) plan.push('sit'); if (r.chance(0.3)) plan.push('fountain');
+  if (r.chance(0.45)) plan.push(r.pick(others));   // Build 757 (Cillian: too many, all on one path): most come for you and go home; it was one or two stalls each, half of them a sit as well
+  if (r.chance(0.12)) plan.push('sit'); if (r.chance(0.1)) plan.push('fountain'); if (!plan.length && r.chance(0.15)) plan.push(r.pick(others));
   for (let i = plan.length - 1; i > 0; i--) { const j = r.int(0, i); [plan[i], plan[j]] = [plan[j], plan[i]]; }
   if (r.chance(0.85)) plan.splice(r.int(0, Math.min(1, plan.length)), 0, 'yours');
-  const n = { id: m.count, x: MARKET.spawn[0], y: MARKET.spawn[1], dir: 'up', want, phase: 'in', t: 0, variant: r.int(0, 5), qty: r.chance(C.sell.bulkChance + C.sell.rep.bulkRep * (m.rep || 0) / 100) ? r.int(C.sell.many[0], bigMax(state)) : r.int(C.sell.few[0], C.sell.few[1]), bubble: null, plan, route: [], ri: 4, spot: null, stage: 0, shopped: false };
+  const n = { id: m.count, x: MARKET.spawn[0], y: MARKET.spawn[1], dir: 'up', want, phase: 'in', t: 0, variant: r.int(0, 5), lane: Math.round((r() * 2 - 1) * 100) / 100, qty: r.chance(C.sell.bulkChance + C.sell.rep.bulkRep * (m.rep || 0) / 100) ? r.int(C.sell.many[0], bigMax(state)) : r.int(C.sell.few[0], C.sell.few[1]), bubble: null, plan, route: [], ri: 4, spot: null, stage: 0, shopped: false };
   m.npcs.push(n); m.count++; m.today.visitors++;
   return n;
 }
@@ -207,16 +210,19 @@ function spotFor(state, key, taken) {
   if (key === 'sit') { const free = seatsOf().filter(q => !taken.has(`${q.x},${q.y}`)); if (!free.length) return null; const q = free[(state.minutes | 0) % free.length]; return { at: [q.x, q.y], via: [q.x, 9.4], ring: q.ring, face: 'up', mins: 6, seat: `${q.x},${q.y}` }; }
   return null;
 }
-// along the ring from one point to another, the shorter way round
-function ringPath(from, to) { const L = MARKET.ring.length, cw = (to - from + L) % L, ccw = (from - to + L) % L, d = cw <= ccw ? 1 : -1, out = []; for (let i = from; i !== to; ) { i = (i + d + L) % L; out.push(MARKET.ring[i]); } return out; }
+// Build 757: a point of the ring as this shopper walks it: each keeps a lane of its own, wide where the square is open
+const lanePt = (n, i) => { const [x, y] = MARKET.ring[i], l = n.lane || 0, side = i === 0 || i === 5 ? -1 : i === 2 || i === 3 ? 1 : 0; return [x + (side ? side * l * 0.75 : l * 0.9), y + (y < 7 ? 0.35 + l * 0.45 : l * 0.22)]; };
+const ringPathOf = (n, to) => ringIdx(n.ri, to).map(i => lanePt(n, i));
+// along the ring from one point to another, the shorter way round, as the points' numbers
+function ringIdx(from, to) { const L = MARKET.ring.length, cw = (to - from + L) % L, ccw = (from - to + L) % L, d = cw <= ccw ? 1 : -1, out = []; for (let i = from; i !== to; ) { i = (i + d + L) % L; out.push(i); } return out; }
 export const seatTaken = state => { const set = new Set(); for (const n of state.market?.npcs || []) if (n.spot?.seat) set.add(n.spot.seat); if (state.player.sit) set.add(state.player.sit); return set; };
 function nextErrand(state, n) {
   while (n.plan.length) {
     const key = n.plan.shift(), spot = spotFor(state, key, seatTaken(state)); if (!spot || (spot.buy && (n.shopped || !state.market.open))) continue;   // Build 132: a shut stall is not on anyone's list
     if (!spot.seat) { const k = (n.id % 3) - 1; spot.at = [spot.at[0] + k * 0.55, spot.at[1] + (n.id % 2) * 0.25]; }   // side by side, not on top of each other
-    n.spot = spot; n.route = [...ringPath(n.ri, spot.ring), ...(spot.via ? [spot.via] : []), spot.at]; n.phase = 'walk'; return;
+    n.spot = spot; n.route = [...ringPathOf(n, spot.ring), ...(spot.via ? [spot.via] : []), spot.at]; n.phase = 'walk'; return;
   }
-  n.spot = null; n.route = [...ringPath(n.ri, 4), MARKET.entry, MARKET.spawn]; n.phase = 'out';   // home, by the gate
+  n.spot = null; n.route = [...ringPathOf(n, 4), [MARKET.entry[0] + (n.lane || 0) * 0.6, MARKET.entry[1]], [MARKET.spawn[0] + (n.lane || 0) * 0.6, MARKET.spawn[1]]]; n.phase = 'out';   // home, by the gate
 }
 export function marketTick(state, dtMinutes) {
   const m = ensureMarket(state); if (!m.at) return;
@@ -232,7 +238,7 @@ export function marketTick(state, dtMinutes) {
   for (const n of m.npcs) {
     if (!n.plan) { n.plan = []; n.route = [MARKET.entry, MARKET.spawn]; n.phase = 'out'; }   // a shopper from before Build 127: off home
     const step = C.laneSpeed * dtMinutes;
-    if (n.phase === 'in') { if (walkTo(n, n.stage ? MARKET.ring[4] : MARKET.entry, step)) { if (n.stage) { n.ri = 4; nextErrand(state, n); } else n.stage = 1; } }
+    if (n.phase === 'in') { if (walkTo(n, n.stage ? lanePt(n, 4) : [MARKET.entry[0] + (n.lane || 0) * 0.6, MARKET.entry[1]], step)) { if (n.stage) { n.ri = 4; nextErrand(state, n); } else n.stage = 1; } }
     else if (n.phase === 'walk' || n.phase === 'out') {
       if (n.route.length && walkTo(n, n.route[0], step)) n.route.shift();
       if (!n.route.length) {
@@ -243,7 +249,7 @@ export function marketTick(state, dtMinutes) {
     else if (n.phase === 'do') {
       if (m.haggle?.npc === n.id) { keep.push(n); continue; }   // Build 131: bargaining: they wait for your answer
       n.t += dtMinutes;
-      if (n.t >= n.spot.mins) { n.bubble = null; const sp = n.spot; n.ri = sp.ring; nextErrand(state, n); n.route.unshift(MARKET.ring[sp.ring]); if (sp.via) n.route.unshift(sp.via); }   // back to the round first (off the bench first), so nobody cuts a stall's corner
+      if (n.t >= n.spot.mins) { n.bubble = null; const sp = n.spot; n.ri = sp.ring; nextErrand(state, n); n.route.unshift(lanePt(n, sp.ring)); if (sp.via) n.route.unshift(sp.via); }   // back to the round first (off the bench first), so nobody cuts a stall's corner
     }
     keep.push(n);
   }
@@ -290,7 +296,7 @@ export function priceOdds(state, it, price) {
 // Reputation and the crowd (Build 133)
 export const repWord = rep => rep >= 80 ? 'famous' : rep >= 55 ? 'popular' : rep >= 30 ? 'well known' : rep >= 10 ? 'known locally' : 'new here';
 const tierIdx = (state, it) => it.kind === 'fert' ? 0 : Math.max(0, CONFIG.tiers.order.indexOf(state.species[it.species]?.tier));
-function bumpRep(state, d) { const m = state.market; m.rep = Math.max(0, Math.min(100, Math.round(((m.rep || 0) + d) * 100) / 100)); }
+function bumpRep(state, d) { addKnown(state, d / 100 * CONFIG.known.full); }   // Build 757: people, past the old 100 and on
 export function crowd(state) {
   const m = ensureMarket(state), R = CONFIG.market.sell.rep, rep = m.rep || 0, stock = m.counter.slots.filter(Boolean);
   const kinds = new Set(stock.map(itemKey)).size, best = stock.reduce((t, it) => Math.max(t, tierIdx(state, it)), 0);
@@ -354,7 +360,7 @@ function buy(state, n) {
   if (tag <= top) { sell(state, n, pick.i, qty, tag, 0, match); return; }   // dear, but worth it to them
   if (tag <= top * S.reach && !m.haggle) {   // too dear, but close: they stop and make you an offer
     const offer = r2(Math.max(w * (1 - bulkOff(it, n)), top * r.range(S.opening[0], S.opening[1])));   // Build 133: never under its worth (less what a big order expects off)
-    m.haggle = { npc: n.id, key: itemKey(it), qty, tag, top, offer, patience: r.int(S.patience[0], S.patience[1]), until: state.minutes + S.waitMinutes, match, rounds: 0, v: 1, line: qty > 1 ? r.pick([`"I'll take ${qty} at ${formatMoney(offer)} each?"`, `"${qty} of them, ${formatMoney(offer)} a piece?"`, `"Seeing as I'm having ${qty}: ${formatMoney(offer)} each?"`]) : r.pick([`"Would you take ${formatMoney(offer)}?"`, `"${formatMoney(tag)}? I'll give you ${formatMoney(offer)}."`, `"Bit steep. ${formatMoney(offer)}?"`]) };
+    m.haggle = { npc: n.id, key: itemKey(it), qty, tag, top, offer, patience: r.int(S.patience[0], S.patience[1]) + knownPatience(state), until: state.minutes + S.waitMinutes, match, rounds: 0, v: 1, line: qty > 1 ? r.pick([`"I'll take ${qty} at ${formatMoney(offer)} each?"`, `"${qty} of them, ${formatMoney(offer)} a piece?"`, `"Seeing as I'm having ${qty}: ${formatMoney(offer)} each?"`]) : r.pick([`"Would you take ${formatMoney(offer)}?"`, `"${formatMoney(tag)}? I'll give you ${formatMoney(offer)}."`, `"Bit steep. ${formatMoney(offer)}?"`]) };
     n.bubble = { kind: 'offer' }; return;
   }
   n.bubble = { kind: 'dear' }; m.events.push({ type: 'pass', x: n.x, y: n.y }); bumpRep(state, -S.rep.dear);   // too dear: they walk on, and say so to others

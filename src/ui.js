@@ -1806,7 +1806,7 @@ export class UI {
       top.appendChild(el('div', 'shop-stat', `<b>${rt == null ? '—' : rt.toFixed(1) + ' ★'}</b><span>${n ? `${n} review${n === 1 ? '' : 's'}` : 'no reviews yet'}</span>`));
       top.appendChild(el('div', 'shop-stat', `<b>×${R.total.toFixed(2)}</b><span>base ${R.base.toFixed(2)}${R.website ? ` · website ${pct(R.website)}` : ''} · reviews ${pct(R.reviews)}${S.farOpen(s) ? ` · far buyers ${pct(CONFIG.online.far)} more` : ''}</span>`));
       { const today = S.shopToday(s), word = today >= 0.08 ? `busy today (+${Math.round(today * 100)}%)` : today <= -0.08 ? `quiet today (${Math.round(today * 100)}%)` : 'an ordinary day', ord = n => `${n} ${n === 1 ? 'order' : 'orders'}`;   // Build 410: in orders, each a crate
-        top.appendChild(el('div', 'shop-stat', S.farOpen(s) ? `<b>${ord(Math.round((S.shopDemand(s) + S.shopFarDemand(s)) * 10) / 10)} a day</b><span>about: ${S.shopDemand(s)} near, ${S.shopFarDemand(s)} far (up to ${ST.trainSlots(s)} crates a train) · ${word}</span>` : `<b>${ord(S.shopDemand(s))} a day</b><span>about, a crate each · ${S.regularsOf(s) ? `${S.regularsOf(s)} ${S.regularsOf(s) === 1 ? 'regular' : 'regulars'} · ` : ''}${word}</span>`)); }
+        top.appendChild(el('div', 'shop-stat', S.farOpen(s) ? `<b>${ord(Math.round((S.shopDemand(s) + S.shopFarDemand(s)) * 10) / 10)} a day</b><span>about: ${S.shopDemand(s)} near, ${S.shopFarDemand(s)} far (up to ${ST.trainSlots(s)} crates a train) · ${word}</span>` : `<b>${ord(S.shopDemand(s))} a day</b><span>about, a crate each · ${S.knownOrders(s) ? `${Math.floor(S.known(s)).toLocaleString('en-US')} people know you: +${S.knownOrders(s)} · ` : ''}${S.regularsOf(s) ? `${S.regularsOf(s)} ${S.regularsOf(s) === 1 ? 'regular' : 'regulars'} · ` : ''}${word}</span>`)); }
       body.appendChild(el('div', 'muted', 'Each order buys one crate and pays the shop\'s rate of what its goods fetch at the town\'s full price: better crates earn more. Every crate on a rack is listed; the oldest sells first. A crate far dearer than your usual counts as a little more than one order.'));
       const where = c => S.crateWhere(s, c);
       { const I = S.inboxOf(s); if ((s.shop.web?.stage || 0) >= 4 || I.length) { body.appendChild(el('div', 'pc-sec', `Customer service · ${I.length} waiting`)); if (!I.length) body.appendChild(el('div', 'muted', 'No complaints. For now.'));   // Build 416
@@ -2749,6 +2749,24 @@ export class UI {
 
   // Your market stall: the counter on top, your pockets below. Click a pocket stack to put it on the counter, a counter
   // stack to take it back. The day's takings, and the button that walks you home.
+  // Build 757: the people who know your farm: the number, today's, and how far to the next word
+  knownBar(s) {
+    const n = Math.floor(S.known(s)), t = S.knownToday(s), nx = S.knownNext(n), d = el('div', 'kn'); d.title = 'Grows with every sale, faster for rarer things, fair deals and selling under worth. A shopper walking off loses a few';
+    d.innerHTML = `<div class="kn-top"><span><b>${n.toLocaleString('en-US')}</b> ${n === 1 ? 'person knows' : 'people know'} your farm</span>${t ? `<i class="${t > 0 ? 'up' : 'down'}">${t > 0 ? '+' : '−'}${Math.abs(t).toLocaleString('en-US')} today</i>` : ''}</div>`
+      + (nx ? `<div class="kn-bar"><i style="width:${Math.round((n - nx.from) / (nx.at - nx.from) * 100)}%"></i></div><div class="kn-sub"><span>${esc(S.knownWord(n))}</span><span>${nx.at.toLocaleString('en-US')}: ${esc(nx.word)}</span></div>` : `<div class="kn-sub"><span>${esc(S.knownWord(n))}</span></div>`);
+    return d;
+  }
+  // Build 757: the notice board in the square: the farms by how many know them, yours among them, and who took what job
+  openTownBoard() {
+    const s = this.state;
+    this.show('The notice board', body => {
+      body.appendChild(this.knownBar(s)); body.appendChild(el('div', 'pc-sec', 'The farms')); const R = S.ranking(s), tb = el('div', 'kn-rank');
+      R.forEach((f, i) => tb.appendChild(el('div', 'kn-row' + (f.you ? ' me' : ''), `<span>${i + 1}</span><b>${f.you ? 'You' : esc(f.name)}</b><em class="${f.up > 0 ? 'up' : f.up < 0 ? 'down' : ''}">${f.you ? '' : f.up > 0 ? 'growing' : f.up < 0 ? 'slipping' : 'steady'}</em><strong>${f.n.toLocaleString('en-US')}</strong>`))); body.appendChild(tb);
+      const above = R[R.findIndex(f => f.you) - 1]; body.appendChild(el('div', 'pc-note', above ? `${esc(above.name)} is next: ${(above.n - Math.floor(S.known(s)) + 1).toLocaleString('en-US')} more people.` : 'Nobody is better known than you.'));
+      const F = s.market.farms; if (F?.jobs?.length) { body.appendChild(el('div', 'pc-sec', 'Orders taken')); for (const j of F.jobs.slice(0, 4)) body.appendChild(el('div', 'kn-job', `<b>${esc(j.farm)}</b> ${j.qty.toLocaleString('en-US')} ${esc(j.what)} for ${esc(j.who)}`)); }
+      if (F?.news && S.dayOf(s) - F.news.day < 7) body.appendChild(el('div', 'kn-job', esc(F.news.text)));
+    }, 'townboard');
+  }
   openStall() {
     const s = this.state, g = this.game, m = s.market;
     this.show('Your stall', body => {
@@ -2759,9 +2777,9 @@ export class UI {
         const top = el('div', 'stall-open'); top.appendChild(el('span', m.open ? 'stall-flag open' : 'stall-flag shut', m.open ? 'OPEN' : 'CLOSED')); top.appendChild(ob);
         body.appendChild(top); }
       { // Build 133: reputation and the crowd, and what is drawing it
-        const c = M.crowd(s), stars = Math.round(c.rep / 20), bar = el('div', 'stall-crowd');
-        bar.innerHTML = `<span title="Grows with every sale (faster for rarer things) and fair deals; drops when shoppers walk off at a too-dear price">Reputation <span class="rep-pips">${Array.from({ length: 5 }, (_, i) => `<i class="${i < stars ? 'on' : ''}"></i>`).join('')}</span> ${M.repWord(c.rep)}</span>`
-          + `<span title="Reputation ×${c.fromRep.toFixed(2)} · your counter ×${c.fromCounter.toFixed(2)} (${c.kinds} ${c.kinds === 1 ? 'kind' : 'kinds'}, best ${CONFIG.tiers.order[c.best]})">Crowd <b>~${c.perHour}</b> shoppers an hour <span class="muted">(×${c.mult.toFixed(2)})</span></span>`;
+        body.appendChild(this.knownBar(s));   // Build 757: how many know the farm, in place of the five pips
+        const c = M.crowd(s), bar = el('div', 'stall-crowd');
+        bar.innerHTML = `<span title="Your name ×${c.fromRep.toFixed(2)} · your counter ×${c.fromCounter.toFixed(2)} (${c.kinds} ${c.kinds === 1 ? 'kind' : 'kinds'}, best ${CONFIG.tiers.order[c.best]})">Crowd <b>~${c.perHour}</b> shoppers an hour <span class="muted">(×${c.mult.toFixed(2)})</span></span>`;
         body.appendChild(bar); }
       body.appendChild(el('div', 'muted', !m.open ? 'Closed: shoppers walk past. Set out the counter, then open.' : M.marketOpen(s) ? `Open till ${CONFIG.market.close - 12}pm · ${t.visitors} ${t.visitors === 1 ? 'shopper' : 'shoppers'} so far` : 'Shut for the day: shoppers come between 8 and 6'));
       // Build 180: price first, then put out: pick a stack in your pockets, set its price and how many, then put it out
@@ -3734,7 +3752,7 @@ export class UI {
     const it = s.market.counter.slots.find(x => x && itemKey(x) === h.key);
     card.innerHTML = '';
     card.appendChild(el('div', 'haggle-say', esc(h.line)));
-    card.appendChild(el('div', 'haggle-pat', `Patience <span class="rep-pips">${Array.from({ length: CONFIG.market.sell.patience[1] }, (_, i) => `<i class="${i < h.patience ? 'on' : ''}"></i>`).join('')}</span> <span class="muted">· a greedy counter costs two</span>`));
+    card.appendChild(el('div', 'haggle-pat', `Patience <span class="rep-pips">${Array.from({ length: CONFIG.market.sell.patience[1] + S.knownPatience(this.state) }, (_, i) => `<i class="${i < h.patience ? 'on' : ''}"></i>`).join('')}</span> <span class="muted">· a greedy counter costs two</span>`));
     const tot = v => h.qty > 1 ? ` (${formatMoney(Math.round(v * h.qty * 100) / 100)} for ${h.qty})` : '';
     card.appendChild(el('div', 'muted', `${it ? esc(itemName(it, s.species)) : 'Your stock'} ×${h.qty} · your price ${formatMoney(h.tag)} each${tot(h.tag)} · they offer <b>${formatMoney(h.offer)}</b>${h.qty > 1 ? ' each' : ''}${tot(h.offer)}`));
     const row = el('div', 'haggle-row');

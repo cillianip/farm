@@ -4844,7 +4844,7 @@ await test('Build 418: regulars: some buyers an advert brought stay on, each add
   const ok = no => hashString(`cmp${no}`) % 1000 >= CONFIG.online.complain * 1000;
   let n = 0; for (let no = 1; no < 400 && n < 40; no++) if (ok(no)) { S.deliverBed(s, [{ items: [{ species: sp, q: 0, qty: 5 }], sold: { no, value: 10, worth: 12, rate: 0.8, via: 'ad' } }]); n++; }
   const R = S.regularsOf(s); assert.ok(R >= 6 && R <= 20, `about 30% stay (${R} of 40)`); assert.ok(S.shopDemand(s) > d0, 'more orders a day');
-  assert.ok(Math.abs(S.usualOrders(s) - (s.shop.perDay + R * CONFIG.online.regulars.regular)) < 1e-9);
+  assert.ok(Math.abs(S.usualOrders(s) - (s.shop.perDay + R * CONFIG.online.regulars.regular + S.knownOrders(s))) < 1e-9); assert.equal(Math.round(S.known(s)), 40 * CONFIG.known.online.crate, 'and each crate on time brings people (757)');
   for (let no = 1000; no < 1040; no++) if (ok(no)) S.deliverBed(s, [{ items: [{ species: sp, q: 0, qty: 5 }], sold: { no, value: 10, worth: 12, rate: 0.8 } }]); assert.equal(S.regularsOf(s), R, 'ordinary orders make no regulars');
   let r = R; for (let d = 0; d < 30; d++) { s.minutes += 1440; S.shopNight(s); } assert.ok(S.regularsOf(s) < r && S.regularsOf(s) > 0, 'some drift off in a month');
   r = S.regularsOf(s); s.shop.turned = true; s.minutes += 1440; S.shopNight(s); assert.ok(S.regularsOf(s) <= r);
@@ -5513,6 +5513,13 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const CH = await import('../src/cheese.js'); assert.equal(CH.cropTint({ hue1: 2, sat1: 0.9, light1: 0.45 }), 'hsl(2, 86%, 44%)');
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
+});
+await test('Build 757: people who know your farm: past the old 100 and on, kept in step with it; patience; the other farms; the board; online', async () => {
+  const M = await import('../src/market.js'), SH = await import('../src/shop.js'), s = newFarm(12); M.ensureMarket(s); s.market.rep = 40; delete s.market.people; assert.equal(S.known(s), 200, 'an old save: 40 of 100 is 200 people'); assert.equal(S.knownPatience(s), 1);
+  S.addKnown(s, 700); assert.equal(S.known(s), 900); assert.equal(s.market.rep, 100, 'the old scale stops at 100'); assert.equal(S.knownToday(s), 700); assert.equal(S.knownPatience(s), 2); S.loseName(s, 5); assert.equal(S.known(s), 855, 'a bigger name loses a twentieth'); s.market.rep = 10; assert.equal(S.known(s), 50, 'set from outside: taken as it is');
+  const R = S.ranking(s); assert.equal(R.length, 7); assert.equal(R.filter(f => f.you).length, 1); for (let k = 1; k < R.length; k++) assert.ok(R[k - 1].n >= R[k].n); const t = JSON.parse(JSON.stringify(s)); t.minutes += 1440 * 40; s.minutes += 1440 * 40; assert.deepEqual(S.ranking(t), S.ranking(s), 'the same nights for every screen'); assert.ok(s.market.farms.jobs.length); for (const f of S.farmsOf(s)) assert.ok(Number.isFinite(f.n) && f.n >= 5);
+  s.minutes += 1440 * 900; S.ranking(s); assert.equal(s.market.farms.day, Math.floor(s.minutes / 1440) + 1, 'a long time away'); s.shop = { open: true, perDay: 4, pool: 0, reviews: [], log: [] }; const u0 = SH.usualOrders(s); S.addKnown(s, 25000); assert.ok(Math.abs(SH.usualOrders(s) - u0 - 2.5) < 0.11, 'an order a day for each 10,000');
+  const lanes = new Set(); s.minutes = Math.floor(s.minutes / 1440) * 1440 + 600; for (let k = 0; k < 20; k++) lanes.add(M.spawnShopper(s).lane); assert.ok(lanes.size > 10, 'each their own lane'); for (const [x, y] of [[15.8, 9.1], [16.6, 8.7]]) if (y > 8.4 && y < 8.9) assert.ok(!M.walkable(x, y), 'the board stands there');
 });
 await test('Build 756: lag says whose it is; a hidden host keeps its pace; a guest may plan ponds, use E at a door and H', async () => {
   const fs = await import('node:fs'), g = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8'), co = fs.readFileSync(new URL('../src/coop.js', import.meta.url), 'utf8'), said = [], sent = [];
