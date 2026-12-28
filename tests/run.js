@@ -7526,6 +7526,16 @@ await test('Build 770: every crop stays inside its own bed, at every stage, coun
   for (const [k, b] of Object.entries(G.WILD_BASES)) for (const count of [1, 2, 3, 5, 8]) for (const size of [0.1, 0.5, 1]) for (const width of [0.1, 1]) for (const stage of [0, 1, 2, 3, 'dead']) for (const v of [0, 1, 2, 3]) for (const span of [1, 2]) {
     const g = G.makeSpecies({ ...b, count, size, width }, { name: k }).genome, F = span === 2 ? R.FRAME2 : R.FRAME; let a = 99, z = -99, n = 0; R.drawCrop({ px: x => { n++; a = Math.min(a, x); z = Math.max(z, x); } }, g, stage, v, false, span); assert.ok(n > 0 && a >= R.OFF && z <= F - 1 - R.OFF, `${k} ${count} ${size} ${width} ${stage} ${v} ${span}: ${a} to ${z}`); }
 });
+await test('Build 771: a tree with more fruit than there is room for is picked for what fits, the rest stays on it; nothing lost, a single bed still all or none', async () => {
+  const X = 26, Y = 25, pr = G.makeSpecies({ ...G.WILD_BASES.pear }, { name: 'Pear' }), ch = G.makeSpecies({ ...G.WILD_BASES.cherry }, { name: 'Cherry' }), be = G.makeSpecies({ ...G.WILD_BASES.carrot, count: 5 }, { name: 'Fives' });
+  const s = newFarm(1); for (const p of [pr, ch, be]) s.species[p.id] = p; for (let y = Y; y < Y + 2; y++) for (let x = X; x < X + 2; x++) Object.assign(s.world.tiles[y * s.world.w + x], { t: 'grass', obj: null, crop: null, part: null, tilled: true, moisture: 50, pipe: false }); s.player.x = X + 1; s.player.y = Y + 1.2; s.energy = 100; s.minutes = 5000;
+  const t = s.world.tiles[Y * s.world.w + X], crop = sp => ({ speciesId: sp.id, growth: 100, health: 100, ripeAt: 4600, dead: false, plantedAt: 0, harvests: 0, v: 0 }), pocket = n => [{ kind: 'tool', tool: 'hoe' }, { kind: 'tool', tool: 'can' }, { kind: 'crop', species: pr.id, q: 0, qty: n }, null, null], held = id => s.inventory.slots.reduce((n, i) => n + (i?.species === id ? i.qty : 0), 0);
+  t.crop = { ...crop(ch), span: 2 }; S.linkParts(s, X, Y, 2); const all = S.harvestYield(s, structuredClone(t), X, Y).qty; assert.equal(all, 32); s.inventory.slots = pocket(10);
+  let r = S.useItem(s, 3, X + 1, Y + 1); assert.ok(r.ok, r.msg); assert.equal(held(ch.id), 24); assert.equal(t.crop.left.qty, 8); assert.ok(r.msg.startsWith('8 still on the tree')); assert.equal(t.crop.growth, 100);
+  r = S.useItem(s, 3, X, Y); assert.ok(!r.ok, 'no room at all'); assert.equal(t.crop.left.qty, 8); s.inventory.slots[3] = null; const back = JSON.parse(JSON.stringify(t.crop)); assert.equal(back.left.qty, 8, 'kept in a save');
+  r = S.useItem(s, 3, X, Y); assert.ok(r.ok, r.msg); assert.equal(held(ch.id), 12 + 8); assert.ok(!t.crop.left && t.crop.growth < 100, 'picked clean, it grows again'); assert.equal(t.crop.harvests, 1);
+  S.unlinkParts?.(s, X, Y, t.crop); t.crop = crop(be); s.inventory.slots = [0, 1, 2, 3, 4].map(() => ({ kind: 'crop', species: pr.id, q: 0, qty: 12 })); s.inventory.slots[0] = { kind: 'crop', species: be.id, q: S.harvestYield(s, structuredClone(t), X, Y).q, qty: 10 }; r = S.useItem(s, -1, X, Y); assert.ok(!r.ok && !t.crop.left, 'a single bed is all or none');
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

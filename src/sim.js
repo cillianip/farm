@@ -1453,6 +1453,7 @@ export function ripenInChests(state) {
 }
 export function harvestYield(state, t, x, y) {
   const c = t.crop, sp = state.species[c.speciesId];
+  if (c.left) return { ...c.left };   // Build 771: a tree half picked: what is still on it, as it was
   const r = makeRng(state.seed ^ hashString(`${x},${y},${state.minutes},${state.stats.harvests}`));
   const f = t.fert?.stats || {};
   const g = sp.genome;
@@ -1469,7 +1470,7 @@ export function harvestYield(state, t, x, y) {
 }
 // After the fruit is taken: a regrowing plant drops back, anything else is gone. The harvest spends the fertiliser
 // either way: one bag, one harvest, so a regrowing bed wants a fresh bag each time.
-export function clearReaped(t, g, way = false, state = null, x = 0, y = 0) { if ((g.regrow || hasCorm(g)) && !way) {   /* Build 463: a corm regrows */ t.crop.growth = CONFIG.crop.regrowResetTo; t.crop.ripeAt = null; t.crop.bruised = 0; t.crop.cs = 0; t.crop.ch = 0; } else { if (state) unlinkParts(state, x, y, t.crop); t.crop = null; } t.fert = null; }
+export function clearReaped(t, g, way = false, state = null, x = 0, y = 0) { if ((g.regrow || hasCorm(g)) && !way) {   /* Build 463: a corm regrows */ t.crop.growth = CONFIG.crop.regrowResetTo; t.crop.ripeAt = null; t.crop.bruised = 0; delete t.crop.left; t.crop.cs = 0; t.crop.ch = 0; } else { if (state) unlinkParts(state, x, y, t.crop); t.crop = null; } t.fert = null; }
 export function harvest(state, t, x, y) {
   const c = t.crop, sp = state.species[c.speciesId];
   if (!spend(state, CONFIG.energy.harvest)) return fail('Too tired');
@@ -1477,6 +1478,11 @@ export function harvest(state, t, x, y) {
   const produce = harvestYield(state, t, x, y), count = produce.qty;
   // Build 93: all of it or none of it, so nothing is lost; what doesn't fit your pockets goes in the barrow you're pushing
   const B = state.barrow?.held ? state.barrow.slots : null, fitP = roomFor(state.inventory, produce), fitB = B ? roomFor(B, produce) : 0;
+  if (bedsOf(c) > 1 && fitP + fitB > 0 && fitP + fitB < count) {   // Build 771 (Cillian: could not harvest a tree): 32 cherries and room for 24: take what fits, the rest stays on the tree
+    if (fitP) addItem(state.inventory, { ...produce, qty: fitP }); if (fitB) addItem(B, { ...produce, qty: fitB });
+    const got = fitP + fitB, rest = count - got; c.left = { ...produce, qty: rest }; tally(state, sp.id, 'harvested', got); takeCO2(state, sp, got);
+    return { ok: true, msg: `${rest} still on the tree: make room and pick again`, float: `+${got} ${sp.name}${fitB ? ' (' + fitB + ' in the barrow)' : ''}`, species: sp.id, count: got };
+  }
   if (count && fitP + fitB < count) { state.energy += CONFIG.energy.harvest * workMul(state); return fail(fitP + fitB ? `Pockets full: room for ${fitP + fitB} of the ${count}` : `Pockets full: no pocket for ${sp.name}${produce.q ? ' of that grade' : ''}. Each kind and grade takes its own`); }
   const toP = Math.min(count, fitP), leftP = count - toP; if (toP) addItem(state.inventory, { ...produce, qty: toP }); if (leftP) addItem(B, { ...produce, qty: leftP });
   state.stats.harvests++; tally(state, sp.id, 'harvested', count); takeCO2(state, sp, count);
