@@ -1,5 +1,5 @@
-@font-face { font-family: "Press Start 2P"; src: url("assets/fonts/PressStart2P-Regular.ttf") format("truetype"); }
-@font-face { font-family: "VT323"; src: url("assets/fonts/VT323-Regular.ttf") format("truetype"); }   /* Build 741: Farm 101's reading text (OFL, assets/fonts/OFL-VT323.txt) */
+@font-face { font-family: "Press Start 2P"; src: url("assets/fonts/PressStart2P-Regular.ttf") format("truetype"); font-display: block; }
+@font-face { font-family: "VT323"; src: url("assets/fonts/VT323-Regular.ttf") format("truetype"); font-display: block; }   /* Build 741: Farm 101's reading text (OFL, assets/fonts/OFL-VT323.txt) */
 :root {
   --bg: #1b1a2e; --panel: #2b2440; --panel-2: #3a3156; --line: #6b5c8a; --text: #f3ead8; --muted: #8a6a44;
   --gold: #f6c453; --green: #8fd36a; --red: #e86a6a; --blue: #7fb7e6;

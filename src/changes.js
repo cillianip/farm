@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 755, lines: ['The pixel font is there from the first screen, not a moment after plain text.'] },
   { build: 754, lines: ['Farm 101 opens with What opens next: every unlock in order, how far along you', 'are, and what the rest need. H opens the book.', 'Online and freight has its own chapter: orders, reviews, the website, adverts,', 'regulars, the crane, the railway, trains, the road and the police.'] },
   { build: 753, lines: ['The race: the infield mown in stripes, and a new stamina panel with', 'PUSHING, COVER, SETTLED and BLOWN. Farm 101 explains every race word, number.', 'Garlic breath shows as green lines; a friend close by says phew and steps back.', 'Tipsy hits much harder, stronger drinks more so, and the world sways.', 'A land deed waits to be claimed. The ale flies into your pocket again.'] },
   { build: 752, lines: ['A water tank adds a pressure to the flow instead of ending it.', 'The notebook\'s first steps stay done (hanging the tools back undid them),', 'and it is the farm\'s: the same for every friend.', 'A barrow on its way to the market is on the road, not left at the farm.', 'The market\'s chest is called the Tent chest.'] },

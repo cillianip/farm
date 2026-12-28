@@ -5513,6 +5513,11 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 755: both fonts are in before the first screen, three seconds at most', async () => {
+  const fs = await import('node:fs'), rd = f => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8'), ix = rd('index.html'), mn = rd('src/main.js'), css = rd('style.css');
+  for (const f of ['PressStart2P-Regular.ttf', 'VT323-Regular.ttf']) assert.ok(new RegExp(`rel="preload" href="assets/fonts/${f}" as="font"[^>]*crossorigin`).test(ix), f); assert.equal((css.match(/font-display: block/g) || []).length, 2);
+  assert.ok(mn.indexOf('await fonts()') > 0 && mn.indexOf('await fonts()') < mn.indexOf('new Game(') && mn.includes('setTimeout(r, 3000)'), 'waited for, with an end');
+});
 await test('Build 754: the unlock path in Farm 101, read off the farm; Online and freight its own chapter', async () => {
   const U = await import('../src/unlocks.js'), G = await import('../src/guide.js'), s = newFarm(5); s.lifetime = 0; s.unlocks = { stall: true }; const all = st => U.unlockPath(st).flatMap(g => g.steps), at = (st, n) => all(st).find(q => q.name === n);
   assert.equal(G.CHAPTERS[0].id, 'path'); assert.equal(at(s, 'Your stall').status, 'done', 'the stall is free'); assert.equal(at(s, 'Hens').status, 'next', 'the nearest by sales'); assert.equal(at(s, 'Fish').status, 'later');
