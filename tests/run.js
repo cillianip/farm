@@ -5604,7 +5604,7 @@ await test('Build 738: a guest\'s snowballs fly; a refusal by a building says so
   assert.ok(ui.includes("'By machine: none'") && ui.includes("b.disabled = true; b.title = 'Made by hand only"), 'By machine greyed');
   const { DRAWN } = await import('../src/render/drawn.js'); assert.ok(DRAWN.grape?.fruit?.rows?.length === 16 && DRAWN.grape.fruit.rows.every(r => r.length === 16), 'a grape bunch, 16 x 16');
   assert.ok(intro.includes("S.horse ? 0 : frame") && intro.includes("o.ride != null ? 0 : of"), 'on the road the rider sits still');
-  assert.ok(/export const LOCAL_GAMES = \[[^\]]*'openRoots'\]/.test(co), 'Root war on the guest\'s screen'); assert.ok(co.includes("k === 'guestProxy' ? true") && gm.includes('this.guest = guest0 || null'), 'never a guest\'s stand-in for the host\'s speaker');
+  assert.ok(/export const LOCAL_GAMES = \[[^\]]*'openRoots'[^\]]*\]/.test(co), 'Root war on the guest\'s screen'); assert.ok(co.includes("k === 'guestProxy' ? true") && gm.includes('this.guest = guest0 || null'), 'never a guest\'s stand-in for the host\'s speaker');
   assert.ok(gm.includes("const wf = this.state.riding ? 1 : S.walkFactor(this.state)"), 'she carries you: tired or not');
   assert.ok(gm.includes("Math.round(Math.min(t.x * 16, st.x * 16 - 8))"), 'the blackjack table and seat as one target');
 });
@@ -6260,7 +6260,7 @@ await test('Build 666: a horse is ridden to the market and waits in the square; 
 await test('Build 665: the Christmas tree is drawn again over its night glow, at the square and at the farm', async () => {
   const fs = await import('node:fs'), game = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8');
   assert.ok(game.includes("crisp = (tx, ty) => ctx.drawImage(xmasTreeSprite(true, fr), tx, ty, 24 * u, 54 * u);"), 'the redraw');
-  assert.ok(game.includes("glow((F.x - 1.85) * T - cx, (F.y - 1) * T - cy - 24 * u, 72 * u); crisp((F.x - 2.6) * T - cx, (F.y - 1) * T - cy - 54 * u);"), 'the square, where the tree is drawn');
+  assert.ok(game.includes("const F = MARKET.xmasTree; glow((F.x + 0.75) * T - cx, F.y * T - cy - 24 * u, 72 * u); crisp(F.x * T - cx, F.y * T - cy - 54 * u);"), 'the square, where the tree is drawn (760: beside the hardware stall)'); assert.ok(game.includes("const F = MARKET.xmasTree, tx = F.x * T - cx, ty = F.y * T - cy;"));
   assert.ok(game.includes("glow(x * T - cx + T / 2, y * T - cy - 14 * u, 80 * u); crisp(x * T - cx - 4 * u, y * T - cy + T - 54 * u);"), 'the farm, where the tree is drawn');
 });
 await test('Build 664: the forklift has a click target at the market square, on and off', async () => {
@@ -7408,6 +7408,26 @@ await test('Build 496: the tote is for owners: no bet without a horse of your ow
   assert.ok(!RA.ownsHorse(s)); const r0 = RA.placeBet(s, 0, 0, 0); assert.ok(!r0.ok && /owners/.test(r0.msg), r0.msg); assert.equal(s.money, 5000);
   (s.market || (s.market = {})).parked = [{ h: { look: 0, born: 0, genes: { speed: 0.5, stamina: 0.5, temper: 0.5 } }, x: 10, y: 10 }]; assert.ok(RA.ownsHorse(s));   /* 666: in the square */ assert.ok(RA.placeBet(s, 0, 0, 0).ok);
   s.market.parked = []; assert.ok(!RA.ownsHorse(s)); s.world.tiles[0].obj = { kind: 'stable', horses: [{ look: 1 }] }; assert.ok(RA.ownsHorse(s), 'a horse in a stable counts');
+});
+await test('Build 760: the art world: the same for the same farm and day, whichever day it is first asked; records, prices, prints, owners', async () => {
+  const A = await import('../src/art.js'), { PAINTERS } = await import('../src/painters.js'), at = (seed, day, from = 10) => ({ seed, minutes: (day - 1) * 1440 + 600, art: { from } });
+  const a = at(77, 60), late = A.priceOf(a, 'fen'), n = A.artWorld(a).sales.length, last = A.salesOf(a, { n: 5 }); A.artWorld(at(78, 12)); const b = at(77, 12); A.artWorld(b); b.minutes = a.minutes; assert.equal(A.priceOf(b, 'fen'), late, 'day by day or all at once'); assert.equal(A.artWorld(b).sales.length, n); assert.deepEqual(A.salesOf(b, { n: 5 }), last);
+  for (const P of PAINTERS) { assert.ok(A.salesOf(a, { id: P.id, n: 4 }).length >= (P.id === 'fen' ? 2 : 4), `${P.id} has sales to look up`); const c = A.counts(a, P.id); assert.ok(c.all > 0); if (!P.alive) assert.ok(c.pics <= P.made.reduce((x, m) => x + m[1], 0), 'the dead paint no more'); }
+  for (const q of A.salesOf(a, { n: 400 })) { assert.ok(q.price > 0 && q.buyer !== q.seller); assert.ok(A.exists(a, q.key), q.key); } const q0 = A.salesOf(a, { n: 1 })[0]; assert.equal(A.ownerOf(a, q0.key), q0.buyer, 'whoever bought it last has it');
+  for (const L of A.artWorld(a).by.values()) for (let i = 1; i < L.length; i++) { assert.equal(L[i].seller, L[i - 1].buyer, 'handed on, never from nowhere'); assert.ok(L[i].d - L[i - 1].d >= CONFIG.art.keep); }
+  assert.ok(!A.exists(a, 'quill:0:1:51') && A.exists(a, 'quill:0:1:50') && !A.exists(a, 'wren:0:1:1') && !A.exists(a, 'fen:3:99')); for (const f of A.allFamous(a)) assert.ok(f.times >= 10 && f.times <= 20 && A.exists(a, f.key));
+  const old = at(77, 900, 10); assert.ok(PAINTERS.every(P => A.priceOf(old, P.id) > P.base * 0.15 && A.priceOf(old, P.id) < P.base * 8), 'nothing runs away in 900 days');
+  const s = S.createState(3); assert.equal(s.art.from, S.dayOf(s)); const o = JSON.parse(serialize(s)); assert.ok(JSON.stringify(o).length > 0); delete o.art; assert.ok(S.migrate(o).art.from >= 1, 'an old farm gets one');
+});
+await test('Build 760: a painter\'s picture is the same every time, its subject and print number as asked; the real hand keeps the habits', async () => {
+  const PT = await import('../src/painters.js'); for (const P of PT.PAINTERS) { const o = { mode: P.made.length > 1 ? 1 : undefined, no: P.print ? 12 : undefined }, a = PT.paint(P.id, 4242, -1, o), b = PT.paint(P.id, 4242, -1, o); assert.equal(a.length, PT.W * PT.H * 3); assert.ok(a.every((v, i) => v === b[i]), P.id); assert.equal(P.one.length, P.made.length); assert.equal(P.habit.length, 2); }
+  const n = (x, y) => x.reduce((t, v, i) => t + (v !== y[i] ? 1 : 0), 0), q12 = PT.paint('quill', 9, -1, { mode: 1, no: 12 }), q13 = PT.paint('quill', 9, -1, { mode: 1, no: 13 }), t12 = PT.paint('quill', 9, -1, { mode: 0, no: 12 }); assert.ok(n(q12, q13) > 0 && n(q12, q13) < 90, 'only the number differs'); assert.ok(n(q12, t12) > 2000, 'a tree is not a windmill');
+});
+await test('Build 760: the web: every link on the four sites leads somewhere; search finds a print by its number, a painter, an owner; the address bar', async () => {
+  const W = await import('../src/web.js'), A = await import('../src/art.js'), s = newFarm(5); s.minutes = 44 * 1440 + 600; const seen = new Set(), Q = [W.HOME, 'honk.com/search?q=quill+windmill+3+12/50']; let n = 0;
+  while (Q.length && n < 700) { const u = n % 2 ? Q.pop() : Q.shift(); if (seen.has(u)) continue; seen.add(u); n++; const p = W.page(s, u); assert.ok(p.title && !/w-none/.test(p.html), 'no page at ' + u); assert.ok(!/undefined|NaN|\$P|\$S/.test(p.html), u); for (const m of p.html.matchAll(/data-go="([^"]+)"/g)) Q.push(m[1].replace(/&amp;/g, '&')); for (const m of p.html.matchAll(/data-art="([^"!]+)!?"/g)) assert.ok(A.exists(s, m[1]), m[1]); }
+  const top = q => W.search(s, q)[0]?.url; assert.equal(top('quill windmill no 3 12/50'), 'artnut.com/quill/windmill-3/12'); assert.equal(top('Percy Quill windmill no. 3'), 'artnut.com/quill/windmill-3'); assert.equal(top('wren'), 'artnut.com/wren'); assert.equal(top('ada fenn'), 'artnut.com/owner/ada-fenn'); assert.equal(top('henforum'), 'henforum.com'); assert.equal(W.search(s, 'zzzz').length, 0);
+  assert.ok(/w-none/.test(W.page(s, 'artnut.com/quill/windmill-3/51').html)); assert.ok(/w-none/.test(W.page(s, 'nowhere.com').html)); assert.ok(/result/.test(W.page(s, 'boats at night').html), 'words in the address bar are a search'); assert.ok(!/<script/.test(W.page(s, 'honk.com/search?q=<script>x').html)); assert.equal(W.page(s, 'https://www.artnut.com/').title, 'artnut');
 });
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);

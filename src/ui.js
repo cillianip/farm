@@ -32,6 +32,7 @@ import { webLogo } from './render/web.js';   // Build 408   // Build 399 (407: t
 import * as DIAG from './diag.js';
 import { CHANGES } from './changes.js';   // Build 365
 import { festive, festivePref, setFestive } from './festive.js';   // Build 622
+import { drawComputer } from './render/computer.js';   // Build 760
 import * as MS from './measures.js';   // Build 428
 import { HOW_W, HOW_H, HOW_Z, HOW_STEP, HOW_DISHES, HOW_FARM, HOW_SHOP, howCard, howAt, drawHow } from './render/howto.js';
 import * as RA from './races.js';   // Build 479
@@ -415,7 +416,7 @@ export class UI {
   }
 
   // ---------- panels ----------
-  closePanel() { if (this.openPanel?.remote && ROOT === document) { this.game.coop?.uiClose(); if (this.panelHover) this.hideHover(); } else if (this.game.coop?.visiting && ROOT === document && /^(wheel|basket|race|egg|crash|bj|pk|plinko|cutboard)$/.test(this.openPanel?.key || '')) this.game.coop.uiClose(true);   // Build 291: a table closed on a guest's screen   // Build 285; Build 290: its card goes with it
+  closePanel() { if (this.openPanel?.remote && ROOT === document) { this.game.coop?.uiClose(); if (this.panelHover) this.hideHover(); } else if (this.game.coop?.visiting && ROOT === document && /^(wheel|basket|race|egg|crash|bj|pk|plinko|cutboard|computer)$/.test(this.openPanel?.key || '')) this.game.coop.uiClose(true);   // Build 291: a table closed on a guest's screen   // Build 285; Build 290: its card goes with it
     $('panel-body').style.minHeight = ''; if (this.onClosePanel) { this.onClosePanel(); this.onClosePanel = null; } if (this.openPanel) this.game.sound.play(this.openPanel.key === 'chest' ? 'chestClose' : 'close'); const pn = $('panel'); pn.classList.remove('open'); setTimeout(() => { if (!this.openPanel) pn.classList.add('hidden'); }, 220); this.openPanel = null; this.held = null; this.renderHotbar(); }
   // Build 194: hold a slot that loads or takes back (data-hold) and after a moment it goes on, one at a time, until you let
   // go or move off it. The panel is rebuilt after each one, so each repeat clicks whatever slot is now under the cursor.
@@ -2704,6 +2705,8 @@ export class UI {
     return d;
   }
   // Build 757: the notice board in the square: the farms by how many know them, yours among them, and who took what job
+  // Build 760: the computer in the square: a browser, on the screen of whoever sits at it
+  openComputer() { this.show('Computer', body => drawComputer(this, body), 'computer'); }
   openTownBoard() {
     const s = this.state;
     this.show('The notice board', body => {

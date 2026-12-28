@@ -159,6 +159,13 @@ await step('hidden host: the farm keeps its pace', async () => {
   const n = await hs(`const g = window.farm; Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); let n = 0; const real = g.backTick; g.backTick = function () { n++; return real.call(this); }; document.dispatchEvent(new Event('visibilitychange')); await new Promise(r => setTimeout(r, 2000)); delete document.hidden; g.backTick = real; document.dispatchEvent(new Event('visibilitychange')); return n;`); check('hidden host: ten ticks a second or more', n >= 20, `${n} in 2 s`);
 });
 // Build 750: a locked door turns a guest away before the walk; a refusal ("Not hungry") reaches the guest's screen
+// Build 760: the computer in the square runs on the guest's own screen, on the same art world as the host's
+await step('computer: a guest browses on their own screen', async () => {
+  await hs(`${C}.ui.openComputer(); return 1;`); await sleep(900);
+  const r = JSON.parse(await gs(`const g = window.farm, P = g.ui.openPanel; [...document.querySelectorAll('.wb-site [data-go]')].find(e => e.textContent === 'artnut')?.click(); await new Promise(r => setTimeout(r, 700)); const A = await import('/src/art.js'), w = { key: P?.key, remote: !!P?.remote, url: document.querySelector('.wb-url')?.value, cards: document.querySelectorAll('.w-card').length, hung: document.querySelectorAll('.w-art.hung').length, price: A.priceOf(g.state, 'fen') }; g.ui.closePanel(); return JSON.stringify(w);`));
+  const p = await hs(`const A = await import('/src/art.js'); return A.priceOf(window.farm.state, 'fen');`);
+  check('computer: opens on the guest\'s own screen, eight painters hung', r.key === 'computer' && !r.remote && r.url === 'artnut.com' && r.cards === 8 && r.hung === 8, JSON.stringify(r)); check('computer: the same price on both screens', p === r.price, `${p} ${r.price}`);
+});
 await step('door: a locked fish market turns a guest away at once', async () => {
   const r = JSON.parse(await gs(`const g = window.farm; document.querySelectorAll('#toasts .toast').forEach(e => e.remove()); g.useStairs('fishIn'); await new Promise(r => setTimeout(r, 300)); return JSON.stringify({ stairs: !!g.stairs, toasts: [...document.querySelectorAll('#toasts .toast')].map(e => e.textContent) });`));
   check('door: no walk into a locked door', !r.stairs && r.toasts.some(t => /fish market/i.test(t)), JSON.stringify(r));

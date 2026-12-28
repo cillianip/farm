@@ -1,0 +1,17 @@
+// Build 760: what people say on henforum.com. Each thread: the board it is on, its title, posts as [name, words]; `about` a
+// painter it is about (a link under it). Some of the art ones are right: they give away what a painter always does.
+export const THREADS = [
+  { board: 'off-topic', about: 'quill', title: 'is my quill real??', posts: [['big_bantam', 'it says 63/50 on it. is that good'], ['maureen_h', 'There were only ever fifty of each, love.'], ['big_bantam', 'so mine is extra rare'], ['maureen_h', 'No.']] },
+  { board: 'off-topic', about: 'varga', title: 'boat painting, blue sail', posts: [['coopdeville', 'Got this for $400. Signed TV and everything. Blue sail, very calm.'], ['old_ted', 'He never painted a blue one. Red, always red.'], ['coopdeville', 'Maybe it is a rare blue one'], ['old_ted', 'Maybe you have $400 less.']] },
+  { board: 'off-topic', about: 'wren', title: 'how many birds is it meant to be', posts: [['featherbrain', 'My Wren has four birds. My neighbour\'s has three. Who won'], ['maureen_h', 'Your neighbour.'], ['old_ted', 'Three. Every time. She counted them.']] },
+  { board: 'off-topic', about: 'marsh', title: 'Marsh, but the moon is full', posts: [['nightlight', 'It is so pretty, a big round moon over the harbour.'], ['old_ted', 'Hers is always a crescent.'], ['nightlight', 'It could be later in the month.'], ['old_ted', 'She did not have later in the month.']] },
+  { board: 'off-topic', about: 'holt', title: 'found my own house in a Holt', posts: [['lane_end', 'Red roof by the river. That is my kitchen!'], ['featherbrain', 'There is one red roof in all of them. Everyone thinks it is theirs.'], ['lane_end', 'It is mine though.']] },
+  { board: 'off-topic', about: 'fen', title: 'who is the person in white', posts: [['dotty', 'Every Lotte Fen has somebody in a white dress. Who is it?'], ['maureen_h', 'Nobody knows. If there is nobody there, put your purse away.']] },
+  { board: 'off-topic', about: 'calloway', title: 'should I clean up the petal', posts: [['neat_freak', 'There is a petal on the table in my Calloway. Can I have it painted out? It bothers me.'], ['maureen_h', 'Do not touch the petal.'], ['old_ted', 'DO NOT touch the petal.']] },
+  { board: 'off-topic', about: 'abara', title: 'the goat is looking at me', posts: [['big_bantam', 'bought the goat one by abara. it looks at me when i eat'], ['featherbrain', 'They all look left. Move your chair.'], ['big_bantam', 'fixed thank you']] },
+  { board: 'off-topic', title: 'attic money', posts: [['lane_end', 'Has anyone really found a painting in an attic?'], ['old_ted', 'My cousin did. Nobody had seen it for years. It was real.'], ['maureen_h', 'My cousin found one too. The paint was still wet.']] },
+  { board: 'hens', title: 'my hen will not look at me', posts: [['featherbrain', 'I moved her box one foot to the left.'], ['maureen_h', 'You know what you did.']] },
+  { board: 'hens', title: 'how many hens is too many', posts: [['big_bantam', 'asking for me'], ['old_ted', 'One more than your family knows about.'], ['big_bantam', 'they know about all of them. they bought most of them']] },
+  { board: 'hens', title: 'Duck. Is this allowed', posts: [['coopdeville', 'A duck has moved in. The hens seem fine with it.'], ['maureen_h', 'Who pays the rent?'], ['coopdeville', 'Not the duck.']] },
+  { board: 'hens', title: 'she laid an egg on my hat', posts: [['neat_freak', 'I was wearing the hat.'], ['featherbrain', 'Then it is her hat now.']] },
+];

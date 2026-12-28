@@ -36,6 +36,8 @@ export const MARKET = {
   ],
   fountain: { x: 9, y: 6, w: 4, h: 3 },                      // Build 127: four tiles wide, two bowls
   board: { x: 15.6, y: 7.9, w: 2.1, h: 1 },                  // Build 757: the town's notice board, right of the fountain
+  xmasTree: { x: 18.15, y: 5 },                              // Build 760: at Christmas, right of the hardware stall (it stood where the computer is now)
+  computer: { x: 7.05, y: 4, w: 1.5, h: 1 },                 // Build 760: a desk with a computer, on the left of your stall
   store: { x: 12, y: 4 },                                    // the chest, on the ground beside your counter
   seats: [{ x: 6, y: 10, w: 3, face: 'up' }, { x: 13, y: 10, w: 3, face: 'up' }, { x: 23, y: 11, w: 2, face: 'up' }],   // Build 333: a bench on the lane, looking at the shop   // three-seat benches below the fountain, looking at it
   gate: { x: 10, w: 2, y0: 12 },                             // the track into the square, from the bottom edge
@@ -67,6 +69,7 @@ const BLOCKED = [
   ...['seeds', 'hardware'].map(k => stallFoot(MARKET.stalls[k].x, MARKET.stalls[k].y)),   // the merchants' stalls
   ...MARKET.deco.map(d => stallFoot(d.x, d.y, d.back)),
   { x: MARKET.board.x, y: MARKET.board.y + 0.5, w: MARKET.board.w, h: 0.5 },   // Build 757
+  { x: MARKET.computer.x, y: MARKET.computer.y + 0.4, w: MARKET.computer.w, h: 0.6 },   // Build 760
   { x: 9, y: 4, w: 3, h: 1 }, { ...MARKET.store, w: 1, h: 1 },   // your counter and the chest beside it: nothing else of the stall is in the way
   ...MARKET.seats.map(s => ({ x: s.x, y: s.y, w: s.w || 1, h: 1 })), { ...MARKET.homeSign, w: 1, h: 1 },
   { x: 20.9, y: 0, w: 1.2, h: MARKET.gap.y0 }, { x: 20.9, y: MARKET.gap.y1 + 1, w: 1.2, h: 4 },   // Build 333: the trees between the square and the lane, but for the gap

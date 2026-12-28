@@ -45,8 +45,8 @@ function pose(base, own, g, extra) {
 }
 
 // Build 291: the cellar's games a guest plays on their own screen (drawn there, smoothly), and the moves they may ask of the host
-export const LOCAL_GAMES = ['openWheel', 'openBasket', 'openRace', 'openEgg', 'openClock', 'openCrash', 'openBlackjack', 'openPachinko', 'openPlinko', 'openCutboard', 'openRoots'];   /* Build 738: Root war was left off: a guest's bets never went on */
-export const LOCAL_KEYS = new Set(['stand', 'raceres', 'wheel', 'basket', 'roots', 'egg', 'crash', 'bj', 'pk', 'plinko', 'cutboard']);
+export const LOCAL_GAMES = ['openWheel', 'openBasket', 'openRace', 'openEgg', 'openClock', 'openCrash', 'openBlackjack', 'openPachinko', 'openPlinko', 'openCutboard', 'openRoots', 'openComputer'];   /* Build 738: Root war was left off: a guest's bets never went on */
+export const LOCAL_KEYS = new Set(['stand', 'raceres', 'wheel', 'basket', 'roots', 'egg', 'crash', 'bj', 'pk', 'plinko', 'cutboard', 'computer']);
 const S_MOVES = new Set(['layOutLots', 'takeBackLots', 'sellFishLot', 'nameHorse', 'buyAle', 'sellCask', 'toRidingSchool', 'placeBet', 'addHorse', 'feedStable', 'mountHorse', 'dismountHorse', 'sellCow', 'cutCow', 'markForButcher', 'takeMilk', 'addCow', 'feedBarn', 'takeEggs', 'takeEgg', 'pickHen', 'addHen', 'crateBird', 'setHatch', 'sellBirds', 'cutBirds', 'releaseBirds', 'crateToBarrow', 'chopAt', 'cutBread', 'takeChopped', 'takeSlices', 'offBoard', 'putOnBoard', 'fillPie', 'unfillPie', 'setLid', 'closePie']);   // Build 294: and filling a pie   // Build 292: the cutting board's, at (x, y)
 const CZ_MOVES = new Set(['spinWheel', 'wheelLog', 'basketStart', 'basketDraw', 'basketCash', 'rootsPost', 'rootsNext', 'rootsStart', 'eggStart', 'eggPlay', 'eggCall', 'eggNextRound', 'eggBotStep', 'eggSeen', 'crashStart', 'crashCash', 'crashEnd', 'bjDeal', 'bjHit', 'bjStand', 'bjDouble', 'bjSplit', 'pkShoot', 'pkFeed', 'plinkoDrop']);
 export const COOP_BACKUP_KEY = 'farm-coop-backup';
