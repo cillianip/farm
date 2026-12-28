@@ -2242,6 +2242,11 @@ export function yourStallBackSprite(xmas = false) {
     if (xmas) stallXmas(P, 48, 0, 8);   // Build 624
   }, 'rgba(40,25,15,0.95)');
 }
+// Build 773: the pawnshop's sign, over your stall: its name on a plank, the three gold balls hung at each end
+export const pawnSignSprite = () => sprite('pawnSign', 48, 20, (P, ctx) => {
+  P.rect(11, 1, 26, 11, '#3b2314'); P.rect(12, 2, 24, 9, '#1f4a35'); P.rect(12, 2, 24, 1, '#2f6a4c'); P.rect(12, 10, 24, 1, '#16382a'); drawText(ctx, 'PAWN', 16, 4, '#f6c453', 1, null); P.rect(17, 12, 2, 8, PAL.woodDark); P.rect(29, 12, 2, 8, PAL.woodDark);
+  for (const x of [0, 37]) { P.rect(x, 3, 11, 1, '#3b2314'); for (const [a, b] of [[0, 6], [7, 6], [3, 11]]) { P.rect(x + a + 1, 4, 1, b - 4, '#6b4e2e'); P.rect(x + a + 1, b, 2, 4, '#e3a92f'); P.rect(x + a, b + 1, 4, 2, '#e3a92f'); P.rect(x + a + 1, b + 3, 2, 1, '#a8701a'); P.px(x + a + 3, b + 2, '#a8701a'); P.px(x + a + 1, b + 1, '#fff0b0'); } }
+});
 export function yourStallFrontSprite(open = true) {   // Build 132: the board on its face says whether you are open
   return sprite(`yourStallFront${open ? 1 : 0}`, 48, 14, (P, ctx) => {
     P.rect(0, 1, 48, 9, PAL.wood); P.rect(0, 1, 48, 1, PAL.woodLight); P.rect(0, 9, 48, 1, PAL.woodDark); P.rect(0, 5, 48, 1, PAL.woodDark);   // the counter

@@ -379,6 +379,7 @@ export function migrate(state) {
   if (!state.unlocks) state.unlocks = { stall: true, cellar: true, exchange: true };   // Build 237: a farm from before keeps everything it had
   dropContracts(state);   // Build 759
   ensureArt(state);   // Build 760
+  if (state.art?.own?.length) state.unlocks.pawn = true;   // Build 773: whoever has dealt already keeps the shop
   state.unlocks.stall = true;   // Build 320: the stall licence is free from the start, on every farm
   for (const { t } of objTiles(state, 'coop')) for (const b of t.obj.hens) { if (b.born == null) b.born = Math.floor((state.minutes || 0) / 1440) - CONFIG.hens.boughtAge; if (b.meals == null) b.meals = CONFIG.butcher.bands[1].meals; if (b.lay == null) b.lay = CONFIG.hens.lay.old; }   // Build 332: hens from before have an age (Build 333: and are grown)
   for (const sp of Object.values(state.species || {})) if ((sp.genome?.gen || 0) > CONFIG.genetics.softFrom) { const f = makeSpecies(sp.genome, { name: sp.name }); sp.rarity = f.rarity; sp.tier = f.tier; sp.value = f.value; sp.seedPrice = f.seedPrice; }   // Build 334: crops bred past the soft cap priced by it

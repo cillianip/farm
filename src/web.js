@@ -7,6 +7,7 @@ import * as A from './art.js';
 import { PAINTERS } from './painters.js';
 import { THREADS } from './forum.js';
 import { ranking } from './known.js';
+import * as O from './goods.js';
 
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), num = n => Math.round(n).toLocaleString('en-US'), $ = A.money;
 const today = s => A.artWorld(s).day, ago = (s, d) => { const n = today(s) - d; return n <= 0 ? 'today' : n === 1 ? 'yesterday' : `${n} days ago`; };
@@ -58,6 +59,12 @@ function article(s, n) { const P = A.painter(n.id), L = A.artWorld(s).price[n.id
 function prices(s) { return tick(s, 'Prices', `<h1>Art prices</h1><table class="w-tab"><tr><th>Painter</th><th>Price</th><th>Today</th><th>7 days</th><th>30 days</th></tr>${PAINTERS.map(P => `<tr data-go="artnut.com/${P.id}"><td><a>${esc(P.name)}</a></td><td>${$(A.priceOf(s, P.id))}</td><td>${pct(A.moved(s, P.id))}</td><td>${pct(A.moved(s, P.id, 7))}</td><td>${pct(A.moved(s, P.id, 30))}</td></tr>`).join('')}</table>`); }
 function farms(s) { const R = s.market ? ranking(s) : [], N = s.market?.farms?.news; return tick(s, 'Farms', `<h1>The best known farms</h1><table class="w-tab">${R.map((f, i) => `<tr><td>${i + 1}</td><td>${f.you ? '<b>Your farm</b>' : esc(f.name)}</td><td class="mu">${f.you ? '' : f.up > 0 ? 'growing' : f.up < 0 ? 'slipping' : 'steady'}</td><td>${num(f.n)} people</td></tr>`).join('')}</table>${N && today(s) - N.day < 7 ? `<p>${esc(N.text)}</p>` : ''}`); }
 
+// ---------- oddments.com ---------- (Build 773: old tools and toys)
+const odd = (on, body) => `<div class="w-nut"><header>${go('oddments.com', 'odd<em>ments</em>', 'w-logo')}<span class="mu">old tools and toys, and what they go for</span></header>${body}</div>`;
+const oddHome = s => odd('', Object.entries(O.GROUPS).map(([g, G]) => `<h1>${G.name}</h1><p class="mu">In order, by ${G.makes[1]}, the usual price today.</p><div class="w-cards">${O.KINDS.filter(k => k.group === g).map((k, i) => `<div class="w-card" data-go="oddments.com/${k.id}">${art(`g:${k.id}:1:0:${i}`)}<div class="w-row"><a>${esc(k.name)}</a><b>${$(A.nice(O.goodPrice(s, k.id)))}</b></div><div class="w-row mu"><span>30 days</span>${pct(O.goodMoved(s, k.id, 30))}</div></div>`).join('')}</div>`).join(''));
+function oddOne(s, K) { const G = O.GROUPS[K.group], P = O.goodPrice(s, K.id), at = (m, b) => $(Math.max(1, A.nice(P * O.timesOf(m, b))));
+  return odd('', `<p class="w-trail">${go('oddments.com', 'oddments')} / ${esc(K.name)}</p><div class="w-pic"><div>${art(`g:${K.id}:2:0:0`, 'big')}</div><div><h1>${esc(K.name)}</h1><table class="w-tab"><tr><th>The name on it</th><th>In order</th><th>${K.group === 'tool' ? 'Broken' : 'Part missing'}</th></tr>${[2, 1, 0].map(m => `<tr><td>${esc(G.makes[m])}</td><td>${at(m, false)}</td><td>${at(m, true)}</td></tr>`).join('')}</table><p class="mu">${K.group === 'tool' ? 'Always try it before you pay.' : 'Count the parts before you pay.'} The name is underneath: turn it over. People often say a better one.</p></div></div>${graph(K.id)}`); }
+
 // ---------- henforum.com ----------
 const hen = (s, body) => `<div class="w-hen"><header>${go('henforum.com', 'henforum', 'w-logo')}<span class="mu">for people with hens, and other people</span></header>${body}</div>`;
 const when = (s, t, i) => { const n = (today(s) + i * 5) % 23; return n ? `${n} ${n === 1 ? 'day' : 'days'} ago` : 'today'; }, threadUrl = t => `henforum.com/${t.board}/${A.slug(t.title)}`;
@@ -81,15 +88,16 @@ export function search(s, q, artOnly = false) {
   for (const f of A.allFamous(s)) { const P = A.painter(A.parseKey(f.key).id); add({ url: A.urlOf(s, f.key), title: `${f.title}, by ${P.name}`, text: `One of the famous ones. Worth about ${$(A.worthToday(s, f.key))}.`, find: `${f.title} ${P.name} famous`, boost: 4 }, Math.min(2, W.length)); }
   for (const n of [A.YOU, ...A.COLLECTORS]) add({ url: `artnut.com/owner/${A.slug(n)}`, title: `${n}, collector`, text: 'What they own, and what they bought and sold.', find: n, boost: 5 });
   if (!artOnly) {
+    for (const K of O.KINDS) { const G = O.GROUPS[K.group]; add({ url: `oddments.com/${K.id}`, title: `${K.name} on oddments`, text: `In order, by ${G.makes[1]}: ${$(A.nice(O.goodPrice(s, K.id)))} today.`, find: `${K.name} ${G.name} ${G.makes.slice(1).join(' ')} oddments`, boost: 6 }); }
     for (const n of A.artNews(s, { n: 40 })) add({ url: newsUrl(n), title: n.head, text: `${ago(s, n.d)}. ${n.body}`, find: `${n.head} ${A.painter(n.id).name} ticker news`, boost: Math.max(0, 3 - (today(s) - n.d) / 10) });
     for (const t of THREADS) add({ url: threadUrl(t), title: t.title, text: t.posts[0][1], find: `${t.title} ${t.posts.map(p => p[1]).join(' ')} ${t.about ? A.painter(t.about).name : ''} forum`, boost: 1 });
-    for (const [url, title, text, find] of [['artnut.com', 'artnut: every picture, every price', 'Painters, sales and who owns what.', 'artnut art painters painting pictures prices sales nut'], ['theticker.com', 'The Ticker', 'The news in the valley.', 'theticker ticker news valley paper'], ['theticker.com/prices', 'Art prices today', 'All eight painters, and how each moved.', 'prices price art today painters ticker'], ['theticker.com/farms', 'The best known farms', 'Who is growing and who is slipping.', 'farms farm best known hollow oak ticker'], ['henforum.com', 'henforum', 'For people with hens, and other people.', 'henforum hen hens forum chicken chickens eggs'], ['artnut.com/famous', 'Famous works', 'The ones everybody has heard of.', 'famous works masterpiece expensive']]) add({ url, title, text, find, boost: 8 });
+    for (const [url, title, text, find] of [['oddments.com', 'oddments: old tools and toys', 'What they usually go for, and which names are worth more.', 'oddments odd tools toys old prices pawn'], ['artnut.com', 'artnut: every picture, every price', 'Painters, sales and who owns what.', 'artnut art painters painting pictures prices sales nut'], ['theticker.com', 'The Ticker', 'The news in the valley.', 'theticker ticker news valley paper'], ['theticker.com/prices', 'Art prices today', 'All eight painters, and how each moved.', 'prices price art today painters ticker'], ['theticker.com/farms', 'The best known farms', 'Who is growing and who is slipping.', 'farms farm best known hollow oak ticker'], ['henforum.com', 'henforum', 'For people with hens, and other people.', 'henforum hen hens forum chicken chickens eggs'], ['artnut.com/famous', 'Famous works', 'The ones everybody has heard of.', 'famous works masterpiece expensive']]) add({ url, title, text, find, boost: 8 });
   }
   const seen = new Set(); return out.sort((a, b) => b.score - a.score).filter(r => !seen.has(r.url) && seen.add(r.url));
 }
 const results = R => R.slice(0, 20).map(r => `<div class="w-hit"><span class="w-url">${esc(r.url)}</span>${go(r.url, esc(r.title))}<p class="mu">${esc(r.text.length > 110 ? r.text.slice(0, 107) + '...' : r.text)}</p></div>`).join('');
 const bar = (q = '') => `<form data-form="honk.com/search?q=" class="w-find"><input type="text" maxlength="60" value="${esc(q)}" placeholder="What are you looking for?" autocomplete="off" spellcheck="false"><button class="small">Honk</button></form>`;
-const honk = s => `<div class="w-honk home"><div class="w-logo">H<em>o</em>nk!</div>${bar()}<div class="w-quick">${go('artnut.com', 'artnut')}${go('theticker.com', 'The Ticker')}${go('henforum.com', 'henforum')}</div></div>`;
+const honk = s => `<div class="w-honk home"><div class="w-logo">H<em>o</em>nk!</div>${bar()}<div class="w-quick">${go('artnut.com', 'artnut')}${go('oddments.com', 'oddments')}${go('theticker.com', 'The Ticker')}${go('henforum.com', 'henforum')}</div></div>`;
 const honked = (s, q) => { const R = search(s, q); return `<div class="w-honk"><header>${go('honk.com', 'H<em>o</em>nk!', 'w-logo')}${bar(q)}</header><p class="mu">${R.length ? `${R.length} ${R.length === 1 ? 'result' : 'results'}` : 'Nothing found. Try fewer words, or a painter\'s name.'}</p>${results(R)}</div>`; };
 
 // ---------- any address ----------
@@ -107,6 +115,7 @@ export function page(s, url) {
     const m = P[2].match(/^(.*)-(\d+)$/), i = m ? X.one.findIndex(o => A.slug(o) === m[1]) : -1, key = i < 0 ? null : `${X.id}:${i}:${+m[2]}${P[3] ? ':' + P[3] : ''}`;
     return key && /^\w+:\d+:\d+(:\d+)?$/.test(key) && A.exists(s, key) ? out(full(s, key), onePicture(s, key, pg)) : lost();
   }
+  if (P[0] === 'oddments.com') { const K = P[1] && O.kindOf(P[1]); return !P[1] ? out('oddments', oddHome(s)) : K ? out(K.name, oddOne(s, K)) : lost(); }
   if (P[0] === 'theticker.com') { if (!P[1] || (P[1] === 'arts' && !P[2])) return out('The Ticker', arts(s)); if (P[1] === 'prices') return out('Art prices', prices(s)); if (P[1] === 'farms') return out('Farms', farms(s)); const n = P[1] === 'arts' ? A.artWorld(s).news[+(P[2].match(/-(\d+)$/)?.[1]) - 1] : null; return n && newsUrl(n) === path ? out(n.head, article(s, n)) : lost(); }
   if (P[0] === 'henforum.com') { if (!P[1]) return out('henforum', board(s)); if (!P[2]) return ['hens', 'off-topic'].includes(P[1]) ? out('henforum', board(s, P[1])) : lost(); const t = THREADS.find(t => threadUrl(t) === path); return t ? out(t.title, thread(s, t)) : lost(); }
   return /[\s]/.test(u) || !/\./.test(u) ? page(s, `honk.com/search?q=${encodeURIComponent(u)}`) : lost();   // words in the address bar are a search
