@@ -8,7 +8,7 @@
 import { CONFIG } from './config.js';
 import { makeRng, hashString } from './rng.js';
 import { PAINTERS } from './painters.js';
-import { isGood, goodOf, goodWorth, goodPrice, timesOf, goodsShare, kindOf, KINDS, GROUPS } from './goods.js';   // Build 773
+import { isGood, goodOf, goodWorth, goodPrice, timesOf, goodsShare, kindOf, kindsFor, GROUPS } from './goods.js';   // Build 773
 import { artWorld, ensureArt, painter, parseKey, picKey, pictureOf, ownerOf, isLost, exists, worthToday as artWorth, salesOf, allFamous, nice, money, YOU, COLLECTORS } from './art.js';
 import { known, addKnown, knownPatience } from './known.js';
 import { earn } from './economy.js';
@@ -53,10 +53,10 @@ export function makeOffer(state, seed) {
 // Build 773: a tool or a toy: they ask as if it were whole, and some say a better name than the one on it
 const ATTIC2 = ['It was in the shed when we moved in.', 'It was my uncle\'s.', 'I found it clearing out the loft.', 'We have two of them now.', 'It has sat in a drawer for years.'];
 export function makeGood(state, seed) {
-  const r = makeRng(hashString(`${state.seed || 1}:goods:${seed}`)), C = D(), G = CONFIG.goods, K = r.pick(KINDS), roll = (() => { let w = r(), i = 0; for (; i < 2; i++) { if (w < G.odds[i]) break; w -= G.odds[i]; } return i; })(), bad = r() < G.badOdds, look = r.int(0, 8);
-  const says = roll < 2 && r() < G.lie ? roll + 1 : roll, key = `g:${K.id}:${roll}:${bad ? 1 : 0}:${look}`, worth = goodWorth(state, key), as = goodPrice(state, K.id) * timesOf(says, false), ask = Math.max(2, nice(as * r.range(...C.ask[0]))), floor = Math.min(ask, Math.max(1, nice(worth * r.range(...C.floor[0]))));
+  const r = makeRng(hashString(`${state.seed || 1}:goods:${seed}`)), C = D(), G = CONFIG.goods, all = kindsFor(Math.max(G.people, known(state))), K = (() => { const by = k => G.comes[k.group]; let w = r() * all.reduce((n, k) => n + by(k), 0); for (const k of all) { w -= by(k); if (w < 0) return k; } return all[0]; })(), roll = (() => { let w = r(), i = 0; for (; i < 2; i++) { if (w < G.odds[i]) break; w -= G.odds[i]; } return i; })(), bad = r() < G.badOdds, look = r.int(0, 8);
+  const says = roll < 2 && r() < G.lie ? roll + 1 : roll, key = `g:${K.id}:${roll}:${bad ? 1 : 0}:${look}`, worth = goodWorth(state, key), as = goodPrice(state, K.id) * timesOf(says, false, K.id), look2 = Math.min(1, lookOf(as)), ask = Math.max(2, nice(as * r.range(...C.ask[0]))), floor = Math.min(ask, Math.max(1, nice(worth * r.range(...C.floor[0]))));
   const patience = r.int(...C.patience) + knownPatience(state), maker = GROUPS[K.group].makes[says];
-  return { key, fake: null, from: null, says, name: r.pick(TOWN), look: 0, ask, first: ask, floor, patience, full: patience, v: 1, line: `${r.pick(ATTIC2)} ${says ? `It's a real ${maker}.` : 'I don\'t know who made it.'} I want ${money(ask)}.` };
+  return { key, fake: null, from: null, says, name: r.pick(look2 ? PROS : TOWN), look: look2, ask, first: ask, floor, patience, full: patience, v: 1, line: `${r.pick(look2 ? ATTIC[1] : ATTIC2)} ${says ? `It's a real ${maker}.` : 'I don\'t know who made it.'} I want ${money(ask)}.` };
 }
 // called as the market runs: when the next one is due, they walk in at the gate as a shopper does
 export function dueCaller(state) {
@@ -97,7 +97,7 @@ export function offerFor(state, price) {
 // ---------- what there is to see ----------
 export const titleOf = (state, key) => { if (isGood(key)) return goodOf(key).K.name; const X = pictureOf(state, key); return X.name + (X.no ? `, ${X.no}/${X.A.print}` : ''); };
 export function seen(state, c, looked, turned) {
-  if (isGood(c.key)) { const q = goodOf(c.key), out = [q.K.name]; if (looked) out.push(q.state); if (turned) out.push(q.make ? `The name on it: ${q.maker}` : 'No name on it anywhere'); return out; }   /* Build 773 */
+  if (isGood(c.key)) { const q = goodOf(c.key), out = [q.K.name]; if (looked) out.push(q.state); if (turned) out.push(q.make ? q.K.group === 'jewel' ? `The mark inside: ${q.maker}` : `The name on it: ${q.maker}` : q.K.group === 'jewel' ? 'No mark on it anywhere' : 'No name on it anywhere'); return out; }   /* Build 773 */
   const X = pictureOf(state, c.key), A = X.A, out = [`${A.kind.split(',')[0]}${A.print ? '' : `, ${X.size.name.toLowerCase()}`}`];
   if (looked) out.push(`Signed ${A.ink}, bottom ${c.fake === 'corner' ? 'left' : 'right'}`, X.wear ? X.wear.name : 'No damage anywhere');
   if (turned) out.push(`Label: ${titleOf(state, c.key)}`, c.from ? `Stamped: ${c.from}` : 'No owner\'s stamp'); return out;
@@ -140,7 +140,7 @@ export function dueBuyer(state) {
   const m = state.market, C = X(), day = dayOf(state), L = outNow(state); if (!m.open || !L.length || m.caller || m.npcs.some(n => n.art)) return null;
   const T = m.buyDay?.day === day ? m.buyDay : (m.buyDay = { day, n: 0, next: null }), r = makeRng(hashString(`${state.seed || 1}:artbuy:${day}:${T.n}`)); if (T.n >= buyersADay(state)) return null;
   if (T.next == null) T.next = state.minutes + r.range(...(T.n ? C.gap : C.first)); if (state.minutes < T.next) return null;
-  T.n++; T.next = null; const o = r.pick(L), w = worthToday(state, o.key), names = isGood(o.key) ? TOWN : COLLECTORS.filter(n => n !== o.from), patience = r.int(...D().patience) + knownPatience(state);
+  T.n++; T.next = null; const o = r.pick(L), w = worthToday(state, o.key), names = isGood(o.key) && w < LOOKS[1].at ? TOWN : COLLECTORS.filter(n => n !== o.from), patience = r.int(...D().patience) + knownPatience(state);
   return { buy: o.id, key: o.key, name: r.pick(names), look: lookOf(w), top: nice(w * r.range(...C.top)), first: 0, patience, full: patience, v: 1 };
 }
 function meetBuyer(state, n) {

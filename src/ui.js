@@ -91,7 +91,7 @@ export function itemIcon(item, species, size = 48) {
   const ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = false;
   let src = null;
   if (item.kind === 'tool') src = toolIcon(item.tool);
-  else if (item.kind === 'seed') { const g = species[item.species]?.genome; src = g ? ((g.corm || 0) >= 0.5 ? cormIcon() : seedIcon(Math.round(g.hue1), g.sat1, g.light1)) : null; }   // Build 482: saffron's corm as a bulb
+  else if (item.kind === 'seed') { const g = species[item.species]?.genome; src = g ? ((g.corm || 0) >= 0.5 ? cormIcon(g) : seedIcon(Math.round(g.hue1), g.sat1, g.light1)) : null; }   // Build 482: saffron's corm as a bulb
   else if (item.kind === 'crop') { const sp = species[item.species]; src = sp ? produceSprite(sp, false, !!item.u) : null; }
   else if (item.kind === 'product') { const sp = species[item.species]; src = sp ? driedSprite(sp) : null; }
   else if (item.kind === 'fert') src = fertIcon(fertLook(item.fert));

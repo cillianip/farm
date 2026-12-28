@@ -2003,15 +2003,20 @@ export function seedIcon(hue, sat, light) {
   });
 }
 // Build 482: a corm (16×16): the bulb saffron grows from, in its papery brown tunic, a few roots below, a green shoot above
-export function cormIcon() {
-  return sprite('corm', 16, 16, P => {
-    const o = '#3a2614', tun = '#a97a4a', tunLo = '#7e5630', tunHi = '#c99a68', root = '#d9c7a8', shoot = '#5f9a4a', shootLo = '#3f6f32';
+// Build 774: in its own crop's colours, as seeds are (they all came up the same brown): the skin its first, the bud on the shoot its second
+export function cormIcon(g = { hue1: 275, sat1: 0.5, light1: 0.6 }) {
+  const h = Math.round(g.hue1), S = Math.max(0.4, g.sat1) * 0.8, L = Math.max(0.36, Math.min(0.62, g.light1 * 0.85)), h2 = Math.round(g.hue2 ?? g.hue1), S2 = Math.max(0.5, g.sat2 ?? g.sat1), hsl = (a, b, c) => `hsl(${a},${Math.round(b * 100)}%,${Math.round(c * 100)}%)`;
+  return sprite(`corm${h},${S.toFixed(2)},${L.toFixed(2)},${h2},${S2.toFixed(2)}`, 16, 16, P => {
+    const o = '#3a2614', tun = hsl(h, S, L), tunLo = hsl(h, S, L - 0.16), tunHi = hsl(h, S * 0.9, Math.min(0.86, L + 0.2)), root = '#d9c7a8', shoot = '#5f9a4a', shootLo = '#3f6f32';
     P.rect(5, 6, 6, 1, o); P.rect(4, 7, 8, 5, o); P.rect(5, 12, 6, 1, o);   // the outline
     P.rect(6, 7, 4, 1, tun); P.rect(5, 8, 6, 3, tun); P.rect(6, 11, 4, 1, tunLo); P.px(5, 8, tunHi); P.px(6, 7, tunHi); P.px(9, 10, tunLo); P.px(7, 9, tunLo);   // the tunic, its papery lines
     P.px(6, 13, root); P.px(8, 13, root); P.px(10, 13, root); P.px(7, 14, root); P.px(9, 14, root);   // the roots
     P.rect(7, 3, 1, 3, shoot); P.rect(8, 2, 1, 4, shoot); P.px(8, 2, shootLo); P.px(9, 3, shoot); P.px(7, 3, shootLo);   // the shoot
+    P.rect(7, 1, 2, 2, hsl(h2, S2, 0.55)); P.px(7, 1, hsl(h2, S2, 0.75));
   });
 }
+// what you plant of a crop: its seeds, or its corm
+export const plantIcon = g => (g.corm || 0) >= 0.5 ? cormIcon(g) : seedIcon(Math.round(g.hue1), g.sat1, g.light1);
 // Quick hands: a pair of gloves.
 export function handsIcon() {
   return sprite('hands', 16, 16, P => {

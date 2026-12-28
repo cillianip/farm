@@ -2,7 +2,7 @@
 import { spawn } from 'node:child_process'; import fs from 'node:fs'; import path from 'node:path';
 const DIR = fs.mkdtempSync(path.join((await import('node:os')).tmpdir(), 'farm-coop-')), sleep = ms => new Promise(r => setTimeout(r, ms));
 const PORT0 = 9300 + Math.floor(Math.random() * 400); let nPort = 0;   /* each browser its own port: two on one port hung the test */
-const kids = []; setTimeout(() => { console.log('FAIL the test took over five minutes'); for (const k of kids) try { k.kill(); } catch {} process.exit(1); }, 300000).unref();
+const kids = []; process.on('exit', () => { for (const k of kids) try { k.kill(); } catch {} }); for (const q of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(q, () => process.exit(1));  /* Build 774: however it ends, its Chromes end with it (two left behind ran for an hour and a half) */ setTimeout(() => { console.log('FAIL the test took over five minutes'); for (const k of kids) try { k.kill(); } catch {} process.exit(1); }, 300000).unref();
 async function browser(tag, url = 'http://localhost:8766/') {
   const port = PORT0 + (nPort++), prof = path.join(DIR, 'prof-' + tag); fs.rmSync(prof, { recursive: true, force: true });
   const ch = spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${prof}`, '--window-size=1300,850', '--hide-scrollbars', '--mute-audio', '--no-first-run', ...(process.env.NOMDNS ? ['--disable-features=WebRtcHideLocalIpsWithMdns'] : []), ...(process.env.ALLIF ? ['--force-webrtc-ip-handling-policy=default'] : []), 'about:blank'], { stdio: 'ignore' }); kids.push(ch);
