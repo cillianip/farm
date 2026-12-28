@@ -265,10 +265,16 @@ function drawProduceSet(P, g, C, r, anchors) {
     const n = Math.min(count, anchors.length); for (let i = 0; i < n; i++) { const [x, y] = anchors[i]; drawProduce(P, g, x, y + (g.archetype === 'ear' ? 2 : 1), size, C, r(), CLIP); }
   } else {
     const places = (PLACES[fam] || PLACES.bush).map(([x, y]) => [x + OFF + (fam === 'gourd' || fam === 'root' ? Math.round((x - 8) * 0.4) : 0), y + OFF + (fam === 'bush' ? -1 : 0)]);   // roots and gourds spread a little wider
-    for (let i = 0; i < Math.min(count, 8); i++) {
-      const [x, y] = places[i];
-      if (fam === 'root') { const sz = size + 1; drawProduce(P, g, x, y + Math.round(sz * 0.4), sz, C, r(), GROUND); P.px(x - Math.round(sz * 0.6) - 1, GROUND - 1, PAL.soilDark); P.px(x + Math.round(sz * 0.6) + 1, GROUND - 1, PAL.soilDark); }   // roots show only their shoulder, drawn bigger, with the little mound
-      else drawProduce(P, g, x, y, size, C, r(), CLIP);
+    // Build 765 (Cillian: potatoes leaked out of their bed): a root's shoulders stay inside the bed: smaller the more there are, side by side
+    // from edge to edge, every other one a pixel further back
+    if (fam === 'root') {
+      const n = Math.min(count, ['lumpy', 'ear'].includes(g.archetype) ? 3 : 5), sz = Math.min(size + 1, [5, 5, 3.6, 2.6, 2.2, 1.9][n]), half = Math.min(4, Math.max(1, Math.round(sz * (0.6 + (g.width + Math.max(0, g.width - 0.8) * 1.5) * 0.6)))) + 1, lo = OFF + half, hi = OFF + 15 - half;
+      const at = [...Array(n).keys()].map(i => n === 1 ? X : Math.round(lo + (hi - lo) * i / (n - 1))), order = [...at.keys()].sort((p, q) => q % 2 - p % 2);
+      for (const i of order) { drawProduce(P, g, at[i], GROUND - 3 - i % 2 + Math.round(sz * 0.4), sz, C, r(), GROUND); }
+      if (n < 4) for (const i of order) for (const d of [-1, 1]) { const x = at[i] + d * (half + 1); if (x >= OFF && x <= OFF + 15) P.px(x, GROUND - 1, PAL.soilDark); }   // the little mound
+    } else for (let i = 0; i < Math.min(count, 8); i++) {
+      let [x, y] = places[i]; if (fam === 'gourd' && count > 1) { const w = Math.min(4, Math.max(1, Math.round(size * (0.6 + g.width * 0.6)))) + 1; x = Math.max(OFF + w, Math.min(OFF + 15 - w, x)); }   // and so do cabbages and melons, two or more
+      drawProduce(P, g, x, y, size, C, r(), CLIP);
     }
   }
   if (fam === 'bush' && g.leafShape !== 'blade') { const rad = Math.max(2, Math.round((5 + g.height * 11) * 0.42)), cy = GROUND - 2 - rad; for (let i = 0; i < 3; i++) { const x = X + [-rad, 1, rad - 1][i], y = cy + [1, rad - 1, 0][i]; P.disc(x, y, 1, C.leaf); P.px(x - 1, y - 1, C.leafLight); P.px(x + 1, y + 1, C.leafDeep); } }   // a few leaves over the fruit

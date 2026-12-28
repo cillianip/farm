@@ -914,8 +914,9 @@ export class Game {
     for (const o of this.interactables()) { const [x, y, w, h] = o.rect; if (mx >= x && mx < x + w && my >= y && my < y + h) return o; }
     const away = !!this.state.market?.at;   // Build 154: at the market and in the cellar there are no beds to harvest, but you can still eat and drink
     const t = away ? null : tileAt(this.state.world, this.mouse.tx, this.mouse.ty);
-    if (t?.crop?.need && !t.crop.dead && t.crop.growth < 100) return { kind: 'tend', rect: [this.mouse.tx * 16, this.mouse.ty * 16, 16, 16], label: 'Pull the weed', near: null };   // Build 322
-    if (t?.crop && !t.crop.dead && t.crop.growth >= 100) return { kind: 'harvest', rect: [this.mouse.tx * 16, this.mouse.ty * 16, 16, 16], label: 'Harvest', near: null };
+    const A = away ? null : S.cropAnchor(this.state, this.mouse.tx, this.mouse.ty), a = A?.t || t, ax = A ? A.x : this.mouse.tx, ay = A ? A.y : this.mouse.ty, n = a?.crop?.span || 1;   // Build 765: any of a tree's four beds is the tree
+    if (a?.crop?.need && !a.crop.dead && a.crop.growth < 100) return { kind: 'tend', x: ax, y: ay, rect: [ax * 16, ay * 16, 16 * n, 16 * n], label: 'Pull the weed', near: null };   // Build 322
+    if (a?.crop && !a.crop.dead && a.crop.growth >= 100) return { kind: 'harvest', rect: [ax * 16, ay * 16, 16 * n, 16 * n], label: 'Harvest', near: null };
     const it = this.hotbarItem(), p = this.state.player;   // eat: the cursor on your own body while holding produce, and no ripe crop under it
     if (it?.kind === 'bottle' && it.sips > 0 && this.mouseOnPlayer()) return { kind: 'sip', rect: [p.x * 16 - 7, p.y * 16 - PLAYER_H + 3, 14, PLAYER_H], label: `Drink (${it.sips} left)`, near: null };   // Build 153
     if (it?.kind === 'slice' && this.mouseOnPlayer()) return { kind: 'eat', rect: [p.x * 16 - 7, p.y * 16 - PLAYER_H + 3, 14, PLAYER_H], label: `Eat it (+${Math.round(Math.min(100 - this.state.hunger, S.sliceFood(it)))} food)`, near: null };   // Build 251
@@ -1530,7 +1531,7 @@ export class Game {
         else if ((h?.kind === 'generator' || h?.kind === 'fueltank') && it?.kind === 'fuel') { const o = tileAt(s.world, h.x, h.y)?.obj; go = !!o && S.fuelOf(o) < S.fuelTank(o); }   // Build 247: hold to keep pouring
         else if ((!h || (h.kind === 'machine' && t?.belt && !t.obj)) && it && t && key !== this.lastHoldKey && S.inReach(s, tx, ty)) {
           if (S.ridesBelt(it)) go = (this.holdFrom === it.kind || ((it.kind === 'crop' || it.kind === 'product') && (this.holdFrom === 'crop' || this.holdFrom === 'product'))) && !!t.belt && !t.obj && S.heldCount(t.load) < CONFIG.power.belt.holds;   // Build 179: sweep crops along a belt; Build 191: only a press that began with crops in hand, so crops just picked up are not put straight back
-          else if (it.kind === 'seed') go = t.tilled && !t.crop;
+          else if (it.kind === 'seed') go = t.tilled && !t.crop && !t.part && (!S.isTreeSpecies(s.species[it.species]) || S.treeFits(s, tx, ty));
           else if (it.kind === 'tool' && it.tool === 'can') go = t.tilled && s.can.water > 0 && S.moistureOf(t) < CONFIG.soil.idealMax;
           else if (it.kind === 'tool' && it.tool === 'hoe') go = t.t === 'grass' && !t.tilled && !t.crop && !t.track && !t.obj && !t.pipe && !t.line && !t.belt && !isTree(s.world, tx, ty);
         }
@@ -2259,12 +2260,14 @@ export class Game {
         ctx.fillStyle = ok ? 'rgba(255,241,184,0.25)' : 'rgba(217,69,61,0.25)'; ctx.fillRect(this.mouse.tx * T - cx, this.mouse.ty * T - cy, T * n2, T * n2);
         ctx.strokeStyle = ok ? 'rgba(255,241,184,0.9)' : 'rgba(217,69,61,0.9)'; ctx.lineWidth = 3; ctx.strokeRect(this.mouse.tx * T - cx + 2, this.mouse.ty * T - cy + 2, T * n2 - 4, T * n2 - 4);
       } else if (hit) this.outlineHit(ctx, hit, cx, cy, now);
+      else if (this.treePlan(ctx, s, cx, cy, now)) {}   // Build 765
       else {
         const reach = S.inReach(s, this.mouse.tx, this.mouse.ty);
-        const n2 = this.hotbarItem()?.kind === 'barn' ? 2 : 1;   // Build 467: a barn in hand outlines the four tiles it takes
+        const TA = !s.market?.at && S.cropAnchor(s, this.mouse.tx, this.mouse.ty), here = !s.market?.at && tileAt(s.world, this.mouse.tx, this.mouse.ty), mx = TA ? TA.x : this.mouse.tx, my = TA ? TA.y : this.mouse.ty;   // Build 765: a growing tree is outlined whole, from any of its beds
+        const n2 = this.hotbarItem()?.kind === 'barn' || TA || here?.crop?.span === 2 ? 2 : 1;   // Build 467: a barn in hand outlines the four tiles it takes
         ctx.strokeStyle = reach ? 'rgba(255,255,255,0.9)' : 'rgba(255,255,255,0.4)'; ctx.lineWidth = 3;
-        ctx.strokeRect(this.mouse.tx * T - cx + 2, this.mouse.ty * T - cy + 2, T * n2 - 4, T * n2 - 4);
-        ctx.strokeStyle = 'rgba(59,35,20,0.6)'; ctx.lineWidth = 1; ctx.strokeRect(this.mouse.tx * T - cx + 0.5, this.mouse.ty * T - cy + 0.5, T * n2 - 1, T * n2 - 1);
+        ctx.strokeRect(mx * T - cx + 2, my * T - cy + 2, T * n2 - 4, T * n2 - 4);
+        ctx.strokeStyle = 'rgba(59,35,20,0.6)'; ctx.lineWidth = 1; ctx.strokeRect(mx * T - cx + 0.5, my * T - cy + 0.5, T * n2 - 1, T * n2 - 1);
       }
     }
     this.drawStockMark(ctx, s, cx, cy, now);   // Build 734
@@ -3336,6 +3339,16 @@ export class Game {
     return out;
   }
   // the pulsing outline round what the mouse is on (Build 154: the square and the cellar too, not just the farm)
+  // Build 765 (Cillian: it should be clear the bed you click is the tree's top-left): a tree seed in hand over tilled soil shows the
+  // tree faint on its 2×2, each bed green or red as it can or cannot take it, and the bed you point at marked with a corner
+  treePlan(ctx, s, cx, cy, now) {
+    const it = this.hotbarItem(), sp = it?.kind === 'seed' && s.species[it.species], x = this.mouse.tx, y = this.mouse.ty; if (!sp || s.market?.at || !S.isTreeSpecies(sp)) return false; const t = tileAt(s.world, x, y); if (!t?.tilled || t.crop || t.part) return false;
+    const T = CONFIG.tile * CONFIG.scale, u = CONFIG.scale, near = S.inReach(s, x, y), px = x * T - cx, py = y * T - cy, all = S.treeFits(s, x, y);
+    for (const [bx, by, b] of S.spanTiles(s, x, y)) { const ok = b && b.t === 'grass' && b.tilled && !b.crop && !b.part && !b.obj && !b.belt; ctx.fillStyle = ok ? 'rgba(140,200,90,0.35)' : 'rgba(217,69,61,0.45)'; ctx.fillRect(bx * T - cx + u, by * T - cy + u, T - 2 * u, T - 2 * u); }
+    if (all) { const im = cropSprite(sp, 2, 0, false, false, 2); ctx.globalAlpha = 0.65 + 0.1 * Math.sin(now / 300); ctx.drawImage(im, px - CROP_OFF * u, py - CROP_OFF * u, im.width * u, im.height * u); ctx.globalAlpha = 1; }
+    ctx.strokeStyle = all ? near ? 'rgba(255,241,184,0.95)' : 'rgba(255,241,184,0.45)' : 'rgba(217,69,61,0.95)'; ctx.lineWidth = 3; ctx.strokeRect(px + 2, py + 2, T * 2 - 4, T * 2 - 4);
+    ctx.fillStyle = '#3b2314'; ctx.fillRect(px - 2 * u, py - 2 * u, 9 * u, 4 * u); ctx.fillRect(px - 2 * u, py - 2 * u, 4 * u, 9 * u); ctx.fillStyle = all ? '#f6c453' : '#e8705a'; ctx.fillRect(px - u, py - u, 7 * u, 2 * u); ctx.fillRect(px - u, py - u, 2 * u, 7 * u); return true;
+  }
   outlineHit(ctx, hit, cx, cy, now) {
     const u = CONFIG.scale, [rx, ry, rw, rh] = hit.rect, pulse = 0.7 + 0.3 * Math.sin(now / 180);
     ctx.strokeStyle = `rgba(59,35,20,0.8)`; ctx.lineWidth = 2; ctx.strokeRect(rx * u - cx - 3, ry * u - cy - 3, rw * u + 6, rh * u + 6);

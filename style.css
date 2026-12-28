@@ -1316,3 +1316,9 @@ html, body { overscroll-behavior: none; touch-action: manipulation; -webkit-text
 .ao-pages { display: flex; justify-content: center; align-items: center; gap: 14px; margin-top: 10px; font: 22px VT323, monospace; }
 .wb-back { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 12px; background: #f6c453; color: #3b2314; border-bottom: 3px solid #3b2314; }
 @media (max-width: 860px) { .ao { font-size: 21px; gap: 10px 12px; } .ao-face { width: 60px; height: 60px; } #panel-body .ao button { font-size: 8px; } .ao-row span { width: 74px; } .ao-row b { min-width: 92px; font-size: 30px; } }
+
+/* Build 765: a picture up close */
+.az { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; background: rgba(20, 12, 6, 0.8); } .az-in { background: #f5e6c3; border: 4px solid #3b2314; padding: 12px; display: grid; gap: 10px; }
+.az-bar { display: flex; justify-content: space-between; align-items: center; gap: 16px; font: 26px/1 VT323, monospace; color: #3b2314; } .az-bar button { width: 40px; height: 40px; font: 26px/1 VT323, monospace; background: #ead9b0; border: 3px solid #3b2314; color: #3b2314; cursor: pointer; }
+.az-pic { overflow: hidden; border: 4px solid #3b2314; cursor: zoom-in; touch-action: none; justify-self: center; } .az-pic canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; } .az-pic.near { cursor: zoom-out; } .az-pic.near canvas { transform: scale(3); }
+.az-tip { font: 20px/1 VT323, monospace; color: #6b4e2e; text-align: center; } .ao-frame canvas, canvas.w-art { cursor: zoom-in; } [data-go] canvas.w-art { cursor: pointer; } .ao-frame canvas.glass { cursor: none; }

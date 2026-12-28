@@ -1070,6 +1070,7 @@ export const inYard = (state, x, y) => { const t = tileAt(state.world, x, y); re
 // three beds carry `part` → the anchor, so a click, a pour or the picker on any of them acts on the one tree. Trees in
 // the ground from before stay 1×1 (no span). Four times the fruit, so a tree is worth its four beds.
 export const TREE_SPAN = 2;
+export const bedsOf = c => c?.span === TREE_SPAN ? TREE_SPAN * TREE_SPAN : 1;   // Build 765: how many beds a plant in the ground stands on
 export const isTreeSpecies = sp => sp?.genome?.family === 'tree';
 export function cropAnchor(state, x, y) { const t = tileAt(state.world, x, y); if (!t?.part) return null; const a = tileAt(state.world, t.part.x, t.part.y); if (!a?.crop?.span) { delete t.part; return null; } return { t: a, x: t.part.x, y: t.part.y }; }
 export function spanTiles(state, x, y, span = TREE_SPAN) { const out = []; for (let dy = 0; dy < span; dy++) for (let dx = 0; dx < span; dx++) out.push([x + dx, y + dy, tileAt(state.world, x + dx, y + dy)]); return out; }
@@ -1448,8 +1449,8 @@ export function harvestYield(state, t, x, y) {
   const r = makeRng(state.seed ^ hashString(`${x},${y},${state.minutes},${state.stats.harvests}`));
   const f = t.fert?.stats || {};
   const g = sp.genome;
-  let count = g.count * (c.span === TREE_SPAN ? TREE_SPAN * TREE_SPAN : 1);   /* Build 567: a 2×2 tree bears four times the fruit */
-  if (f.yield) { count += Math.floor(f.yield * 3); if (r.chance((f.yield * 3) % 1)) count++; }
+  const beds = bedsOf(c); let count = g.count * beds;   /* Build 567: a 2×2 tree bears four times the fruit */
+  if (f.yield) { const more = f.yield * 3 * beds; count += Math.floor(more); if (r.chance(more % 1)) count++; }   /* Build 765: and the bag feeds all four beds */
   let q = f.quality ? Math.min(3, Math.floor(f.quality * 4) + (r.chance((f.quality * 4) % 1) ? 1 : 0)) : 0;
   if (c.bruised) { if (q) q = Math.max(0, q - c.bruised); else count = Math.max(1, count - c.bruised); }   // hail (Build 113): a star off, or one of the yield
   if (c.tends) { if (q < CONFIG.crop.starMax && r.chance(Math.min(1, c.tends * CONFIG.tend.starPerTend))) q++; c.tends = 0; }   // Build 322: a plant seen to by hand; counted again from nothing if it regrows
@@ -2785,17 +2786,17 @@ export function planterTick(state, dtMinutes = 0) {
           if (now < j.drop) break;
           const b = tileAt(w, j.x, j.y); reserved.delete(j.y * w.w + j.x); j.sown = true;
           if (b && b.tilled && b.crop && !b.crop.dead && !b.fert && !b.obj && o.bags.length) { const bag = o.bags[0]; b.fert = bag.fert; bag.qty--; if (!bag.qty) o.bags.shift(); j.what = 'fert'; }   // Build 232: a growing plant whose bed has no fertiliser (a regrowing crop just picked) gets a bag worked in round it
-          else if (b && b.tilled && !b.crop && !b.part && !b.obj && !o.paused) {
+          else if (b && b.tilled && !b.crop && !b.part && !b.obj && !o.paused && (!isTreeSpecies(state.species[sowFrom(o)?.species]) || treeFits(state, j.x, j.y))) {
             if (!b.fert && o.bags.length) { const bag = o.bags[0]; b.fert = bag.fert; bag.qty--; if (!bag.qty) o.bags.shift(); j.what = 'fert'; }
-            const sd = sowFrom(o); if (sd) { tally(state, sd.species, 'planted'); b.crop = { speciesId: sd.species, growth: 0, health: 100, ripeAt: null, dead: false, plantedAt: j.drop, harvests: 0, v: (j.x * 7 + j.y * 13 + Math.floor(j.drop)) % 4 }; sd.qty--; if (!sd.qty) o.seeds = o.seeds.filter(p => p.qty > 0); today(state).planted++; planted++; j.what = 'seed'; if (SFX.length < 40) SFX.push({ type: 'plant', x: j.x, y: j.y }); }
+            const sd = sowFrom(o); if (sd) { tally(state, sd.species, 'planted'); b.crop = { speciesId: sd.species, growth: 0, health: 100, ripeAt: null, dead: false, plantedAt: j.drop, harvests: 0, v: (j.x * 7 + j.y * 13 + Math.floor(j.drop)) % 4 }; if (isTreeSpecies(state.species[sd.species])) { b.crop.span = TREE_SPAN; linkParts(state, j.x, j.y, TREE_SPAN); }   /* Build 765: a tree by machine takes its 2×2 too */ sd.qty--; if (!sd.qty) o.seeds = o.seeds.filter(p => p.qty > 0); today(state).planted++; planted++; j.what = 'seed'; if (SFX.length < 40) SFX.push({ type: 'plant', x: j.x, y: j.y }); }
           }
         }
         if (now < j.done) break;
         o.job = null; o.lastDone = j.done; continue;
       }
-      const seedy = !!sowFrom(o); if (!seedy && !o.bags.length) break;   // Build 253: paused, it sows nothing
+      const seedy = !!sowFrom(o), treeUp = seedy && isTreeSpecies(state.species[sowFrom(o).species]); if (!seedy && !o.bags.length) break;   // Build 253: paused, it sows nothing
       let best = null; for (let dy = -P.radius; dy <= P.radius; dy++) for (let dx = -P.radius; dx <= P.radius; dx++) {
-        const b = tileAt(w, x + dx, y + dy); if (!b || !b.tilled || b.obj || reserved.has((y + dy) * w.w + x + dx)) continue;
+        const b = tileAt(w, x + dx, y + dy); if (!b || !b.tilled || b.obj || b.part || reserved.has((y + dy) * w.w + x + dx) || (treeUp && !b.crop && !treeFits(state, x + dx, y + dy))) continue;
         if (b.crop ? (b.crop.dead || b.fert || !o.bags.length) : (!seedy && (o.paused || b.fert || !o.bags.length))) continue;   // Build 232: an empty bed to sow (or fertilise), or a growing one that needs a bag
         const d = Math.abs(dx) + Math.abs(dy); if (!best || d < best.d || (d === best.d && (y + dy < best.y || (y + dy === best.y && x + dx < best.x)))) best = { d, x: x + dx, y: y + dy };
       }

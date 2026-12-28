@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 765, lines: ['Tree seeds show where the tree will stand; point at any of its beds to see it.', 'A tree\'s card counts all its fruit, and one fertiliser bag feeds all four beds.', 'The planting machine gives a tree its 2 by 2.', 'Click any picture to look at it up close.', 'Potatoes, other roots, cabbages and melons stay inside their beds.'] },
   { build: 764, lines: ['Co-op on a weak link: what you do no longer waits behind a pile of old news.', 'Less is sent each time somebody does something.'] },
   { build: 763, lines: ['Sell your pictures: put up to three on your stall, at a price or for offers.', 'Collectors come and buy, or haggle. A real one sold gets your farm talked about.', 'Sell a fake and it may come back: the money too, and some people go off you.'] },
   { build: 762, lines: ['Another breeding bench in the catalogue, under Stations: as many as you like.', 'The second glass counts for all of them. Hold on a bench to move it.'] },

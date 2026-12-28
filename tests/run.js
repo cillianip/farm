@@ -6557,8 +6557,8 @@ await test('Build 631: the sheds\' figure in Stats, General, not on the HUD', as
 await test('Build 630: the crop card folded: the essentials, the rest behind I', async () => {
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('const more = this.helpOpen, folded = !!tile.crop && !tile.crop.dead;') && ui.includes("${more ? 'I: less' : folded ? 'I: more' : 'I: how it works'}"), 'the fold and its label');
-  for (const k of ["if (tile.t === 'grass' && tile.tilled) {", 'if (more && stage < 3 && !tile.cover && wg < 0.85)', 'if (more && n > g.count + 0.05)', 'if (more && !c.unknown && c.ch > 0)', 'if (more && c.tends)', 'if (more && f.quality)', 'if (more && !c.unknown) html += `<div class="pc-row"><span>Water</span>', 'S.sprinklerCovers(s, x, y) && (!folded || more))']) assert.ok(ui.includes(k), k);
-  assert.ok(ui.includes('if (!c.unknown) html += `<div class="pc-row"><span>Bed earns</span><span>${perDay(S.bedRatePerDay(s, sp))}</span></div>`;'), 'bed earns stays on the short card');
+  for (const k of ["if (tile.t === 'grass' && tile.tilled) {", 'if (more && stage < 3 && !tile.cover && wg < 0.85)', 'if (more && n > g0 + 0.05)', 'if (more && !c.unknown && c.ch > 0)', 'if (more && c.tends)', 'if (more && f.quality)', 'if (more && !c.unknown) html += `<div class="pc-row"><span>Water</span>', 'S.sprinklerCovers(s, x, y) && (!folded || more))']) assert.ok(ui.includes(k), k);
+  assert.ok(ui.includes('if (!c.unknown) html += earnsRows(s, sp, S.bedsOf(c));') && ui.includes('<span>Bed earns</span><span>${perDay(r)}</span>') && ui.includes('<span>Tree earns</span>'), 'what it earns stays on the short card');
 });
 await test('Build 629: vines: the stem up the stake, a leaf at every node, the produce hung on the stem', async () => {
   const fs = await import('node:fs'), cr = fs.readFileSync(new URL('../src/render/crops.js', import.meta.url), 'utf8');
@@ -7472,6 +7472,18 @@ await test('Build 764: a quick co-op send leaves out tiles that only drifted, ne
   const pa = F.farmParts(a), pb = F.farmParts(b), held = F.holdDrift(pa, pb), g = copy(a); F.applyDelta(g, JSON.parse(F.deltaJson(pa, held))); assert.equal(g.world.tiles[0].crop.growth, 10.123, 'a hair taller: later'); assert.equal(g.world.tiles[3].crop.growth, 100); assert.equal(g.world.tiles[2].obj.kind, 'chest'); assert.equal(g.money, 6);
   F.applyDelta(g, JSON.parse(F.deltaJson(held, pb))); assert.deepEqual(g, b, 'the two-second one brings the rest');
   const L = new Link({}); assert.ok(!L.busy && !L.behind); L.ch = { bufferedAmount: 20000 }; assert.ok(L.behind && !L.busy); L.ch.bufferedAmount = 60000; assert.ok(L.busy);
+});
+await test('Build 765: a tree is one thing on its four beds: a bag feeds all four, the planting machine gives it its 2×2, its card counts all the fruit', async () => {
+  const W = await import('../src/world.js'), G = await import('../src/genetics.js'), s = newFarm(8), sp = G.makeSpecies({ ...G.WILD_BASES.apple }, { name: 'Apple' }); s.species[sp.id] = sp; let X = 0, Y = 0;
+  for (let y = 3; y < s.world.h - 8 && !X; y++) for (let x = 3; x < s.world.w - 8 && !X; x++) { let ok = true; for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) { const t = W.tileAt(s.world, x + i, y + j); if (t.t !== 'grass' || t.obj || !W.isCleared(s.world, x + i, y + j)) ok = false; } if (ok) { X = x; Y = y; } }
+  for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) Object.assign(W.tileAt(s.world, X + i, Y + j), { tilled: true, moisture: 60, crop: null }); const t = W.tileAt(s.world, X, Y);
+  s.player.x = X + 1; s.player.y = Y + 1; s.energy = 500; s.inventory.slots[3] = { kind: 'seed', species: sp.id, qty: 3 }; assert.ok(S.useItem(s, 3, X, Y).ok); assert.equal(S.bedsOf(t.crop), 4); assert.deepEqual([S.cropAnchor(s, X + 1, Y + 1).x, S.cropAnchor(s, X + 1, Y + 1).y], [X, Y]);
+  t.crop.growth = 100; t.crop.ripeAt = s.minutes; t.fert = { stats: { yield: 1 } }; assert.equal(S.harvestYield(s, t, X, Y).qty, (sp.genome.count + 3) * 4, 'three more a bed, on four beds'); delete t.fert; assert.equal(S.harvestYield(s, t, X, Y).qty, sp.genome.count * 4);
+  assert.ok(!S.treeFits(s, X + 1, Y) && S.treeFits(s, X + 2, Y) && !S.treeFits(s, X + 3, Y));
+  { const q = arm(newFarm(1)), tile = (x, y) => q.world.tiles[y * q.world.w + x], y1 = 25, x1 = 26, ap = G.makeSpecies({ ...G.WILD_BASES.apple }, { name: 'Apple' }); q.species[ap.id] = ap;
+    for (let dy = -3; dy <= 3; dy++) for (let dx = -4; dx <= 4; dx++) Object.assign(tile(x1 + dx, y1 + dy), { t: 'grass', obj: null, crop: null, tilled: dy !== 0 && Math.abs(dy) <= 2 && Math.abs(dx) <= 2, moisture: 60, belt: false, pipe: false, line: dy === 0 });
+    tile(x1 + 3, y1 + 1).obj = { kind: 'generator', fuel: 9 }; tile(x1, y1).obj = { kind: 'planter', level: 1, seeds: [{ species: ap.id, qty: 9 }], bags: [] }; q.lineRev = (q.lineRev || 0) + 1; q.minutes = 9 * 60; tickMinutes(q, 180);
+    let trees = 0, lone = 0; for (const t of q.world.tiles) if (t.crop?.speciesId === ap.id) { if (t.crop.span === 2) trees++; else lone++; } assert.ok(trees >= 2, 'trees by machine: ' + trees); assert.equal(lone, 0, 'none on a single bed'); assert.equal(tile(x1, y1).obj.seeds[0].qty, 9 - trees); assert.equal(q.world.tiles.filter(t => t.part).length, trees * 3); }
 });
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);

@@ -18,7 +18,7 @@ export function artCanvas(state, key) {
   kept.set(id, c); if (kept.size > KEEP) kept.delete(kept.keys().next().value); return c;
 }
 function hangPictures(state, root) {
-  const L = [...root.querySelectorAll('canvas[data-art]')]; const step = () => { const t = performance.now(); while (L.length && performance.now() - t < 12) { const c = L.shift(); if (!c.isConnected) return; c.getContext('2d').drawImage(artCanvas(state, c.dataset.art), 0, 0); c.classList.add('hung'); } if (L.length) setTimeout(step, 0); }; step();
+  const L = [...root.querySelectorAll('canvas[data-art]')]; const step = () => { const t = performance.now(); while (L.length && performance.now() - t < 12) { const c = L.shift(); if (!c.isConnected) return; c.getContext('2d').drawImage(artCanvas(state, c.dataset.art), 0, 0); c.classList.add('hung'); c.zoom = { title: titleOf(state, c.dataset.art.replace('!', '')) }; } if (L.length) setTimeout(step, 0); }; step();
 }
 // the price line: days across, the news as dots, a ruler where you point with the day and the price
 const VW = 600, VH = 170;
