@@ -313,7 +313,7 @@ export function addSugar(state, x, y, n = 1) {
   const o = tileAt(state.world, x, y)?.obj; if (o?.kind !== 'stove') return fail(''); if (o.ready || o.burnt) return fail('Not now');
   if (!potCount(o)) return fail('Crops in the pot first'); let k = 0;
   for (; k < n; k++) { let got = false; for (const inv of invs(state)) { const i = inv.slots.findIndex(it => it?.kind === 'sugar'); if (i >= 0) { removeFromSlot(inv, i, 1); got = true; break; } } if (!got) break; }
-  if (!k) return fail('No sugar: the sugar works makes it from beetroot'); o.sugar = (o.sugar || 0) + k; return { ok: true, msg: '' };
+  if (!k) return fail('No sugar: the sugar works makes it from root crops'); o.sugar = (o.sugar || 0) + k; return { ok: true, msg: '' };
 }
 // Build 258: the usual: a spoon of sugar to four crops, as far as you have it
 export const usualSugar = o => Math.round(potCount(o) / 4);
@@ -586,7 +586,7 @@ export const dishKey = it => `${it.name}:${it.grade}:${it.each}${madeKey(it)}`;
 // Build 275: the van is in van.js now: food goes out in delivery crates on the van, which has crate slots like the truck
 
 // ---------- the sugar works (Build 245) ----------
-// Root crops in (beetroot best), sugar out: each crop gives sugar by its sugar gene, so a sweeter-bred beet makes more.
+// Root crops in (sweet ones best), sugar out: each crop gives sugar by its sugar gene, so a sweeter-bred beet makes more.
 // It works while it has power, a few crops an hour; loaded by hand or off a belt that ends at it. Sugar is a pantry
 // ingredient worth a fixed amount in a dish, whatever it came from.
 export const sugarWorksTiles = state => objTiles(state, 'sugarworks');
@@ -595,7 +595,7 @@ export const sugarTakes = sp => sp?.genome.family === 'root';
 export const heldOf = o => (o?.held || []).reduce((a, it) => a + it.qty, 0);
 export function loadSugarWorks(state, x, y, slotIndex, n = Infinity) {
   const o = tileAt(state.world, x, y)?.obj, it = state.inventory.slots[slotIndex]; if (o?.kind !== 'sugarworks') return fail('');
-  if (it?.kind !== 'crop' || !sugarTakes(spOf(state, it))) return fail('It takes root crops: beetroot gives the most sugar');
+  if (it?.kind !== 'crop' || !sugarTakes(spOf(state, it))) return fail('It takes root crops: the sweeter, the more sugar');
   const room = K().sugarworks.holds - heldOf(o); if (room <= 0) return fail('It is full');
   const take = Math.min(n, it.qty, room); o.held = o.held || []; const have = o.held.find(h => h.species === it.species); if (have) have.qty += take; else o.held.push({ species: it.species, q: it.q || 0, qty: take });
   removeFromSlot(state.inventory, slotIndex, take); return { ok: true, msg: '', float: `+${take}` };

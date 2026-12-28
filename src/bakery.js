@@ -103,7 +103,7 @@ export function crockStrain(state, x, y) {
 export function crockFeed(state, x, y, n = 4) {
   const C = K().crock, o = tileAt(state.world, x, y)?.obj; if (o?.kind !== 'crock' || crockStage(o) !== 'live') return fail('');
   const room = Math.ceil((C.cap - (o.yeast || 0)) / C.perSugar - (o.sugar || 0)); if (room <= 0) return fail('It has all the sugar it can use'); if (state.can.water < 1) return fail('The can is empty. Fill it at the well.');
-  let k = 0; while (k < Math.min(n, room) && takeOne(state, 'sugar')) k++; if (!k) return fail('No sugar: the sugar works makes it from beetroot');
+  let k = 0; while (k < Math.min(n, room) && takeOne(state, 'sugar')) k++; if (!k) return fail('No sugar: the sugar works makes it from root crops');
   state.can.water--; o.sugar = (o.sugar || 0) + k; return { ok: true, msg: '', float: `+${k} sugar` };
 }
 export function scoopYeast(state, x, y, n = 4) {
@@ -255,7 +255,7 @@ export function takeFromBowl(state, x, y, part, i) {
 export function addPinch(state, x, y, what, n = 1) {
   const o = bowlAt(state, x, y); if (!o || !['sugar', 'yeast', 'salt'].includes(what)) return fail(''); if (!mixing(o)) return fail('It is kneaded: what is in stays in'); if (!sum(o.flour)) return fail('Flour first');
   let k = 0; while (k < n && (o[what] || 0) < 12 && takeOne(state, what)) { o[what] = (o[what] || 0) + 1; k++; }
-  return k ? { ok: true, msg: '' } : fail((o[what] || 0) >= 12 ? 'Plenty in' : { sugar: 'No sugar: the sugar works makes it from beetroot', yeast: 'No yeast: grow some in the crock', salt: 'No salt: order some at the Kitchen supplies sign' }[what]);
+  return k ? { ok: true, msg: '' } : fail((o[what] || 0) >= 12 ? 'Plenty in' : { sugar: 'No sugar: the sugar works makes it from root crops', yeast: 'No yeast: grow some in the crock', salt: 'No salt: order some at the Kitchen supplies sign' }[what]);
 }
 export function takePinch(state, x, y, what) {
   const o = bowlAt(state, x, y); if (!o || !o[what] || !['sugar', 'yeast', 'salt'].includes(what)) return fail(''); if (!mixing(o)) return fail('It is kneaded: what is in stays in');

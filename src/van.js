@@ -60,7 +60,7 @@ export function vanPusherPass(state) {
     for (const c of vanPusherCrates(state, x, y)) {
       if ((shopOpen(state) ? !c.t.obj.sold : dcrateCount(c.t.obj) < crateHolds(state)) || produceCrate(c.t.obj)) continue;   // Build 401: once the shop is open, a bought crate, full or not
       if (vanLoaded(state) >= vanSlots(state)) return n;
-      onVan(state, c.t.obj.items, c.t.obj.sold); c.t.obj = { kind: 'dcrate', items: [] }; n++;
+      onVan(state, c.t.obj.items, c.t.obj.sold); c.t.obj = { kind: 'dcrate', items: [] }; n++; (state.pushed = state.pushed || []).push({ x: c.x, y: c.y, van: true });   // Build 775: seen and heard, as at the truck
     }
   }
   return n;

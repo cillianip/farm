@@ -751,7 +751,7 @@ canvas.lp.glow { box-shadow: 0 0 0 2px #ffe27a, 0 0 10px #ffe27a; }
 @keyframes kt-flash { 50% { filter: brightness(1.4); } }
 .kt-state { font-size: 9px; margin-bottom: 8px; min-height: 12px; } .kt-acts { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
 .kt-meters { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 8px; }
-.kt-m { display: grid; grid-template-columns: 52px 1fr 30px; gap: 6px; align-items: center; font-size: 8px; }
+.kt-m { display: grid; grid-template-columns: 68px 1fr 30px; gap: 6px; align-items: center; font-size: 8px; }
 .kt-m em { font-style: normal; font-size: 7px; text-align: right; } .kt-m.ok em { color: #3f7a1f; } .kt-m.off em { color: #a0462f; }
 .kt-mbar { position: relative; height: 10px; background: #e4d6b0; border: 1px solid #b9a77c; }
 .kt-mbar .band { position: absolute; top: 0; bottom: 0; background: rgba(95, 161, 74, 0.45); }
@@ -787,7 +787,7 @@ canvas.lp.glow { box-shadow: 0 0 0 2px #ffe27a, 0 0 10px #ffe27a; }
 .kt-done.rise.set b, .kt-done.bake.set b { background: linear-gradient(#f0b848, #b8741e); } .kt-done.rise.hot b, .kt-done.bake.hot b { background: linear-gradient(#ff7a4a, #b8301a); }
 .kt-done .best, .kt-mbar .best { position: absolute; top: 0; bottom: 0; width: 2px; background: #6a4ab0; z-index: 2; } .kt-done .best { background: #fff5d8; }
 .kt-card { background: #fff9e6; border: 2px solid #c9a86c; padding: 10px 14px; margin-top: 6px; font-size: 8px; line-height: 1.9; display: flex; flex-direction: column; max-width: 420px; } .kt-card p { margin: 6px 0 0; } .kt-card > b { margin-bottom: 4px; }
-#panel-box[data-key="bowl"] .kt-m { grid-template-columns: 56px 1fr 46px; } .kt-parts { display: grid; grid-template-columns: 3fr 2fr; gap: 12px; }
+#panel-box[data-key="bowl"] .kt-m { grid-template-columns: 68px 1fr 46px; } .kt-parts { display: grid; grid-template-columns: 3fr 2fr; gap: 12px; }
 
 /* Build 251: the cutting board */
 #panel-box[data-key="cutboard"] { width: 800px; max-width: 96vw; }
@@ -1156,7 +1156,7 @@ button:active:not(:disabled) { transform: translate(2px, 2px); box-shadow: none;
 .ui-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; margin: 0 0 10px; } .ui-stat { background: var(--parch2); border: 2px solid var(--ink); padding: 6px 8px; min-width: 0; } .ui-stat b { display: block; font-size: 12px; margin-bottom: 3px; font-weight: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .ui-stat span { font-size: 7px; color: var(--mute2); text-transform: uppercase; letter-spacing: 1px; }
 .ui-stat.warn b { color: var(--clay); } .ui-stat.good b { color: var(--leaf); }
 .ui-empty { color: var(--mute2); font-size: 8px; padding: 10px; text-align: center; border: 2px dashed #c9a86c; width: 100%; box-sizing: border-box; line-height: 1.6; }
-#panel-how { min-height: 22px; width: 26px; padding: 0; font-size: 10px; margin-right: 8px; } #panel-how.on { background: var(--ink); color: var(--wheat); } #panel-how.text { width: auto; padding: 0 10px; white-space: nowrap; }   /* Build 632: the guest's How to make it button is words, not a square */
+#panel-how { min-height: 22px; width: 26px; padding: 0; font-size: 10px; margin-right: 8px; } #panel-how.on { background: var(--ink); color: var(--wheat); } #panel-how.text { width: auto; padding: 0 10px; white-space: nowrap; font-size: 8px; }   /* Build 632: the guest's How to make it button is words, not a square */
 .ui-help { background: var(--parch2); border: 2px solid var(--ink); padding: 8px 10px; margin: 0 0 12px; font-size: 8px; line-height: 1.7; } .ui-help ul { margin: 0; padding-left: 14px; } .ui-help li { margin: 2px 0; } .ui-help .ui-help-acts { margin-top: 6px; }
 
 /* Build 646: Farm 101, the book of every mechanic: a search box, chapters down the left, entries folded to their titles */

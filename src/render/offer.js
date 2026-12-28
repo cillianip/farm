@@ -14,7 +14,7 @@ import { festive } from '../festive.js';
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const kept = new Map();
 // Build 773: a tool or a toy on the cloth; `tried`: as you find it when you try it; `cut`: alone, for the stall's counter
-export function goodCanvas(key, tried = false, cut = false) { const id = `${key}|${tried ? 1 : 0}${cut ? 'c' : ''}`; if (kept.has(id)) return kept.get(id); const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'), im = x.createImageData(W, H); im.data.set(cut ? goodCut(key, tried) : goodPicture(key, tried)); x.putImageData(im, 0, 0); kept.set(id, c); return c; }
+export function goodCanvas(key, tried = false, cut = false) { const id = `${key}|${tried ? 1 : 0}${cut ? 'c' : ''}`; if (kept.has(id)) return kept.get(id); const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'), im = x.createImageData(W, H); im.data.set(cut ? goodCut(key, tried) : goodPicture(key, tried)); x.putImageData(im, 0, 0); kept.set(id, c); if (kept.size > 80) kept.delete(kept.keys().next().value); return c; }
 // the very thing in front of you, its fake's mistake and all
 export function realCanvas(state, key, fake) {
   if (isGood(key)) return goodCanvas(key);

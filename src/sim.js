@@ -1367,7 +1367,7 @@ export function useItem(state, slotIndex, x, y) {
     if (!spend(state, E.place)) return fail('Too tired');
     removeFromSlot(state.inventory, slotIndex, 1);
     t.obj = { kind: item.kind, ...ST.make() }; state.lineRev = (state.lineRev || 0) + 1; state.beltRev = (state.beltRev || 0) + 1;
-    const says = { sugarworks: 'Load it with root crops, beetroot best: it makes sugar while it has power', stove: 'Put crops in the pot, set the heat, and take it off when it sets', dispatch: 'The grocer\'s van empties it every evening', mill: 'Load it with grain: it grinds flour while it has power', crock: 'Start it with sweet fruit: it grows the yeast bread rises on', bowl: 'Flour, water, salt and yeast make a dough here', oven: 'A tray of dough from the mixing bowl goes in here' }[item.kind];
+    const says = { sugarworks: 'Load it with root crops, the sweeter the better: it makes sugar while it has power', stove: 'Put crops in the pot, set the heat, and take it off when it sets', dispatch: 'The grocer\'s van empties it every evening', mill: 'Load it with grain: it grinds flour while it has power', crock: 'Start it with sweet fruit: it grows the yeast bread rises on', bowl: 'Flour, water, salt and yeast make a dough here', oven: 'A tray of dough from the mixing bowl goes in here' }[item.kind];
     return { ok: true, msg: ST.line && !machinePowered(state, x, y) ? 'No power yet: the line under it needs a generator' : says, float: 'Set' };
   }
   if (item.kind === 'easel') {   // Build 768: a picture stand, as the stock board stands
@@ -1389,7 +1389,7 @@ export function useItem(state, slotIndex, x, y) {
     if (!spend(state, E.place)) return fail('Too tired');
     removeFromSlot(state.inventory, slotIndex, 1);
     t.obj = { kind: 'pusher' }; state.lineRev = (state.lineRev || 0) + 1;
-    return { ok: true, msg: machinePowered(state, x, y) ? 'Set a crate against it: each one that fills goes onto the truck' : 'No power yet: the line under it needs a generator', float: 'Set' };
+    return { ok: true, msg: machinePowered(state, x, y) ? 'Set a crate against it: each one that fills goes onto the ' + (inVanPadOf(state, x, y) ? 'van' : 'truck') : 'No power yet: the line under it needs a generator', float: 'Set' };
   }
   if (item.kind === 'cask') {   // Build 657: an empty cask set down, on open ground or the cave floor
     if (t.t === 'cave') { const r = caveCanShelf(state, x, y); if (!r.ok) return r; if (!inReach(state, x, y)) return fail('Too far'); }

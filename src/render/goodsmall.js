@@ -1,6 +1,7 @@
 // Build 774: the pawnshop's things as they stand on the stall: the farm's own size of pixel, a few flat colours, one dark line.
 // (The close-up drawings in goodsart.js, shrunk, had pixels a quarter the size of everything round them.)
 import { goodOf } from '../goods.js';
+import { tones } from './goodsart.js';
 import { makeCanvas } from './palette.js';
 
 const MAP = {
@@ -22,11 +23,11 @@ const MAP = {
   tiara: ['......W......', '.....WMW.....', '..W.WMLMW.W..', '.WMWWWMWWWMW.', 'SWWWSSSSSWWWS', 'SMSSSSMSSSSMS', '.SSSSSSSSSSS.'],
 };
 const BASE = { N: '#a4602f', n: '#6e3b1b', S: '#b4bcc6', s: '#7d8591', K: '#3a3842', k: '#24232a', B: '#e0b03e', b: '#a8741f', H: '#fff0b0', W: '#f6ecd0', G: '#9cc7dc', R: '#c8453a' };
-const PAINT = [['#c8453a', '#8f2a24', '#ec8468'], ['#3b8f57', '#24603a', '#7fc492'], ['#3f78b8', '#27507f', '#8fbce4']], FUR = [['#cf9a4e', '#a06a2c', '#ecc88c'], ['#8c5a3c', '#5f3a26', '#b98a66'], ['#aaa59f', '#7c7772', '#d6d1c8']], HIDE = [['#9c5128', '#5a2d16', '#c07a48'], ['#d2cac0', '#8a5a34', '#f3efe7'], ['#5c534c', '#2f2a26', '#7d726a']];
 export const smallMap = id => MAP[id];
 const kept = new Map();
 export function goodSmall(key) {
-  const q = goodOf(key), v = q.look % 3, id = q.id + v; if (kept.has(id)) return kept.get(id); const M = MAP[q.id], w = M[0].length, h = M.length, [c, x] = makeCanvas(w + 2, h + 2), [m, d, l] = (q.id === 'bear' ? FUR : q.id === 'horse' ? HIDE : PAINT)[v], C = { ...BASE, M: m, m: d, L: l, R: ['bear', 'horse', 'car'].includes(q.id) ? PAINT[q.id === 'car' ? (v + 1) % 3 : v][0] : BASE.R }, at = (i, j) => M[j]?.[i] && M[j][i] !== '.';
+  const q = goodOf(key), t = tones(q), id = q.id + JSON.stringify(t); if (kept.has(id)) return kept.get(id); const M = MAP[q.id], w = M[0].length, h = M.length, [c, x] = makeCanvas(w + 2, h + 2), at = (i, j) => M[j]?.[i] && M[j][i] !== '.', clock = ['watch', 'alarm', 'carriage', 'cuckoo'].includes(q.id);   // Build 775: in the colours of the close-up
+  const C = { ...BASE, M: t.main[0], m: t.main[1], L: t.main[2], B: t.metal[0], b: t.metal[1], N: t.wood[0], n: t.wood[1], R: ['bear', 'horse', 'car', 'train'].includes(q.id) ? t.second[0] : BASE.R, ...(clock ? { W: t.dial, ...(q.id !== 'cuckoo' && parseInt(t.dial.slice(1, 3), 16) < 90 ? { K: '#f0d070' } : {}) } : {}) };
   for (let j = -1; j <= h; j++) for (let i = -1; i <= w; i++) { const k = at(i, j) ? C[M[j][i]] : at(i - 1, j) || at(i + 1, j) || at(i, j - 1) || at(i, j + 1) ? '#2a1a12' : null; if (k) { x.fillStyle = k; x.fillRect(i + 1, j + 1, 1, 1); } }
-  kept.set(id, c); return c;
+  kept.set(id, c); if (kept.size > 60) kept.delete(kept.keys().next().value); return c;
 }

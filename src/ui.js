@@ -468,10 +468,15 @@ export class UI {
   howCard(title = this.openPanel?.title, key = this.openPanel?.key) { const P = this.openPanel || {}; if (!title && !key) return null; if (key === 'shopdesk') return [{ web: 'website', ads: 'adverts' }[this.deskTab] || 'shop', 'machine']; const NAMES = { 'Jam kettle': 'kettle', Packer: 'packer', Chopper: 'chopper', Mixer: 'mixer', Proofer: 'proofer', 'Belt oven': 'tunnel', 'Yeast vat': 'vat', 'Soup kettle': 'stockpot', 'Pie filler': 'piefill' }, k = key === 'factory' ? NAMES[title] : key, card = S.HOWTO[k] || (title === 'Kitchen supplies' ? ['jam', 'hand'] : null); if (!card) return null; const st = P.stove; return k === 'packer' && S.soldOf(this.state, 'bread') > 0 ? ['bread', 'machine'] : k === 'stove' && st && S.isSoup(st) ? ['soup', 'hand'] : card; }
   // Build 259: a kitchen station's panel has a button to its how-to card; Build 560: every panel with help or a card has a ?
   howButton(title, key) {
-    $('panel-101')?.remove(); { const L = key === 'guide' ? null : panelLink(key, title); if (L) { const b = el('button', null, 'Farm 101'); b.id = 'panel-101'; b.title = `Farm 101: ${L[1]}`;   /* 654: named, beside the ? */ b.onclick = () => this.openGuide(L[0], L[1]); $('panel-head').insertBefore(b, $('panel-close')); } }   /* Build 649: the book, at this panel's entry */
-    $('panel-how')?.remove(); const card = this.howCard(title, key), hasHelp = !!this.helpText; if (!card && !hasHelp) return;
-    const b = el('button', this.helpOpen && hasHelp ? 'on' : null, '?'); b.id = 'panel-how'; b.title = hasHelp ? 'How this works' : 'How to make it';
-    b.onclick = () => { if (hasHelp) { this.helpOpen = !this.helpOpen; this.refresh(); } else this.openHowTo(card[0], card[1]); }; $('panel-head').insertBefore(b, $('panel-close'));
+    this.guideButton(title, key); const card = this.howCard(title, key), hasHelp = !!this.helpText;
+    this.headButton('panel-how', !card && !hasHelp ? null : { text: '?', cls: this.helpOpen && hasHelp ? 'on' : '', title: hasHelp ? 'How this works' : 'How to make it', go: () => { if (hasHelp) { this.helpOpen = !this.helpOpen; this.refresh(); } else this.openHowTo(card[0], card[1]); } });
+  }
+  guideButton(title, key) { const L = key === 'guide' ? null : panelLink(key, title); this.headButton('panel-101', L && { text: 'Farm 101', cls: '', title: `Farm 101: ${L[1]}`, go: () => { if (this.openPanel?.remote) { this.game.coop?.uiClose(); this.openPanel = null; } this.openGuide(L[0], L[1]); } }); }   /* Build 649: the book, at this panel's entry (654: named, beside the ?) */
+  // Build 775: a button in the panel's head stays the same button while the panel is drawn again (made anew each time, it flickered under the mouse)
+  headButton(id, B) {
+    let b = $('panel-head').querySelector('#' + id); if (!B) { b?.remove(); return; }
+    if (!b) { b = el('button'); b.id = id; $('panel-head').insertBefore(b, id === 'panel-101' && $('panel-head').querySelector('#panel-how') || $('panel-close')); }
+    if (b.textContent !== B.text) b.textContent = B.text; if (b.className !== B.cls) b.className = B.cls; if (b.title !== B.title) b.title = B.title; b.onclick = B.go;
   }
   refresh() { if (this.panelHover) this.hideHover();   // Build 143: the slot under the mouse goes with the rebuild, so its card must too
     if (this.openPanel) { const b = $('panel-body'); const sc = b.scrollTop; b.innerHTML = ''; this.helpText = null; this.helpCard = null; this.openPanel.builder(b); this.helpBox(b); this.howButton(this.openPanel.title, this.openPanel.key); b.scrollTop = sc; } this.renderHotbar(); this.updateHud(); }
@@ -851,7 +856,7 @@ export class UI {
         left.appendChild(el('div', 'pc-sec', `Added sugar · ${o.sugar || 0} ${(o.sugar || 0) === 1 ? 'spoon' : 'spoons'} (${(o.sugar || 0) * CONFIG.kitchen.sugar.grams} g)`));   // Build 472: in grams too
         const r = el('div', 'kt-sugar'), mi = el('button', 'small', '−'), pl = el('button', 'small', '+');
         mi.disabled = cooking || !o.sugar; pl.disabled = cooking || !have || !S.potCount(o); mi.onclick = () => done(S.takeSugar(s, x, y, 1)); pl.onclick = () => done(S.addSugar(s, x, y, 1)); const us = el('button', 'small', `The usual: ${S.usualSugar(o)}`); us.disabled = cooking || !have || !S.potCount(o) || (o.sugar || 0) >= S.usualSugar(o); us.onclick = () => done(S.usualJam(s, x, y));
-        r.append(us, mi, el('span', 'kt-spoons', `${'<i></i>'.repeat(Math.min(12, o.sugar || 0))}${(o.sugar || 0) > 12 ? ` +${o.sugar - 12}` : ''}`), pl, el('span', 'muted', have ? `${have} to hand` : 'No sugar to hand: the sugar works makes it from beetroot'));
+        r.append(us, mi, el('span', 'kt-spoons', `${'<i></i>'.repeat(Math.min(12, o.sugar || 0))}${(o.sugar || 0) > 12 ? ` +${o.sugar - 12}` : ''}`), pl, el('span', 'muted', have ? `${have} to hand` : 'No sugar to hand: the sugar works makes it from root crops'));
         left.appendChild(r);
         left.appendChild(el('div', 'muted', o.sugar ? 'Sweeter, and it helps the jam set.' : 'None added: if it still tastes right, the label says no added sugar.')); }
       // doneness: how far it has cooked down; past the red line it catches
@@ -909,14 +914,14 @@ export class UI {
     const done = r => { if (r?.msg) this.toastRes(r); if (r?.ok) { g.sound.play('scoop'); g.save(); } this.refresh(); };
     this.show('Sugar works', body => {
       const powered = S.machinePowered(s, x, y);
-      this.help(`Root crops in, sugar out: ${SW.perHour} crops an hour while it has power. Each crop gives sugar by how sweet it is, so beetroot gives the most and a sweeter-bred beet more. A belt that ends at it brings it root crops; anything else waits on the belt.`); this.uiStats(body, [[`${S.heldOf(o)} / ${SW.holds}`, 'waiting'], [`${o.made || 0}`, 'sugar made'], [powered ? 'On' : 'Off', 'power', powered ? 'good' : 'warn']]);   /* Build 560 */
+      this.help(`Root crops in, sugar out: ${SW.perHour} crops an hour while it has power. Each crop gives sugar by how sweet it is, so sweet roots give the most. A belt that ends at it brings it root crops; anything else waits on the belt.`); this.uiStats(body, [[`${S.heldOf(o)} / ${SW.holds}`, 'waiting'], [`${o.made || 0}`, 'sugar made'], [powered ? 'On' : 'Off', 'power', powered ? 'good' : 'warn']]);   /* Build 560 */
       body.appendChild(el('div', 'pc-sec', `Waiting · ${S.heldOf(o)} / ${SW.holds}`));
       { const sl = el('div', 'pslots'); if (!o.held?.length) sl.appendChild(this.pslot(null, s.species, { hint: 'empty' })); for (const h of o.held || []) { const p = this.pslot({ kind: 'crop', species: h.species, q: h.q, qty: h.qty }, s.species, { hover: true }); p.title = `${S.sugarYield(s.species[h.species])} sugar each`; sl.appendChild(p); } body.appendChild(sl); }
       body.appendChild(el('div', powered ? 'muted' : 'pc-note warn', powered ? ((o.made || 0) >= SW.out ? 'Full of sugar: take it out.' : S.heldOf(o) ? `Working: a crop every ${Math.round(60 / SW.perHour)} minutes, its sugar into the sack as it goes; the next in ${Math.max(1, Math.round((1 - (o.prog || 0)) * 60 / SW.perHour))} min, about ${Math.ceil(S.heldOf(o) / SW.perHour)} h for all that is waiting.` : 'Idle: give it root crops.') : 'No power: lay line under it to a generator.'));
       body.appendChild(el('div', 'pc-sec', `Sugar made · ${o.made || 0}`));
       { const b = el('button', o.made ? 'primary' : null, o.made ? `Take ${o.made} sugar` : 'Nothing made yet'); b.disabled = !o.made; b.onclick = () => done(S.takeMadeSugar(s, x, y)); body.appendChild(b); }
       body.appendChild(el('div', 'pc-sec', 'Your root crops · click to put the stack in'));
-      { const grid = el('div', 'pslots'); let any = false; s.inventory.slots.forEach((it, i) => { if (it?.kind !== 'crop' || !S.sugarTakes(s.species[it.species])) return; any = true; const sl = this.pslot(it, s.species, { hover: true }); sl.title = `${S.sugarYield(s.species[it.species])} sugar each`; sl.onclick = () => done(S.loadSugarWorks(s, x, y, i)); grid.appendChild(sl); }); if (!any) grid.appendChild(el('div', 'muted', 'No root crops in your pockets. Beetroot seeds are at the seed merchant.')); body.appendChild(grid); }
+      { const grid = el('div', 'pslots'); let any = false; s.inventory.slots.forEach((it, i) => { if (it?.kind !== 'crop' || !S.sugarTakes(s.species[it.species])) return; any = true; const sl = this.pslot(it, s.species, { hover: true }); sl.title = `${S.sugarYield(s.species[it.species])} sugar each`; sl.onclick = () => done(S.loadSugarWorks(s, x, y, i)); grid.appendChild(sl); }); if (!any) grid.appendChild(el('div', 'muted', 'No root crops in your pockets. Their seeds are at the seed merchant.')); body.appendChild(grid); }
     }, 'sugarworks');
     this.openPanel.watch = () => JSON.stringify([S.heldOf(o), o.made, s.inventory.slots.map(it => it && it.kind + it.qty)]);
   }
@@ -1237,8 +1242,8 @@ export class UI {
   // typed value sent back to be done there. The host sends the panel again whenever it changes.
   showRemote(m) {
     const fresh = !this.openPanel?.remote || this.openPanel.title !== m.title;
-    $('panel-title').textContent = m.title; $('panel-box').dataset.key = m.key || ''; document.getElementById('panel-how')?.remove();
-    if (m.how) { const hp = /^help/.test(m.how), b = el('button', hp ? (m.how === 'help-on' ? 'on' : null) : 'text', hp ? '?' : 'How to make it'); if (hp) b.title = 'How this works'; b.id = 'panel-how';   /* Build 751: the help box's ? as on the host, so it can be put away */   /* Build 632: a text button, not the ? square */ b.onclick = () => this.game.coop.uiEvent({ type: 'how' }); $('panel-head').insertBefore(b, $('panel-close')); }   // Build 290: a kitchen station's how-to, for a guest too
+    $('panel-title').textContent = m.title; $('panel-box').dataset.key = m.key || '';
+    { const hp = /^help/.test(m.how || ''); this.guideButton(m.title, m.key); this.headButton('panel-how', m.how ? { text: hp ? '?' : 'How to make it', cls: hp ? (m.how === 'help-on' ? 'on' : '') : 'text', title: hp ? 'How this works' : 'How to make it', go: () => this.game.coop.uiEvent({ type: 'how' }) } : null); }   // Build 290: a kitchen station's how-to, for a guest too (632: in words; 751: the help box's ? as on the host; 775: and this panel's own page of Farm 101)
     const body = $('panel-body'), focus = document.activeElement, typing = focus && body.contains(focus) && /^(INPUT|TEXTAREA)$/.test(focus.tagName);
     if (typing && !fresh) return;   // not while they type: the next copy brings it
     const sc = body.scrollTop;
@@ -2112,7 +2117,7 @@ export class UI {
         const sec = el('div', 'pc-sec'), bar = el('div', 'kt-done yeast', '<b></b>'), w = el('div', 'kt-state'); body.append(sec, bar, w, acts); const sugar = S.toHand(s, 'sugar');
         const live = () => { if (!bar.isConnected) return clearInterval(this.stoveTimer); sec.textContent = `Live yeast · ${Math.floor(o.yeast + 1e-6)} / ${C.cap} spoons`; bar.querySelector('b').style.width = o.yeast / C.cap * 100 + '%'; w.textContent = o.yeast >= C.cap ? 'Full: scoop some out and it grows again.' : o.sugar > 0 ? `Feeding on ${o.sugar.toFixed(1)} sugar: about ${(o.yeast * C.grow).toFixed(1)} spoons an hour. The more there is, the faster it grows.` : 'Out of sugar: alive, but not growing.'; }; live(); this.stoveTimer = setInterval(live, 400);
         const free = Math.floor(o.yeast + 1e-6) - C.keep; btn(`Scoop out 4`, () => S.scoopYeast(s, x, y, 4), free >= 1, 'scoop'); btn(`Scoop out ${Math.max(0, free)}, leaving ${C.keep} to grow`, () => S.scoopYeast(s, x, y, 99), free >= 1, 'scoop');
-        btn(`Feed it 4 sugar and a cup of water · ${sugar} sugar to hand`, () => S.crockFeed(s, x, y, 4), sugar > 0 && s.can.water >= 1, 'water'); body.appendChild(el('div', 'muted', `Each sugar makes ${C.perSugar} spoons. ${!sugar ? 'The sugar works makes it from beetroot. ' : s.can.water < 1 ? 'The can is empty: fill it at the well. ' : ''}Unfed, it only waits; it never dies.`));
+        btn(`Feed it 4 sugar and a cup of water · ${sugar} sugar to hand`, () => S.crockFeed(s, x, y, 4), sugar > 0 && s.can.water >= 1, 'water'); body.appendChild(el('div', 'muted', `Each sugar makes ${C.perSugar} spoons. ${!sugar ? 'The sugar works makes it from root crops. ' : s.can.water < 1 ? 'The can is empty: fill it at the well. ' : ''}Unfed, it only waits; it never dies.`));
       }
       this.onClosePanel = () => { clearInterval(this.stoveTimer); this.stoveTimer = null; };
     }, 'crock');
