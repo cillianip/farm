@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 764, lines: ['Co-op on a weak link: what you do no longer waits behind a pile of old news.', 'Less is sent each time somebody does something.'] },
   { build: 763, lines: ['Sell your pictures: put up to three on your stall, at a price or for offers.', 'Collectors come and buy, or haggle. A real one sold gets your farm talked about.', 'Sell a fake and it may come back: the money too, and some people go off you.'] },
   { build: 762, lines: ['Another breeding bench in the catalogue, under Stations: as many as you like.', 'The second glass counts for all of them. Hold on a bench to move it.'] },
   { build: 761, lines: ['With 500 people knowing your farm, people bring pictures to your open stall.', 'Look closely, turn it over, look it up, then pay, make an offer or say no.', 'Some are fakes. The better known you are, the better the painters.', 'What you buy is under Your pictures, on your stall.'] },

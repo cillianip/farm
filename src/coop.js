@@ -6,7 +6,7 @@
 // guest walks and looks. Someone can join a game already going: they come in by the house. Their own farm stays saved
 // and untouched in their browser, and they keep a copy of the shared farm in case the host's computer is lost.
 import { Link, packFarm, unpackFarm } from './net.js';
-import { farmParts, deltaJson, applyDelta } from './farmdelta.js';   // Build 746: what changed, not the whole farm
+import { holdDrift, farmParts, deltaJson, applyDelta } from './farmdelta.js';   // Build 746: what changed, not the whole farm
 import { relay, tidyCode } from './relay.js';   // Build 659: the code server
 import { serialize, deserialize } from './save.js';
 import { CONFIG } from './config.js';
@@ -478,21 +478,21 @@ export class Coop {
       this.game.state.company = 1 + this.ctxs.length;   // Build 387: every farmer here breathes
       if (this.run?.phase === 'jail' && !S.freightVehicle(this.game.state)?.impound) this.runFree(`Bail paid: the ${S.truckTier(this.game.state, 3).name.toLowerCase()} is back in the bay with its load.`);   // Build 381: paid, at the desk or the freight bay
       { const s = this.game.state, F = s.forklift, sig = `${!!F?.mounted}|${F?.crates?.length || 0}|${!!F?.thing}|${!!s.barrow?.held}|${s.carrying || ''}`;   // Build 282: the host gets on the forklift, takes the barrow, lifts something: guests see it now, not at the next copy
-        if (sig !== this.poseSig && now - (this.lastPose || 0) > 250) { this.poseSig = sig; this.lastPose = now; this.sendFarm(true); } }
-      if (now - this.lastMe >= ME_EVERY) { this.lastMe = now; const ps = this.poses(); for (const l of G) l.send({ t: 'all', ps }); }
-      if (now - (this.lastMk || 0) >= 200) { this.lastMk = now; const mk = this.game.state.market, away = G.filter(l => l.C && !l.C.trip && l.C.place?.at); if (mk && away.length) { const m = { t: 'mk', npcs: mk.npcs, haggle: mk.haggle, caller: mk.caller || null, artSold: mk.artSold || null, open: mk.open, counter: mk.counter }; for (const l of away) l.send(m); } }   // Build 289: the shoppers move smoothly for a guest at the market
-      if (now - this.lastFarm >= FARM_EVERY || (this.dirty && now - this.lastFarm >= 200)) { this.dirty = false; this.sendFarm(); }   // Build 284: soon after anyone changes the farm
-    } else if (this.visiting && now - this.lastMe >= ME_EVERY && !this.game.stairs) {   // Build 343: not while walking through a door: the host has them in the new place
+        if (sig !== this.poseSig && now - (this.lastPose || 0) > 250) { this.poseSig = sig; this.lastPose = now; this.dirty = true; } }   /* 764: with the next send, not past a full queue */
+      if (now - this.lastMe >= ME_EVERY) { this.lastMe = now; const ps = this.poses(); for (const l of G) if (!l.behind) l.send({ t: 'all', ps }); }   /* Build 764: not onto a pile: it would only come late */
+      if (now - (this.lastMk || 0) >= 200) { this.lastMk = now; const mk = this.game.state.market, away = G.filter(l => l.C && !l.C.trip && l.C.place?.at); if (mk && away.length) { const m = { t: 'mk', npcs: mk.npcs, haggle: mk.haggle, caller: mk.caller || null, artSold: mk.artSold || null, open: mk.open, counter: mk.counter }; for (const l of away) if (!l.behind) l.send(m); } }   // Build 289: the shoppers move smoothly for a guest at the market
+      if (now - this.lastFarm >= FARM_EVERY || (this.dirty && now - this.lastFarm >= 200)) { const quick = now - (this.lastSlow || 0) < FARM_EVERY; if (this.packing || G.every(l => l.busy)) this.dirty = true; else { this.dirty = false; if (!quick) this.lastSlow = now; this.sendFarm(false, quick); } }   // Build 284: soon after anyone changes the farm
+    } else if (this.visiting && now - this.lastMe >= ME_EVERY && !this.game.stairs && !this.links[0]?.behind) {   // Build 343: not while walking through a door: the host has them in the new place
       this.lastMe = now; const g = this.game, p = g.state.player, w = g.worldMouse(); this.links[0]?.send({ t: 'me', x: +p.x.toFixed(3), y: +p.y.toFixed(3), dir: p.dir, sit: p.sit || null, emo: g.emote ? { id: g.emote.id, n: g.emote.n } : null, moving: !!g.moving, sel: g.selected, wx: +w.x.toFixed(3), wy: +w.y.toFixed(3), held: !!g.mouseHeld });
     }
   }
-  async sendFarm(now = false) {
+  async sendFarm(now = false, quick = false) {
     if (this.packing || (!now && this.guests.every(l => l.busy))) return; this.packing = true; this.lastFarm = performance.now();
     try { const json = serialize(this.game.state), parts = farmParts(JSON.parse(json)), seq = this.farmSeq = (this.farmSeq || 0) + 1, at = performance.now(), packed = new Map(); let full = null;   /* Build 746: each guest gets what changed since what it last got */
-      for (const l of this.guests) { if (l.busy && !now) continue;
+      for (const l of this.guests) { if (l.busy && !now) { this.dirty = true; continue; }
         if (!l.sentParts || l.needFull || at - (l.fullAt || 0) > FULL_EVERY) { full = full || await packFarm(json); l.send({ t: 'farm', p: full, seq }); l.sentParts = parts; l.sentSeq = seq; l.needFull = false; l.fullAt = at; this.sentBytes = (this.sentBytes || 0) + full.d.length; continue; }
-        const dj = deltaJson(l.sentParts, parts); if (dj == null) continue;
-        let p = packed.get(l.sentSeq); if (!p) { p = await packFarm(dj); packed.set(l.sentSeq, p); } l.send({ t: 'fdelta', p, seq, base: l.sentSeq }); l.sentParts = parts; l.sentSeq = seq; this.sentBytes = (this.sentBytes || 0) + p.d.length; }
+        const mine = quick ? holdDrift(l.sentParts, parts) : parts, dj = deltaJson(l.sentParts, mine); if (dj == null) continue;
+        let p = packed.get(l.sentSeq); if (!p) { p = await packFarm(dj); packed.set(l.sentSeq, p); } l.send({ t: 'fdelta', p, seq, base: l.sentSeq }); l.sentParts = mine; l.sentSeq = seq; this.sentBytes = (this.sentBytes || 0) + p.d.length; }
     } catch {} finally { this.packing = false; }
   }
   // the others ease towards where they were last said to be, and their feet move while they do

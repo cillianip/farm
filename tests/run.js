@@ -7466,6 +7466,13 @@ await test('Build 763: selling pictures: three out, a price is paid or haggled, 
   const cp = D.sellCopy(s, back.id); assert.ok(cp.ok && cp.total >= 1 && !D.picById(s, back.id)); s.minutes += 40 * 1440; const n = A.artWorld(s).sales.length, copy = JSON.parse(serialize(s)); A.artWorld({ seed: 9, minutes: 5000, art: { from: 1 } }); assert.equal(A.artWorld(copy).sales.length, n, 'the same after loading');
   let real = 0, fake = 0; for (let i = 0; i < 400; i++) { const x = newFarm(5); M.ensureMarket(x); x.market.at = true; D.mine(x).push({ id: i + 1, key: c.key, fake: i % 2 ? 'habit0' : null, paid: 1 }); x.market.npcs = [{ id: 5, art: { buy: i + 1, key: c.key, name: 'Ada Fenn', look: 0, top: 900, patience: 3, full: 3, v: 1 } }]; x.art.own[0].out = { price: 500 }; D.startCaller(x, x.market.npcs[0]); if (x.art.due?.length) i % 2 ? fake++ : real++; } assert.equal(real, 0); assert.ok(fake > 115 && fake < 165, 'about 70% are found out: ' + fake + ' of 200');
 });
+await test('Build 764: a quick co-op send leaves out tiles that only drifted, never a real change, and the next one brings them; the queue stays short', async () => {
+  const F = await import('../src/farmdelta.js'), { Link } = await import('../src/net.js'), copy = o => JSON.parse(JSON.stringify(o));
+  const a = { money: 5, world: { w: 2, tiles: [{ t: 'grass', crop: { growth: 10.123 } }, { t: 'grass', moisture: 3.5e-7 }, { t: 'grass' }, { t: 'grass', crop: { growth: 99.9 } }] } }, b = copy(a); b.money = 6; b.world.tiles[0].crop.growth = 10.456; b.world.tiles[2].obj = { kind: 'chest' }; b.world.tiles[3].crop.growth = 100;
+  const pa = F.farmParts(a), pb = F.farmParts(b), held = F.holdDrift(pa, pb), g = copy(a); F.applyDelta(g, JSON.parse(F.deltaJson(pa, held))); assert.equal(g.world.tiles[0].crop.growth, 10.123, 'a hair taller: later'); assert.equal(g.world.tiles[3].crop.growth, 100); assert.equal(g.world.tiles[2].obj.kind, 'chest'); assert.equal(g.money, 6);
+  F.applyDelta(g, JSON.parse(F.deltaJson(held, pb))); assert.deepEqual(g, b, 'the two-second one brings the rest');
+  const L = new Link({}); assert.ok(!L.busy && !L.behind); L.ch = { bufferedAmount: 20000 }; assert.ok(L.behind && !L.busy); L.ch.bufferedAmount = 60000; assert.ok(L.busy);
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

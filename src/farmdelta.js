@@ -24,6 +24,13 @@ export function deltaJson(prev, cur) {
   if (!top.length && !world.length && !tiles.length && !tdel.length && !wdel.length && !shrink) return null;
   return `{"top":{${top.join(',')}},"tdel":[${tdel.join(',')}],"world":{${world.join(',')}},"wdel":[${wdel.join(',')}],"tiles":[${tiles.join(',')}],"tlen":${cur.tiles.length}}`;
 }
+// Build 764: a quick send, right after somebody does something: a tile where only a drift changed (a crop a hair taller, a bed a
+// hair drier) keeps the text the guest has, and goes with the next two-second send. Every growing crop went with every action before
+const whole = t => t.replace(/(\d)\.\d+(e-?\d+)?/g, '$1');
+export function holdDrift(prev, cur) {
+  if (prev.tiles.length !== cur.tiles.length) return cur;
+  return { ...cur, tiles: cur.tiles.map((t, i) => { const p = prev.tiles[i]; return t === p || t === undefined || p === undefined || whole(t) !== whole(p) ? t : p; }) };
+}
 // a delta (parsed) laid onto the farm object it was made against
 export function applyDelta(obj, d) {
   for (const k of Object.keys(d.top || {})) obj[k] = d.top[k];

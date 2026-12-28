@@ -128,6 +128,10 @@ export class Link {
     return pc.localDescription.sdp;
   }
   send(obj) { return sendTo(this.ch, obj); }
-  get busy() { return (this.ch?.bufferedAmount || 0) > 1 << 20; }   // a megabyte still waiting to go: skip a farm update
+  // Build 764: what still waits to go. It was a megabyte before a farm update was skipped: ten seconds and more on a weak link, and
+  // everything after it stood in the same queue. Now the farm waits while 48 KB does, and positions while 12 KB does (stale by then)
+  get waiting() { return this.ch?.bufferedAmount || 0; }
+  get busy() { return this.waiting > 48000; }
+  get behind() { return this.waiting > 12000; }
   close() { if (this.closed) return; this.closed = true; this.state = 'closed'; clearInterval(this.poll); clearTimeout(this.drop); try { this.ch?.close(); } catch {} try { this.pc?.close(); } catch {} this.onClose?.(this); }
 }
