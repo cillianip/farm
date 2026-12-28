@@ -105,9 +105,19 @@ export const picById = (state, id) => mine(state).find(o => o.id === id) || null
 export const outNow = state => (state.art?.own || []).filter(o => o.out);
 export const copyPrice = (state, o) => Math.max(1, nice(worthToday(state, o.key) * X().copy));
 export const buyersADay = state => X().perDay + X().more.filter(n => known(state) >= n).length;
+// Build 768: on a stand at the farm. A stand keeps the picture's number; one picture is on one stand, and never on a stand and for sale at once
+const stands = state => state.world.tiles.filter(t => t.obj?.kind === 'easel');
+export const onStand = (state, id) => stands(state).some(t => t.obj.pic === id);
+export const standPic = (state, o) => { const p = o?.pic != null ? (state.art?.own || []).find(q => q.id === o.pic) : null; return p && !p.out ? p : null; };
+const offStands = (state, id) => { for (const t of stands(state)) if (t.obj.pic === id) t.obj.pic = null; };
+export function hangUp(state, at, id) {
+  const e = state.world.tiles[at]?.obj; if (e?.kind !== 'easel') return no('The stand is gone'); const o = picById(state, id); if (!o) return no('You no longer have it'); if (o.out) return no('It is out for sale at the stall: take it in first');
+  offStands(state, id); e.pic = id; return { ok: true, msg: '', hung: true };
+}
+export function takeDown(state, at) { const e = state.world.tiles[at]?.obj; if (e?.kind !== 'easel') return no('The stand is gone'); e.pic = null; return { ok: true, msg: '', hung: true }; }
 export function putOut(state, id, price = null) {
   const o = picById(state, id); if (!o) return no('You no longer have it'); if (o.known) return no('Everyone knows it is a fake: sell it as a copy'); if (!o.out && outNow(state).length >= X().out) return no(`Only ${X().out} fit on the stall`);
-  if (price != null) { price = Math.round(+price); if (!(price > 0)) return no('Set a price first'); } o.out = { price }; return { ok: true, msg: '', put: true };
+  if (price != null) { price = Math.round(+price); if (!(price > 0)) return no('Set a price first'); } o.out = { price }; offStands(state, id); return { ok: true, msg: '', put: true };
 }
 export function takeIn(state, id) { const o = picById(state, id); if (!o) return no('You no longer have it'); if (callerOf(state)?.buy === id) endCaller(state, 'no', '"Oh. Another time."'); delete o.out; return { ok: true, msg: '' }; }
 const income = (state, v) => { const t = state.market.today; state.money = r2(state.money + v); earn(state, 'art', v); t.art = r2((t.art || 0) + v); t.money = r2((t.money || 0) + v); };

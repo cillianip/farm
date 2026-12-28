@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 767,
+  build: 768,
   emoteMs: 2200,   // Build 310: how long an emote's bubble stays over the head                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 56, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks. Build 613 (Cillian: more land, not cheaper land): 8 rows more to the south, two rows of plots (CHUNK_RANGE in world.js); an older save gets the rows put in above the cave's (migrate)
@@ -234,6 +234,7 @@ export const CONFIG = {
   known: { full: 500, words: [[0, 'new here'], [50, 'known locally'], [150, 'well known'], [275, 'popular'], [400, 'famous in the square'], [2000, 'known across the valley'], [10000, 'known across the county'], [50000, 'known across the country'], [150000, 'a household name']], patience: [150, 500],
     online: { per: 10000, crate: 60, late: 15, missed: -60 }, farmsN: 6,
     farms: [{ name: 'Hollow Oak Farm', n: 9200 }, { name: 'Greenvale Estates', n: 4100 }, { name: 'Old Mill Orchard', n: 1700 }, { name: 'Bramblewick Acres', n: 720 }, { name: 'Sunny Patch Co.', n: 310 }, { name: 'Mossgate Growers', n: 110 }, { name: 'Larkspur Lodge' }, { name: 'Fenwick Fields' }, { name: 'Thistledown Farm' }, { name: 'Copper Beech' }, { name: 'Two Rivers' }, { name: 'Pebble Lane' }] },
+  easel: { price: 40 },   // Build 768: a stand for a picture, as many as you like
   stockboard: { price: 150 },   // Build 734: the stock board, bought once
   hens: { gate: 5000, perCoop: 6, feedHolds: 40, nestHolds: 24, radius: 2, room: 1, eggMult: 2, coopPrice: 900, henPrice: 150, feederPrice: 120, feeder2Holds: 160, feeder2Price: 480, feedReach: 3, dishHolds: 12,
     boughtFeed: 1.2, roosterPrice: 200, hatchNights: 3, growNights: 4, layDays: 40, oldLay: 0.5, boughtAge: 6,

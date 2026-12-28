@@ -62,6 +62,7 @@ export function catalog(state) {
   const handsLvl = (state.hands?.level || 0) + pendingCount(state, 'hands'), handsMax = CONFIG.hands.dropSeconds.length - 1;
   const items = [
     { id: 'pipe', group: 'Water', name: `Pipe ×${CONFIG.pipe.packSize}`, effect: `Lay it from the well, one tile a section, over open ground or under a bed; a tile costs 1 of the flow. Sprinklers and pumps stand on it`, level: '', price: CONFIG.pipe.packPrice, blocked: null },
+    { id: 'easel', group: 'Tools', name: 'Picture stand', effect: 'A wooden stand for one of your pictures, set down anywhere on your ground. Click it to choose which. A picture on a stand is not for sale: put it out at the stall and it comes off', level: '', price: CONFIG.easel.price },   // Build 768
     { id: 'hoe', group: 'Tools', name: 'Sharper hoe', effect: hoeLvl < hoeMax ? `${CONFIG.hoe.seconds[hoeLvl]}s → ${CONFIG.hoe.seconds[hoeLvl + 1]}s a bed, ${CONFIG.hoe.energy[hoeLvl + 1]} energy` : `${CONFIG.hoe.seconds[hoeLvl]}s a bed`, level: `${hoeLvl + 1} / ${hoeMax + 1}`,
       price: HOE_PRICES[hoeLvl] ?? 0, blocked: hoeLvl >= hoeMax ? 'Sharpest hoe' : null },
     { id: 'hands', group: 'Tools', name: 'Quick hands', effect: handsLvl < handsMax ? `${CONFIG.hands.dropSeconds[handsLvl]}s → ${CONFIG.hands.dropSeconds[handsLvl + 1]}s a crop into the crate` : `${CONFIG.hands.dropSeconds[handsLvl]}s a crop`, level: `${handsLvl + 1} / ${handsMax + 1}`,
@@ -437,6 +438,7 @@ export function collectParcels(state) {
     else if (o.id.startsWith('pair:') || o.id === 'tub') { if (state.carrying) { keep.push(o); lines.push(`${o.name}: put down what you carry first`); continue; } state.carrying = 'thing'; state.carriedThing = o.id === 'tub' ? { kind: 'tub', fish: [] } : tubOfPair(state, o.id.slice(5), (state.seed || 1) ^ Math.floor(state.minutes) ^ (state.fishNext || 1) * 977); lines.push(o.id === 'tub' ? 'A tub, in your arms' : `${o.name} in a tub, in your arms: click a pond with water to let them in`); }   // Build 723
     else if (o.id === 'pondmats') { if (!land(o, { kind: 'pondmat', qty: CONFIG.fish.matPack }, 'Reed mats: click a pond with them to cover it')) continue; }   // Build 728
     else if (o.id === 'fishfeeder') { if (!land(o, { kind: 'fishfeeder', qty: 1 }, 'Fish feeder: set it on the grass right against a pond')) continue; }   // Build 725
+    else if (o.id === 'easel') { if (!land(o, { kind: 'easel', qty: 1 }, 'Picture stand: set it on your own ground and click it to put a picture on it')) continue; }   // Build 768
     else if (o.id === 'stockboard') { if (!land(o, { kind: 'stockboard', qty: 1 }, 'Stock board: set it on your own ground and click it for your animals')) continue; }   // Build 734
     else if (o.id === 'drain') { if (!land(o, { kind: 'drain', qty: 1 }, 'Drain: set it on the grass right against a pond')) continue; }   // Build 718
     else if (o.id === 'meadow') { state.world.meadow = true; lines.push('The water meadow west of the house is cleared: open the catalogue\'s Pond plan to mark a pond on it'); }   // Build 717

@@ -7500,6 +7500,12 @@ await test('Build 767: a tree shows and takes its water on all four beds; every 
   const B = await import('../src/guide.js'), all = B.entries().filter(e => e.chapter === 'nums'), text = all.map(e => e.lines.join(' ')).join(' ').replace(/<[^>]+>/g, ''); assert.ok(all.length >= 15);
   for (const [k, b] of Object.entries(G.WILD_BASES)) { const v = G.makeSpecies({ ...b }, { name: k }).value.toFixed(2); assert.ok(text.includes('$' + v), k); } for (const v of [...CONFIG.kitchen.jamMults, ...CONFIG.kitchen.soup.mults, ...CONFIG.kitchen.pie.mults, ...CONFIG.kitchen.mastery.mults, ...CONFIG.brew.press.rankMult]) assert.ok(text.includes('×' + v), '×' + v); assert.ok(!/undefined|NaN|null/.test(text), 'no holes');
 });
+await test('Build 768: a picture stand: bought, set down, one picture on one stand, off it when out for sale; an old save has none', async () => {
+  const D = await import('../src/dealer.js'), C = await import('../src/catalog.js'), s = newFarm(1), t = (x, y) => s.world.tiles[y * s.world.w + x], at = (x, y) => y * s.world.w + x; assert.equal(C.catalog(s).find(i => i.id === 'easel').price, CONFIG.easel.price);
+  s.player.x = 27.5; s.player.y = 26.5; for (const x of [26, 28]) { Object.assign(t(x, 25), { t: 'grass', tilled: false, crop: null, obj: null, track: false, belt: false }); s.inventory.slots[0] = { kind: 'easel', qty: 1 }; const r = S.useItem(s, 0, x, 25); assert.ok(r.ok, r.msg); } assert.equal(S.objTiles(s, 'easel').length, 2);
+  D.mine(s).push({ id: 1, key: 'quill:0:3', paid: 10, fake: null }, { id: 2, key: 'holt:0:5', paid: 20, fake: null }); assert.ok(D.hangUp(s, at(26, 25), 1).ok); assert.equal(D.standPic(s, t(26, 25).obj).id, 1); assert.ok(D.hangUp(s, at(28, 25), 1).ok); assert.equal(t(26, 25).obj.pic, null, 'one stand at a time'); assert.ok(!D.hangUp(s, at(26, 25), 9).ok);
+  assert.ok(D.putOut(s, 1, 50).ok); assert.equal(t(28, 25).obj.pic, null, 'off its stand'); assert.ok(!D.hangUp(s, at(26, 25), 1).ok, 'not while it is out'); assert.ok(D.hangUp(s, at(26, 25), 2).ok); assert.ok(D.takeDown(s, at(26, 25)).ok); assert.ok(!D.onStand(s, 2)); assert.ok(S.pickUpThing(s, 26, 25).ok); assert.equal(s.carriedThing.kind, 'easel');
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 768, lines: ['Picture stand ($40, in the catalogue): show your pictures on the farm.', 'Set it on your own ground, click it, and pick which picture it holds.'] },
   { build: 767, lines: ['Farm 101: a new chapter with every price and multiplier in the game.', 'The pot, the bowl and the pie board show what each grade pays.', 'Watered trees show wet soil on all four beds, and a wide can never misses.', 'Saffron flowers redrawn from a photograph of the real one.'] },
   { build: 766, lines: ['Co-op: friends move smoothly even when the connection drops bits.', 'What you do shows sooner, and swapping pockets is instant.', 'The Co-op panel says if a friend is linked directly or through Cloudflare.'] },
   { build: 765, lines: ['Tree seeds show where the tree will stand; point at any of its beds to see it.', 'A tree\'s card counts all its fruit, and one fertiliser bag feeds all four beds.', 'The planting machine gives a tree its 2 by 2.', 'Click any picture to look at it up close.', 'Potatoes, other roots, cabbages and melons stay inside their beds.'] },

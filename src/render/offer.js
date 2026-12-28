@@ -5,7 +5,7 @@
 import { paint, worn, W, H } from '../painters.js';
 import { CONFIG } from '../config.js';
 import { pictureOf, pictureSeed, pictureOpts, parseKey, painter, money, nice, moved, worthToday } from '../art.js';
-import { LOOKS, seen, tellOf, titleOf, yours, picById, copyPrice } from '../dealer.js';
+import { onStand, standPic, LOOKS, seen, tellOf, titleOf, yours, picById, copyPrice } from '../dealer.js';
 import { villagerSprite } from './sprites.js';
 import { festive } from '../festive.js';
 
@@ -63,21 +63,35 @@ const hang = (body, s, key, fake) => { const cv = body.querySelector('.ao-frame 
 const stepOf = v => v >= 10000 ? 100 : v >= 1000 ? 10 : v >= 200 ? 5 : 1;
 function faceOf(body, n) { const x = body.querySelector('.ao-face').getContext('2d'); x.fillStyle = '#8fb4d4'; x.fillRect(0, 0, 16, 16); x.drawImage(villagerSprite(n?.variant ?? 0, 'down', 0, festive()), 0, 1); }
 const outWord = o => o.known ? 'A known fake' : o.out ? o.out.price != null ? `Out at ${money(o.out.price)}` : 'Out for offers' : '';
+const whereWord = (s, o) => outWord(o) || (onStand(s, o.id) ? 'On a stand' : '');   // Build 768
 export function drawPictures(ui, body) {
   const s = ui.state, L = yours(s).reverse(), one = ui.artSel != null && L.find(o => o.id === ui.artSel); if (one) return drawOne(ui, body, one);
   const per = 10, pages = Math.max(1, Math.ceil(L.length / per)), p = ui.artPage = Math.min(pages - 1, ui.artPage || 0); if (!L.length) { body.appendChild(ui.uiEmpty('No pictures yet. People bring them to your counter while the stall is open.')); return; }
   ui.uiStats(body, [[L.length, L.length === 1 ? 'picture' : 'pictures'], [`${L.filter(o => o.out).length} / ${CONFIG.art.deal.sell.out}`, 'out for sale'], [money(L.reduce((n, o) => n + o.paid, 0)), 'paid'], [money(L.filter(o => !o.known).reduce((n, o) => n + o.worth, 0)), 'usual price today']]);
   const g = document.createElement('div'); g.className = 'ao-mine'; body.appendChild(g);
-  for (const o of L.slice(p * per, p * per + per)) { const d = document.createElement('button'); d.className = `ao-card${o.out ? ' out' : ''}`; d.innerHTML = `<canvas width="${W}" height="${H}"></canvas><b>${esc(o.name)}</b><span>${esc(o.by)}</span><span>Paid ${money(o.paid)}</span><span>${outWord(o) || `Usually ${money(o.worth)}`}</span>`; d.querySelector('canvas').getContext('2d').drawImage(realCanvas(s, o.key, o.fake), 0, 0); d.onclick = () => { ui.artSel = o.id; ui.artAsk = null; ui.artSure = false; ui.game.sound.play('ui'); ui.refresh(); }; g.appendChild(d); }
+  for (const o of L.slice(p * per, p * per + per)) { const d = document.createElement('button'); d.className = `ao-card${o.out ? ' out' : ''}`; d.innerHTML = `<canvas width="${W}" height="${H}"></canvas><b>${esc(o.name)}</b><span>${esc(o.by)}</span><span>Paid ${money(o.paid)}</span><span>${whereWord(s, o) || `Usually ${money(o.worth)}`}</span>`; d.querySelector('canvas').getContext('2d').drawImage(realCanvas(s, o.key, o.fake), 0, 0); d.onclick = () => { ui.artSel = o.id; ui.artAsk = null; ui.artSure = false; ui.game.sound.play('ui'); ui.refresh(); }; g.appendChild(d); }
   if (pages > 1) { const r = document.createElement('div'); r.className = 'ao-pages'; for (const [t, d] of [['Back', -1], ['More', 1]]) { const b = document.createElement('button'); b.className = 'small'; b.textContent = t; b.disabled = p + d < 0 || p + d >= pages; b.onclick = () => { ui.artPage = p + d; ui.refresh(); }; r.appendChild(b); } r.children[0].after(Object.assign(document.createElement('span'), { textContent: `${p + 1} of ${pages}` })); body.appendChild(r); }
 }
 // one of yours: set a price or take offers, bring it in, look it up, or own up and sell it as a copy
 function drawOne(ui, body, o) {
   const s = ui.state, id = parseKey(o.key).id, up = moved(s, id, 30), lo = Math.max(1, nice(o.worth * 0.4)), hi = nice(o.worth * 2) + 1, step = stepOf(o.worth), copy = money(copyPrice(s, o)); ui.artAsk = Math.max(lo, Math.min(hi, ui.artAsk ?? o.out?.price ?? o.worth));
   body.innerHTML = `<div class="ao"><div class="ao-pic"><div class="ao-frame"><canvas width="${W * Z}" height="${H * Z}"></canvas></div></div>
-    <div class="ao-side"><div class="ao-seen"><h4>${esc(o.name)}</h4><p>${esc(o.by)}</p><p>You paid ${money(o.paid)}</p>${o.known ? '<p>Everyone knows it is a fake.</p>' : `<p>Usual price today ${money(o.worth)}</p><p>${esc(o.by.split(' ')[1])} prices: ${up >= 0 ? 'up' : 'down'} ${Math.abs(up * 100).toFixed(0)}% in 30 days</p><p>${outWord(o) || 'Not for sale'}</p>`}</div>
+    <div class="ao-side"><div class="ao-seen"><h4>${esc(o.name)}</h4><p>${esc(o.by)}</p><p>You paid ${money(o.paid)}</p>${o.known ? '<p>Everyone knows it is a fake.</p>' : `<p>Usual price today ${money(o.worth)}</p><p>${esc(o.by.split(' ')[1])} prices: ${up >= 0 ? 'up' : 'down'} ${Math.abs(up * 100).toFixed(0)}% in 30 days</p><p>${whereWord(s, o) || 'Not for sale'}</p>`}</div>
     ${o.known ? '' : `<div class="ao-row"><span>Price</span><input type="range" class="haggle-slider" min="${lo}" max="${hi}" step="${step}" value="${ui.artAsk}" aria-label="Your price"><b class="ao-bid"></b></div><div class="ao-acts two"><button class="primary" data-a="out"></button><button data-a="offers">Offers only</button></div>`}<div class="ao-acts two"><button data-a="up">Look it up</button><button data-a="copy">${ui.artSure ? `Sure? ${copy}` : `Sell as a copy, ${copy}`}</button></div></div>
     <div class="ao-foot"><button data-a="back">All pictures</button><span class="ao-cash"></span>${o.out ? '<button data-a="in">Take it in</button>' : ''}</div></div>`;
   hang(body, s, o.key, o.fake); const ask = () => { const b = body.querySelector('.ao-bid'); if (b) { b.textContent = money(ui.artAsk); body.querySelector('[data-a="out"]').textContent = `${o.out ? 'Change to' : 'Put it out at'} ${money(ui.artAsk)}`; } }; ask(); const sl = body.querySelector('input'); if (sl) sl.oninput = () => { ui.artAsk = +sl.value; ask(); };
   body.querySelector('.ao').onclick = e => { const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return; if (a === 'back') { ui.artSel = null; return ui.refresh(); } if (a === 'up') { ui.web = { tabs: [{ hist: ['artnut.com/' + id], at: 0, top: 0 }], on: 0 }; return ui.openComputer(); } if (a === 'copy' && !o.known && !ui.artSure) { ui.artSure = true; return ui.refresh(); } ui.artSure = false; ui.artDo(a === 'offers' ? 'out' : a, a === 'out' ? ui.artAsk : undefined, o.id); };
+}
+
+// Build 768: a stand on the farm: the picture on it, large, or your pictures to choose from
+export function drawStand(ui, body, x, y) {
+  const s = ui.state, at = y * s.world.w + x, e = s.world.tiles[at]?.obj; if (e?.kind !== 'easel') { body.appendChild(ui.uiEmpty('The stand is gone.')); return; }
+  const o = standPic(s, e), mine = yours(s), L = mine.filter(p => !p.out).reverse();
+  if (o && !ui.standPick) { const v = mine.find(p => p.id === o.id);
+    body.innerHTML = `<div class="ao"><div class="ao-pic"><div class="ao-frame"><canvas width="${W * Z}" height="${H * Z}"></canvas></div></div><div class="ao-side"><div class="ao-seen"><h4>${esc(v.name)}</h4><p>${esc(v.by)}</p><p>You paid ${money(v.paid)}</p><p>${v.known ? 'Everyone knows it is a fake' : `Usual price today ${money(v.worth)}`}</p></div></div><div class="ao-foot"><button data-a="off">Take it down</button><span class="ao-cash"></span><button class="primary" data-a="pick">Another picture</button></div></div>`;
+    hang(body, s, o.key, o.fake); body.querySelector('.ao-foot').onclick = ev => { const a = ev.target.closest('[data-a]')?.dataset.a; if (a === 'pick') { ui.standPick = true; ui.artPage = 0; ui.game.sound.play('ui'); ui.refresh(); } else if (a) ui.artDo('off', at); }; return; }
+  if (!L.length) { body.appendChild(ui.uiEmpty(mine.length ? 'All your pictures are out for sale. Take one in at your stall first.' : 'You have no pictures yet. People bring them to your stall at the market.')); return; }
+  const per = 10, pages = Math.ceil(L.length / per), p = ui.artPage = Math.min(pages - 1, ui.artPage || 0), g = document.createElement('div'); g.className = 'ao-mine'; body.appendChild(g);
+  for (const v of L.slice(p * per, p * per + per)) { const d = document.createElement('button'); d.className = 'ao-card'; d.innerHTML = `<canvas width="${W}" height="${H}"></canvas><b>${esc(v.name)}</b><span>${esc(v.by)}</span><span>${whereWord(s, v) || `Usually ${money(v.worth)}`}</span>`; d.querySelector('canvas').getContext('2d').drawImage(realCanvas(s, v.key, v.fake), 0, 0); d.onclick = () => { ui.standPick = false; ui.artDo('hang', at, v.id); }; g.appendChild(d); }
+  if (pages > 1) { const r = document.createElement('div'); r.className = 'ao-pages'; for (const [t, d] of [['Back', -1], ['More', 1]]) { const b = document.createElement('button'); b.className = 'small'; b.textContent = t; b.disabled = p + d < 0 || p + d >= pages; b.onclick = () => { ui.artPage = p + d; ui.refresh(); }; r.appendChild(b); } r.children[0].after(Object.assign(document.createElement('span'), { textContent: `${p + 1} of ${pages}` })); body.appendChild(r); }
 }
