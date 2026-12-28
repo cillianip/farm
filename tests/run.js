@@ -1785,12 +1785,13 @@ await test('blended bodies: two solid shapes give a child in between, a backcros
   assert.equal(a.res.outcome, b.res.outcome); if (a.sp) assert.equal(a.sp.id, b.sp.id, 'the same pair rolls the same child whichever way round');
   if (a.sp) assert.ok(/^[A-Z][a-z]+( \(sterile\))?$/.test(a.sp.name), 'named after its parents, as in the game: ' + a.sp.name);
 });
-await test('old saves: every saved build in tests/fixtures opens, keeps its money and species, plays two days and saves again; a broken save is kept, not wiped', async () => {
+for (let part = 0; part < 6; part++) await test(`old saves ${part + 1} of 6: every saved build in tests/fixtures opens, keeps its money and species, plays two days and saves again`, async () => {   /* Build 769: in six, so the parts of a split run share it */
   const fs = await import('node:fs'), zlib = await import('node:zlib'), SV = await import('../src/save.js');
   const dir = new URL('./fixtures/', import.meta.url), files = fs.readdirSync(dir).filter(f => f.endsWith('.json.gz'));
   assert.ok(files.length >= 6, 'the fixtures are there');
   const byBuild = f => +(f.match(/\d+/) || [0])[0], newest = Math.max(...files.map(byBuild));
-  for (const f of files) {
+  const heavy = files.filter(f => FULL || byBuild(f) > newest - 15 || byBuild(f) % 10 === 0), light = files.filter(f => !heavy.includes(f));
+  for (const f of [...heavy.filter((f, i) => i % 6 === part), ...light.filter((f, i) => i % 6 === part)]) {
     const raw = zlib.gunzipSync(fs.readFileSync(new URL(f, dir))).toString(), old = JSON.parse(raw);
     const play = FULL || byBuild(f) > newest - 15 || byBuild(f) % 10 === 0;   // Build 228: every save opens; the newest and every tenth also play two days (FULL=1: all of them)
     const { state, from } = SV.openSave(raw, old.savedAt + 3600e3);
@@ -1802,6 +1803,9 @@ await test('old saves: every saved build in tests/fixtures opens, keeps its mone
     const again = SV.openSave(SV.serialize(state), Date.now());
     assert.equal(Object.keys(again.state.species).length, Object.keys(state.species).length, f + ': round trip');
   }
+});
+await test('old saves: a broken save is kept, not wiped, and the save from before an update is put aside', async () => {
+  const fs = await import('node:fs'), zlib = await import('node:zlib'), SV = await import('../src/save.js'), dir = new URL('./fixtures/', import.meta.url), files = fs.readdirSync(dir).filter(f => f.endsWith('.json.gz'));
   // the stored-save path: a save this build cannot open goes to the rescue key, untouched
   const store = new Map(); globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) };
   try {
@@ -7505,6 +7509,17 @@ await test('Build 768: a picture stand: bought, set down, one picture on one sta
   s.player.x = 27.5; s.player.y = 26.5; for (const x of [26, 28]) { Object.assign(t(x, 25), { t: 'grass', tilled: false, crop: null, obj: null, track: false, belt: false }); s.inventory.slots[0] = { kind: 'easel', qty: 1 }; const r = S.useItem(s, 0, x, 25); assert.ok(r.ok, r.msg); } assert.equal(S.objTiles(s, 'easel').length, 2);
   D.mine(s).push({ id: 1, key: 'quill:0:3', paid: 10, fake: null }, { id: 2, key: 'holt:0:5', paid: 20, fake: null }); assert.ok(D.hangUp(s, at(26, 25), 1).ok); assert.equal(D.standPic(s, t(26, 25).obj).id, 1); assert.ok(D.hangUp(s, at(28, 25), 1).ok); assert.equal(t(26, 25).obj.pic, null, 'one stand at a time'); assert.ok(!D.hangUp(s, at(26, 25), 9).ok);
   assert.ok(D.putOut(s, 1, 50).ok); assert.equal(t(28, 25).obj.pic, null, 'off its stand'); assert.ok(!D.hangUp(s, at(26, 25), 1).ok, 'not while it is out'); assert.ok(D.hangUp(s, at(26, 25), 2).ok); assert.ok(D.takeDown(s, at(26, 25)).ok); assert.ok(!D.onStand(s, 2)); assert.ok(S.pickUpThing(s, 26, 25).ok); assert.equal(s.carriedThing.kind, 'easel');
+});
+await test('Build 769: a guess at a friend\'s press is what the press comes to: hoe, flatten, water, sow, a tree, pick; kept over an older farm, dropped when the host has it or time is up', async () => {
+  const Q = await import('../src/guess.js'), X = 26, Y1 = 25, ap = G.makeSpecies({ ...G.WILD_BASES.apple }, { name: 'Apple' }), ca = G.makeSpecies({ ...G.WILD_BASES.carrot }, { name: 'Carrot' }), to = G.makeSpecies({ ...G.WILD_BASES.tomato }, { name: 'Tomato' });
+  const make = () => { const s = newFarm(1); for (const p of [ap, ca, to]) s.species[p.id] = p; for (let y = Y1; y < Y1 + 2; y++) for (let x = X; x < X + 2; x++) Object.assign(s.world.tiles[y * s.world.w + x], { t: 'grass', obj: null, crop: null, tilled: false, moisture: 10, belt: false, pipe: false, line: false, track: false }); s.player.x = X + 1; s.player.y = Y1 + 1; s.energy = 100; s.can.water = 3; s.minutes = 600; return s; };
+  const t = s => s.world.tiles[Y1 * s.world.w + X], beds = s => [0, 1].flatMap(y => [0, 1].map(x => s.world.tiles[(Y1 + y) * s.world.w + X + x])), till = s => beds(s).forEach(q => { q.tilled = true; }), ripe = p => s => { till(s); t(s).crop = { speciesId: p.id, growth: 100, health: 100, ripeAt: 590, dead: false, plantedAt: 0, harvests: 0, v: 0 }; };
+  const hoe = { kind: 'tool', tool: 'hoe' }, can = { kind: 'tool', tool: 'can' }, seed = p => ({ kind: 'seed', species: p.id, qty: 3 });
+  for (const [type, item, set, hit] of [['hoe', hoe, () => {}], ['flatten', hoe, till], ['water', can, till], ['plant', seed(ca), till], ['plant', seed(ap), till], ['harvest', null, ripe(ca), { kind: 'harvest' }], ['harvest', null, ripe(to), { kind: 'harvest' }]]) {
+    const real = make(), mine = make(); for (const s of [real, mine]) { set(s); s.inventory.slots[0] = item && { ...item }; } const old = structuredClone(mine), g = Q.guessPress(mine, item, X, Y1, hit || null); assert.equal(g?.type, type); assert.ok(!Q.agreed(mine, { ...g, wet: 10 }), type + ' not yet');
+    const r = S.useItem(real, 0, X, Y1); assert.ok(r.ok, type + ' ' + r.msg); Q.applyGuess(mine, g); assert.deepEqual(beds(mine).map(q => ({ ...q, crop: q.crop && { ...q.crop, harvests: 0 } })), beds(real).map(q => ({ ...q, crop: q.crop && { ...q.crop, harvests: 0 } })), type);
+    g.until = 1000; assert.equal(Q.overlay(old, [g], 500).length, 1, 'stands over an older farm'); assert.ok(Q.agreed(old, g)); assert.equal(Q.overlay(real, [g], 500).length, 0, 'the host has it'); const late = make(); set(late); assert.equal(Q.overlay(late, [g], 1001).length, 0, 'time up'); }
+  const s = make(); assert.equal(Q.guessPress(s, can, X, Y1, null), null, 'no bed'); assert.equal(Q.guessPress(s, hoe, X, Y1, { kind: 'chest' }), null, 'a thing to click'); assert.equal(Q.guessPress(s, hoe, X + 9, Y1, null), null, 'too far'); till(s); assert.equal(Q.guessHold(s, hoe, X, Y1, null), null, 'holding never flattens'); s.energy = 0; assert.equal(Q.guessPress(s, seed(ca), X, Y1, null), null, 'too tired');
 });
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);

@@ -1111,6 +1111,8 @@ export class Game {
   playerRect() { const p = this.state.player, T2 = T; return { x: Math.round(p.x * T2 - T2 / 2) - this.cam.x, y: Math.round(p.y * T2) - this.cam.y - PLAYER_H * CONFIG.scale + 3 * CONFIG.scale, w: T2, h: PLAYER_H * CONFIG.scale }; }
   mouseOnPlayer() { const r = this.playerRect(); return this.mouse.x >= r.x + 8 && this.mouse.x < r.x + r.w - 8 && this.mouse.y >= r.y && this.mouse.y < r.y + r.h; }
   near(b, d) { const p = this.state.player; const cx = Math.min(Math.max(p.x, b.x), b.x + b.w), cy = Math.min(Math.max(p.y, b.y), b.y + b.h); return Math.hypot(p.x - cx, p.y - cy) < d; }
+  actSound(type) { return ACTION_SOUND[type]; }
+  actPeriod(type) { return ACTION_PERIOD[type]; }
   startAction(type, x, y, dur) {
     { const E = CONFIG.energy, need = { hoe: E.hoe, water: E.water, plant: E.plant, pull: E.harvest, clear: E.clear, flatten: E.clear, wither: E.clear, drain: E.clear, tend: CONFIG.tend.energy }[type];   /* Build 751: too tired: said now, no stroke first */
       if (need != null && this.state.energy < need * S.workMul(this.state)) { const now = performance.now(); if (!(this.tiredSaid > now - 1500)) { this.tiredSaid = now; this.ui.toast('Too tired: eat something or sleep to get your energy back', 'warn'); } this.action = null; return false; } }
@@ -1399,7 +1401,7 @@ export class Game {
       this.hit = null; if (!this.hushed) { this.hushed = true; for (const k of this.sound.LOOP_NAMES) this.sound.setLoop(k, 0); this.sound.rain(false); }   // Build 280: the farm's machines and rain fall quiet behind the title
       return;
     }
-    if (this.coop?.visiting && !this.intro && !this.arrive) { if (this.trip) this.updateTrip(dt); document.getElementById('game')?.classList.toggle('walking', !!this.trip?.walk); this.moving = false; if (this.stairs) this.updateStairs(dt); else if (!this.ui.openPanel && !this.trip) this.movePlayer(dt); this.footsteps(s, dt); this.followCam(s); this.hoverTick(s); this.updateLoops(dt); this.ui.haggleCard(); this.ui.renderGuide(); for (const f of this.floats) f.t += dt; this.floats = this.floats.filter(f => f.t < 2.2); this.tickSnow(dt); return; }   /* Build 738: a guest's snowballs fly */   // Build 279: a guest watches: no time of their own, the view on the host
+    if (this.coop?.visiting && !this.intro && !this.arrive) { if (this.trip) this.updateTrip(dt); document.getElementById('game')?.classList.toggle('walking', !!this.trip?.walk); this.moving = false; if (this.stairs) this.updateStairs(dt); else if (!this.ui.openPanel && !this.trip) this.movePlayer(dt); this.coop.guessTick(dt); this.footsteps(s, dt); this.followCam(s); this.hoverTick(s); this.updateLoops(dt); this.ui.haggleCard(); this.ui.renderGuide(); for (const f of this.floats) f.t += dt; this.floats = this.floats.filter(f => f.t < 2.2); this.tickSnow(dt); return; }   /* Build 738: a guest's snowballs fly */   // Build 279: a guest watches: no time of their own, the view on the host
     if (s.stats && !this.sleeping) s.stats.played = (s.stats.played || 0) + dt;   // Build 202: time on the farm, for the stats panel
     if (this.trip) this.updateTrip(dt);
     document.getElementById('game')?.classList.toggle('walking', !!this.trip?.walk);   // Build 289: no co-op line over the road
@@ -2211,7 +2213,7 @@ export class Game {
     { // the E marker (Build 88): a key cap over the station E opens. It fades in and out and slides when the station changes
       const t = !this.ui.openPanel && !this.action && !this.title && !this.cut && !this.intro && !this.arrive ? this.eTarget() : null, show = t && !(this.hit && this.hit.kind === t.key) && !(t.key === 'barrow' && this.state.barrow?.held) && !(t.key === 'forklift' && this.state.forklift?.mounted), u = CONFIG.scale;
       const M = this.eMark = this.eMark || { x: 0, y: 0, a: 0 }, dt = Math.min(0.1, (now - (M.t || now)) / 1000); M.t = now;
-      if (show) { const gx = t.b.x + t.b.w / 2, gy = t.b.y - 0.02; if (M.a < 0.05) { M.x = gx; M.y = gy; } else { const k = Math.min(1, dt * 14); M.x += (gx - M.x) * k; M.y += (gy - M.y) * k; } }
+      if (show) { const gx = t.b.x + t.b.w / 2, gy = t.b.y - (t.key === 'easel' ? EASEL_H / 16 - 0.98 : 0.02);   /* 769: over the picture, not on it */ if (M.a < 0.05) { M.x = gx; M.y = gy; } else { const k = Math.min(1, dt * 14); M.x += (gx - M.x) * k; M.y += (gy - M.y) * k; } }
       M.a = Math.max(0, Math.min(1, M.a + (show ? 6 : -6) * dt));
       // Build 91: placed in the world like the ground under it (snapped to half a world pixel, then the same camera offset),
       // so it moves exactly with the map when you walk; no bob. Drawn at half-pixel detail, 11×11, so the E has a margin.
@@ -2451,7 +2453,7 @@ export class Game {
     const px = Math.round(p.x * T - T / 2) - cx, py = Math.round(p.y * T) - cy - PLAYER_H * CONFIG.scale + 3 * CONFIG.scale;
     if (this.title || this.hidePlayer) return { p, px, py };   // the title screen shows the farm, not the farmer
     { const E = this.emoteOf(null, now); if (E && !EMOTE_BY[E.id]?.body) drawables.push({ y: 1e9, draw: () => this.drawBubble(ctx, E, p.x, p.y, cx, cy, now) }); }   // Build 310: over everything
-    if (this.coop?.visiting) { const me = this.coop.self; drawables.push({ y: p.y, draw: () => me ? this.drawAs(ctx, s, { ...me, emoLocal: true, x: p.x, y: p.y, dir: p.dir, sit: p.sit || null, look: this.coop.look, moving: this.moving, walkT: this.walkT, held: me.act ? me.held : this.hotbarItem() || null }, cx, cy, now) : this.drawFarmer(ctx, { ...p, look: this.coop.look, moving: this.moving, walkT: this.walkT }, cx, cy) }); if (me?.act) drawables.push({ y: 1e9 - 1, draw: () => this.drawActBar(ctx, liveAct(me.act), p.x, p.y, cx, cy) }); return { p, px, py }; }   // Build 281: a guest is their own farmer, in their own colours
+    if (this.coop?.visiting) { const me = this.coop.selfNow; drawables.push({ y: p.y, draw: () => me ? this.drawAs(ctx, s, { ...me, emoLocal: true, x: p.x, y: p.y, dir: p.dir, sit: p.sit || null, look: this.coop.look, moving: this.moving, walkT: this.walkT, held: me.act ? me.held : this.hotbarItem() || null }, cx, cy, now) : this.drawFarmer(ctx, { ...p, look: this.coop.look, moving: this.moving, walkT: this.walkT }, cx, cy) }); if (me?.act) drawables.push({ y: 1e9 - 1, draw: () => this.drawActBar(ctx, liveAct(me.act), p.x, p.y, cx, cy) }); return { p, px, py }; }   // Build 281: a guest is their own farmer, in their own colours
     const fx0 = this.playerFx;
     drawables.push({ y: fx0 ? 99 : p.y, draw: () => {
       if (fx0) { const fxp = Math.round(p.x * T) - cx, fyp = Math.round(p.y * T) - cy + 4 * CONFIG.scale, u1 = CONFIG.scale; ctx.save();
@@ -2490,7 +2492,7 @@ export class Game {
   drawNeed(ctx, c, x, y, sx, sy, now) {
     const u = CONFIG.scale, F = this.tendFx;
     if (c.need) {
-      const mine = this.action?.type === 'tend' && this.action.x === x && this.action.y === y ? this.action : null, a = mine || (this.coop ? [...this.coop.others(), this.coop.self].map(P => P?.act && liveAct(P.act)).find(q => q?.type === 'tend' && q.x === x && q.y === y) : null),   /* 701: a guest's own pull too */ f = a ? Math.min(1, a.t / (a.dur || 1)) : 0;
+      const mine = this.action?.type === 'tend' && this.action.x === x && this.action.y === y ? this.action : null, a = mine || (this.coop ? [...this.coop.others(), this.coop.selfNow].map(P => P?.act && liveAct(P.act)).find(q => q?.type === 'tend' && q.x === x && q.y === y) : null),   /* 701: a guest's own pull too */ f = a ? Math.min(1, a.t / (a.dur || 1)) : 0;
       if (c.need === 'weed') { const wob = f ? Math.round(Math.sin(now / 45) * (1 + f)) * u : 0; ctx.drawImage(weedSprite(), sx + u + wob, sy + 8 * u - Math.round(f * 3) * u, 8 * u, 8 * u); }
     }
     if (F && F.x === x && F.y === y) { const k = (now - F.at) / 600; if (k >= 1) { this.tendFx = null; return; }

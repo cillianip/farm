@@ -1078,7 +1078,7 @@ export function cropAnchor(state, x, y) { const t = tileAt(state.world, x, y); i
 export const soilOf = (state, t) => { if (!t?.part) return t; const a = tileAt(state.world, t.part.x, t.part.y); return a?.crop?.span ? a : t; };
 export function spanTiles(state, x, y, span = TREE_SPAN) { const out = []; for (let dy = 0; dy < span; dy++) for (let dx = 0; dx < span; dx++) out.push([x + dx, y + dy, tileAt(state.world, x + dx, y + dy)]); return out; }
 export function treeFits(state, x, y) { return spanTiles(state, x, y).every(([, , t]) => t && t.t === 'grass' && t.tilled && !t.crop && !t.part && !t.obj && !t.belt); }
-function linkParts(state, x, y, span) { for (const [px, py, t] of spanTiles(state, x, y, span)) if (t && (px !== x || py !== y)) { t.part = { x, y }; t.cover = false; } }
+export function linkParts(state, x, y, span) { for (const [px, py, t] of spanTiles(state, x, y, span)) if (t && (px !== x || py !== y)) { t.part = { x, y }; t.cover = false; } }
 export function unlinkParts(state, x, y, c) { if (!c?.span) return; for (const [px, py, t] of spanTiles(state, x, y, c.span)) if (t && (px !== x || py !== y) && t.part?.x === x && t.part?.y === y) { delete t.part; const a = tileAt(state.world, x, y); t.moisture = moistureOf(a); t.cw = a.cw || 0; } }
 export function inReach(state, x, y) { return dist(state.player.x, state.player.y, x + 0.5, y + 0.5) <= CONFIG.player.reach; }
 function spend(state, e) { e *= workMul(state); if (state.energy < e) return false; state.energy = Math.max(0, state.energy - e); return true; }   // Build 270: well fed, work costs less
@@ -1469,7 +1469,7 @@ export function harvestYield(state, t, x, y) {
 }
 // After the fruit is taken: a regrowing plant drops back, anything else is gone. The harvest spends the fertiliser
 // either way: one bag, one harvest, so a regrowing bed wants a fresh bag each time.
-function clearReaped(t, g, way = false, state = null, x = 0, y = 0) { if ((g.regrow || hasCorm(g)) && !way) {   /* Build 463: a corm regrows */ t.crop.growth = CONFIG.crop.regrowResetTo; t.crop.ripeAt = null; t.crop.bruised = 0; t.crop.cs = 0; t.crop.ch = 0; } else { if (state) unlinkParts(state, x, y, t.crop); t.crop = null; } t.fert = null; }
+export function clearReaped(t, g, way = false, state = null, x = 0, y = 0) { if ((g.regrow || hasCorm(g)) && !way) {   /* Build 463: a corm regrows */ t.crop.growth = CONFIG.crop.regrowResetTo; t.crop.ripeAt = null; t.crop.bruised = 0; t.crop.cs = 0; t.crop.ch = 0; } else { if (state) unlinkParts(state, x, y, t.crop); t.crop = null; } t.fert = null; }
 export function harvest(state, t, x, y) {
   const c = t.crop, sp = state.species[c.speciesId];
   if (!spend(state, CONFIG.energy.harvest)) return fail('Too tired');
