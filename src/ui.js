@@ -615,21 +615,22 @@ export class UI {
       return `<div class="pc-name">${esc(s.species[b.a.species].name)} × ${esc(s.species[b.b.species].name)}</div><div class="pc-row"><span>Risk of failure</span><span><b>${risk}%</b></span></div>${bar(risk, risk > 50 ? '#d9453d' : '#e8a23b')}<div class="pc-row"><span>Cost</span><span>${formatMoney(pv.cost)}</span></div><div class="pc-note">${pv.crossFamily ? 'Different families: riskier, and the only way a rare trait appears from nothing.' : 'Same family: safer. Rare traits only pass down, never appear.'}</div>` + odds;
     };
     this.show('Breeding bench', body => {
-      const info = el('button', 'info-btn', 'i'); body.appendChild(info);
+      const info = el('button', 'info-btn', 'i');
       const row = el('div', 'station-row');
       const left = el('div'); left.appendChild(el('div', 'pc-sec', 'Parents'));
       const slots = el('div', 'pslots');
       const busy = !!b.running && !S.benchHasRoom(s, b);
-      for (const run of [b.running, b.queue]) if (run) for (const which of ['a', 'b']) { const sl = this.pslot({ kind: 'seed', species: run[which], qty: 1 }, s.species, { hint: which === 'a' ? 'parent A' : 'parent B', cls: 'locked' }); const sp = s.species[run[which]]; sl.onmouseenter = () => { setDetails(details, spDetails(sp)); }; sl.onmouseleave = () => { setDetails(details, verdict()); }; slots.appendChild(sl); }
-      if (!busy) for (const which of ['a', 'b']) {
+      /* Build 770 (Cillian: the bench kept changing shape): the same three slots always, the glass always under them, the card one size beside it all */
+      const glass = el('div', 'pslots bench-glass'); for (const run of [b.running, b.queue]) if (run) for (const which of ['a', 'b']) { const sl = this.pslot({ kind: 'seed', species: run[which], qty: 1 }, s.species, { hint: which === 'a' ? 'parent A' : 'parent B', cls: 'locked' }); const sp = s.species[run[which]]; sl.onmouseenter = () => { setDetails(details, spDetails(sp)); }; sl.onmouseleave = () => { setDetails(details, verdict()); }; glass.appendChild(sl); }
+      for (const which of ['a', 'b']) {
         const it = b[which];
-        const sl = this.pslot(it, s.species, { hint: which === 'a' ? (b.running ? 'next A' : 'parent A') : (b.running ? 'next B' : 'parent B') });
+        const sl = this.pslot(it, s.species, { hint: which === 'a' ? 'parent A' : 'parent B', cls: busy ? 'locked' : '' });
         if (it) { const sp = s.species[it.species]; sl.onmouseenter = () => { setDetails(details, spDetails(sp)); }; sl.onmouseleave = () => { setDetails(details, verdict()); }; }
         if (it) sl.onclick = () => { const r = S.clearBreederParent(s, which, b); if (r.msg) this.toastRes(r); this.refresh(); };
         slots.appendChild(sl);
       }
-      if (!busy) {   // Build 115: the third slot, a compost bag whose Mutation raises this cross's mutation chances
-        const bag = b.bag, sl = this.pslot(bag, s.species, { hint: 'mutation bag' });
+      {   // Build 115: the third slot, a compost bag whose Mutation raises this cross's mutation chances
+        const bag = b.bag, sl = this.pslot(bag, s.species, { hint: 'mutation bag', cls: busy ? 'locked' : '' });
         if (bag) { sl.onclick = () => { const r = S.clearBreederBag(s, b); if (r.msg) this.toastRes(r); this.refresh(); }; sl.onmouseenter = () => setDetails(details, `<div class="pc-name">Mutation bag</div><div class="pc-row"><span>Mutation</span><span><b>+${Math.round(bag.fert.stats.mutation * 100)}%</b></span></div><div class="pc-row"><span>Mutation chances</span><span><b>×${S.bagBonus(bag).toFixed(2)}</b></span></div><div class="pc-note">On the bench only its Mutation counts; its other stats are for beds. It goes into the cross. Click to take it back.</div>`); sl.onmouseleave = () => setDetails(details, verdict()); }
         slots.appendChild(sl);
       }
@@ -638,15 +639,16 @@ export class UI {
         const sp = s.species[res.species], rs = this.pslot({ kind: 'seed', species: res.species, qty: res.seeds }, s.species, { cls: 'ready' });
         rs.onclick = () => { const r = S.takeBreedResult(s, b); if (r.msg) this.toastRes(r); if (r.float) g.addFloat(r.float, s.player.x, s.player.y - 1.6, '#f6c453'); this.refresh(); };
         rs.onmouseenter = () => { if (sp) setDetails(details, spDetails(sp) + `<div class="pc-note">${res.seeds} seeds. Click to take them.</div>`); }; rs.onmouseleave = () => { setDetails(details, verdict()); };
-        slots.appendChild(rs);
+        glass.appendChild(rs);
       }
-      const go = el('button', 'primary', busy ? 'Breeding…' : b.running ? 'Second glass tonight' : 'Breed overnight'); go.disabled = busy || !b.a || !b.b; go.style.marginTop = '6px';
+      if (!glass.children.length) glass.appendChild(this.pslot(null, s.species, { hint: 'empty' }));
+      const go = el('button', 'primary', busy ? 'Breeding…' : b.running ? 'Second glass tonight' : 'Breed overnight'); go.disabled = busy || !b.a || !b.b; go.classList.add('bench-go');
       go.onclick = () => { const r = S.startBreed(s, null, b); this.toastRes(r); this.refresh(); };
       left.appendChild(go);
-      const book = el('button', null, 'Seed book'); book.style.margin = '6px 0 0 6px'; book.onclick = () => this.openLineage(); left.appendChild(book);
+      const book = el('button', null, 'Seed book'); book.style.marginLeft = '8px'; book.onclick = () => this.openLineage(); left.appendChild(book); left.appendChild(info); left.appendChild(el('div', 'pc-sec', 'Under the glass')); left.appendChild(glass);
       details = el('div', 'details'); setDetails(details, verdict());
       row.appendChild(left); row.appendChild(details); body.appendChild(row);
-      body.appendChild(el('div', 'pc-sec', 'Your seeds and produce · click to set as a parent · a compost bag with Mutation goes in the third slot'));
+      left.appendChild(el('div', 'pc-sec', 'Your seeds and produce · click to use'));
       const grid = el('div', 'pslots'); let any = false;
       s.inventory.slots.forEach((it, i) => {
         if (it?.kind === 'fert') {   // compost bags: one with Mutation goes in the bench's third slot
@@ -662,7 +664,7 @@ export class UI {
         grid.appendChild(sl);
       });
       if (!any) grid.appendChild(el('div', 'muted', 'Nothing to breed with. Seeds or produce go here.'));
-      body.appendChild(grid);
+      left.appendChild(grid);
       const box = el('div', 'info-box hidden', `Two parents make one child overnight. Every gene comes from one parent, the other, or a blend, with a small chance to mutate. A rare trait (golden, glowing, regrowing, frost-hardy) passes down from a parent that has it, and appears from nothing only when the parents are from different families. Each generation adds rarity, and rarity sets the price: in full up to generation ${CONFIG.genetics.softFrom}, a little less with each one after. A cross between families also carries hybrid vigour: a step on the price that passes down and grows with each cross-family generation, and fades in same-family crosses. Cheap parents drag a child down, so cross your two dearest crops from different families. The cart's buyer takes 8 of a kind a night at full price and sells the rest on cheaper, so a new species is worth more than another row of the old one. Needing little water or shrugging off drought does not change the price; it saves your time. Risk comes from mutations, from crossing different families and from the parents' own rarity: a failed cross withers, reverts to parent A, or gives a sterile plant that grows and sells but makes no seeds. The seeds wait on the bench in the morning.`);
       info.onclick = () => box.classList.toggle('hidden'); body.appendChild(box);
     }, 'bench');
@@ -1107,7 +1109,7 @@ export class UI {
   }
   // Build 258: the kitchen's ladder: what is open, what is next and how far off it is
   ladderStrip(body) {
-    const s = this.state, box = el('div', 'kt-ladder'); S.rungs().forEach(R => { const st = S.rungState(s, R), [t, n] = Object.entries(R.need || {})[0] || [], have = t ? Math.min(n, S.soldOf(s, t)) : 0, d = el('div', 'kt-rung ' + st); d.onclick = () => { const c = S.RUNG_CARD[R.id]; if (c) this.openHowTo(c[0], c[1]); }; d.title = 'How to make it'; d.innerHTML = `<b>${esc(R.title || R.name)}</b>${st === 'open' ? '<i>open</i>' : st === 'ready' ? `<i>ready: ${formatMoney(R.fee)}</i>` : `<div class="kt-done"><b style="width:${have / n * 100}%"></b></div><i>${have} / ${n} ${t === 'jam' ? 'jars' : t === 'soup' ? 'tubs' : 'bags'}</i>`}`; box.appendChild(d); }); body.appendChild(box);
+    const s = this.state, box = el('div', 'kt-ladder'); S.rungs().forEach(R => { const st = S.rungState(s, R), [t, n] = Object.entries(R.need || {})[0] || [], have = t ? Math.min(n, S.soldOf(s, t)) : 0, d = el('div', 'kt-rung ' + st); d.onclick = () => { const c = S.RUNG_CARD[R.id]; if (c) this.openHowTo(c[0], c[1]); }; d.title = 'How to make it'; d.innerHTML = `<b>${esc(R.title || R.name)}</b>${st === 'open' ? '<i>open</i>' : st === 'ready' ? `<i>ready: ${formatMoney(R.fee)}</i>` : `<div class="kt-done"><b style="width:${have / n * 100}%"></b></div><i>${have} / ${n} ${{ jam: 'jars', soup: 'tubs', bread: 'bags', pie: 'pies', ale: 'bottles' }[t] || 'sold'}</i>`}`; box.appendChild(d); }); body.appendChild(box);
     if (!s.kitchen.all) body.appendChild(el('div', 'pc-note', 'Each step opens on what the one before has sold to the van. Only what sells at Good or better, at full price, counts: the first dozen of a kind each night, so a few kinds climb faster than a heap of one.'));
   }
   // Build 253: the planting plan: the beds as they stand, every planter's block on them; pick blocks, then pick a seed

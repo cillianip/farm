@@ -6567,7 +6567,7 @@ await test('Build 630: the crop card folded: the essentials, the rest behind I',
 await test('Build 629: vines: the stem up the stake, a leaf at every node, the produce hung on the stem', async () => {
   const fs = await import('node:fs'), cr = fs.readFileSync(new URL('../src/render/crops.js', import.meta.url), 'utf8');
   assert.ok(cr.includes("case 'vine': {   // Build 629") && cr.includes('anchors.push([X - side * 2, y + 1]);') && cr.includes('return anchors.reverse();') && cr.includes('P.line(X - sideOf(k), y, X - sideOf(k + 1), Math.max(top + 1, y - 3), C.stem);'), 'the vine returns its nodes as anchors, the stem crossing the stake');
-  assert.ok(cr.includes("} else if (fam === 'vine' && anchors?.length) {") && cr.includes("drawProduce(P, g, x, y + (g.archetype === 'ear' ? 2 : 1), size, C, r(), CLIP);"), 'the pods hung at the nodes'); assert.ok(!cr.includes('P.rect(X - 1, top, 3, 1, PAL.wood); P.line(X - 1, GROUND, X, top + 2, C.stem);'), 'the old stake and its straight stem gone');
+  assert.ok(cr.includes("} else if (fam === 'vine' && anchors?.length) {") && cr.includes("produceIn(P, g, x, y + (g.archetype === 'ear' ? 2 : 1), size, C, r(), CLIP);"), 'the pods hung at the nodes'); assert.ok(!cr.includes('P.rect(X - 1, top, 3, 1, PAL.wood); P.line(X - 1, GROUND, X, top + 2, C.stem);'), 'the old stake and its straight stem gone');
 });
 await test('Build 628: the wardrobe at Christmas: the Santa hat and the jumpers, in season, kept if worn, read by old builds', async () => {
   const fs = await import('node:fs'), rd = f => fs.readFileSync(new URL(f, import.meta.url), 'utf8'), sp = rd('../src/render/sprites.js'), ui = rd('../src/ui.js'), SPR = await import('../src/render/sprites.js');
@@ -7520,6 +7520,11 @@ await test('Build 769: a guess at a friend\'s press is what the press comes to: 
     const r = S.useItem(real, 0, X, Y1); assert.ok(r.ok, type + ' ' + r.msg); Q.applyGuess(mine, g); assert.deepEqual(beds(mine).map(q => ({ ...q, crop: q.crop && { ...q.crop, harvests: 0 } })), beds(real).map(q => ({ ...q, crop: q.crop && { ...q.crop, harvests: 0 } })), type);
     g.until = 1000; assert.equal(Q.overlay(old, [g], 500).length, 1, 'stands over an older farm'); assert.ok(Q.agreed(old, g)); assert.equal(Q.overlay(real, [g], 500).length, 0, 'the host has it'); const late = make(); set(late); assert.equal(Q.overlay(late, [g], 1001).length, 0, 'time up'); }
   const s = make(); assert.equal(Q.guessPress(s, can, X, Y1, null), null, 'no bed'); assert.equal(Q.guessPress(s, hoe, X, Y1, { kind: 'chest' }), null, 'a thing to click'); assert.equal(Q.guessPress(s, hoe, X + 9, Y1, null), null, 'too far'); till(s); assert.equal(Q.guessHold(s, hoe, X, Y1, null), null, 'holding never flattens'); s.energy = 0; assert.equal(Q.guessPress(s, seed(ca), X, Y1, null), null, 'too tired');
+});
+await test('Build 770: every crop stays inside its own bed, at every stage, count, size and width; a tree inside its four', async () => {
+  const R = await import('../src/render/crops.js');
+  for (const [k, b] of Object.entries(G.WILD_BASES)) for (const count of [1, 2, 3, 5, 8]) for (const size of [0.1, 0.5, 1]) for (const width of [0.1, 1]) for (const stage of [0, 1, 2, 3, 'dead']) for (const v of [0, 1, 2, 3]) for (const span of [1, 2]) {
+    const g = G.makeSpecies({ ...b, count, size, width }, { name: k }).genome, F = span === 2 ? R.FRAME2 : R.FRAME; let a = 99, z = -99, n = 0; R.drawCrop({ px: x => { n++; a = Math.min(a, x); z = Math.max(z, x); } }, g, stage, v, false, span); assert.ok(n > 0 && a >= R.OFF && z <= F - 1 - R.OFF, `${k} ${count} ${size} ${width} ${stage} ${v} ${span}: ${a} to ${z}`); }
 });
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);

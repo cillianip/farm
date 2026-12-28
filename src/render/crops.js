@@ -95,7 +95,21 @@ const DEAD = { leafLine: '#3a3229', netting: '#a5957a', main: PAL.withered, dark
 // the leaves, so a bed is not four stamps. Foliage is a mass in four greens (light, leaf, dark, a deep underside), muted
 // so the produce is the brightest thing in the plant, and each family has its silhouette from stage 1.
 export const FRAME = 24, OFF = 4, GROUND = 19, X = 12, FRAME2 = 40;   // Build 567: a 2×2 tree's frame, the tile its middle 32
-const SPILL = 2;
+const SPILL = 0;   // Build 770 (Cillian: neat, every crop inside its own bed): nothing past the bed's sides
+// a pen that only remembers how far left and right it drew, and one that draws narrower, drawn in towards the middle column
+const penOf = px => { const P = { px }; P.rect = (x, y, w, h, c) => { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) P.px(x + i, y + j, c); }; P.line = (x0, y0, x1, y1, c) => { const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) || 1; for (let i = 0; i <= n; i++) P.px(Math.round(x0 + (x1 - x0) * i / n), Math.round(y0 + (y1 - y0) * i / n), c); }; P.disc = (cx, cy, r, c) => { for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) if (x * x + y * y <= r * r + r * 0.5) P.px(cx + x, cy + y, c); }; return P; };
+const LO = 4, HI = 19;   // the bed's first and last column in the frame
+// leaves wider than the bed are drawn narrower, so their edge stays round and is not cut straight
+function foliageIn(P, g, scale, C, rng, stage) {
+  let a = X, b = X; foliage(penOf(x => { x |= 0; if (x < a) a = x; if (x > b) b = x; }), g, scale, C, rng(), stage);
+  const k = Math.min(1, (X - LO) / Math.max(1, X - a), (HI - X) / Math.max(1, b - X)), r = rng(); if (k === 1) return [foliage(P, g, scale, C, r, stage), r];
+  const at = x => X + Math.trunc((x - X) * k), A = foliage(penOf((x, y, c) => P.px(at(x | 0), y, c)), g, scale, C, r, stage); return [A && A.map((q, i) => Array.isArray(q) ? [at(q[0]), ...q.slice(1)] : q), r];
+}
+// a fruit that would hang over the side is moved in until it is all on the bed
+function produceIn(P, g, cx, cy, s, C, seed, clipY) {
+  let a = 99, b = -99; const L = []; drawProduce(penOf((x, y, c) => { x |= 0; if (x < a) a = x; if (x > b) b = x; L.push([x, y, c]); }), g, cx, cy, s, C, seed, clipY);
+  const d = a < LO ? LO - a : b > HI ? Math.max(HI - b, LO - a) : 0; for (const [x, y, c] of L) P.px(x + d, y, c);
+}
 function leafColours(g, C) {
   const h = g.leafHue, s = 0.42;
   return { ...C, leaf: hsl(h, s, 0.36), leafLight: hsl(h + 6, s + 0.06, 0.47), leafDark: hsl(h - 4, s + 0.04, 0.26), leafDeep: hsl(h - 8, s + 0.1, 0.17), stem: hsl(h - 18, 0.36, 0.3) };
@@ -108,12 +122,12 @@ export function drawCrop(P0, g, stage, v = 0, bare = false, span = 1) {
   P.rect = (x, y, w, h, c) => { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) P.px(x + i, y + j, c); };
   P.line = (x0, y0, x1, y1, c) => { const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) || 1; for (let i = 0; i <= n; i++) P.px(Math.round(x0 + (x1 - x0) * i / n), Math.round(y0 + (y1 - y0) * i / n), c); };
   P.disc = (cx, cy, r, c) => { for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) if (x * x + y * y <= r * r + r * 0.5) P.px(cx + x, cy + y, c); };
-  const dead = stage === 'dead', C = dead ? { ...DEAD, leafDeep: PAL.witheredDark } : leafColours(g, colours(g)), r = makeRng(hashString(canonical(g)) + (v >> 1) * 7919);
+  const dead = stage === 'dead', C = dead ? { ...DEAD, leafDeep: PAL.witheredDark } : leafColours(g, colours(g)), rng = () => makeRng(hashString(canonical(g)) + (v >> 1) * 7919); let r = rng();
   if (stage === 0) { const o = span === 2 ? 8 : 0, [a, b, c] = SEED_DOTS[v % 4]; P.px(a[0] + o, a[1] + o, PAL.soilDark); P.px(b[0] + o, b[1] + o, PAL.soilDark); P.px(c[0] + o, c[1] + o, '#5e4a2a'); return; }
   if (span === 2) { bigTree(P, g, stage, C, r, bare, dead); return; }
-  if (dead) { foliage(P, g, 0.7, C, r, 2); for (let i = 0; i < 4; i++) P0.px(r.int(6, 17), r.int(6, 18), 'transparent'); return; }
+  if (dead) { r = foliageIn(P, g, 0.7, C, rng, 2)[1]; for (let i = 0; i < 4; i++) P0.px(r.int(6, 17), r.int(6, 18), 'transparent'); return; }
   const scale = stage === 1 ? 0.45 : stage === 2 && !bare ? 0.75 : 1;
-  const anchors = foliage(P, g, scale, C, r, stage);
+  const [anchors, r2] = foliageIn(P, g, scale, C, rng, stage); r = r2;
   if (stage === 3) drawProduceSet(P, g, C, r, anchors);
 }
 
@@ -252,17 +266,17 @@ function drawProduceSet(P, g, C, r, anchors) {
     // one head per stalk (up to count), on top of the stalk; ears hang on the stalk instead
     const n = Math.min(anchors.length, Math.max(1, count)), order = anchors.map((a, i) => i).sort((a, b) => Math.abs(a - (anchors.length - 1) / 2) - Math.abs(b - (anchors.length - 1) / 2));
     const hh = g.archetype === 'head' && habitHead(g); if (hh) { for (let k = 0; k < n; k++) { const [x, top] = anchors[order[k]], [art, col] = hh; stamp(P, art, x - col, Math.max(0, top - art.length + 2), C); } return; }   // Build 440
-    for (let k = 0; k < n; k++) { const [x, top] = anchors[order[k]]; if (g.archetype === 'ear') drawProduce(P, g, x + (k % 2 ? 1 : -1), top + 4, Math.max(2, size - 1), C, r(), CLIP); else drawProduce(P, g, x, Math.max(2, top - 1), Math.max(2, size - 1), C, r(), CLIP); }
+    for (let k = 0; k < n; k++) { const [x, top] = anchors[order[k]]; if (g.archetype === 'ear') produceIn(P, g, x + (k % 2 ? 1 : -1), top + 4, Math.max(2, size - 1), C, r(), CLIP); else produceIn(P, g, x, Math.max(2, top - 1), Math.max(2, size - 1), C, r(), CLIP); }
   } else if (fam === 'tree' && anchors) {   // fruit hung round the crown, two by two, lit from the top left
     const [[x0, cy], rad] = anchors, spots = [[-0.6, 0.05], [0.45, 0.4], [-0.1, 0.65], [0.25, -0.5], [-0.75, 0.6], [0.8, -0.05], [0.55, -0.6], [-0.45, -0.55]];
     for (let i = 0; i < Math.min(count, 8); i++) { const [dx, dy] = spots[i], fx = Math.round(x0 + dx * rad * 1.3) - 1, fy = Math.round(cy + dy * rad); P.rect(fx, fy, 2, 2, C.main); P.px(fx, fy, C.light); P.px(fx + 1, fy + 1, C.dark); P.px(fx + 1, fy + 2, C.outline); }
   } else if (fam === 'bush' && g.leafShape === 'blade' && anchors) {   // the rosette's fruit, sat up in the middle
-    const [x, y] = anchors[0]; drawProduce(P, g, x, y - 3, 3.5, C, r(), CLIP);
-    for (let i = 1; i < Math.min(count, 4); i++) drawProduce(P, g, x + (i % 2 ? -5 : 5), y + 2, Math.max(2, size - 2), C, r(), CLIP);
+    const [x, y] = anchors[0]; produceIn(P, g, x, y - 3, 3.5, C, r(), CLIP);
+    for (let i = 1; i < Math.min(count, 4); i++) produceIn(P, g, x + (i % 2 ? -5 : 5), y + 2, Math.max(2, size - 2), C, r(), CLIP);
   } else if (fam === 'flower' && anchors) {
-    for (const [x, top] of anchors) drawProduce(P, g, x, Math.max(size / 2 | 0, top - 1), size + 1 + Math.round(g.count / 3), C, r(), CLIP);
+    for (const [x, top] of anchors) produceIn(P, g, x, Math.max(size / 2 | 0, top - 1), size + 1 + Math.round(g.count / 3), C, r(), CLIP);
   } else if (fam === 'vine' && anchors?.length) {   // Build 629: the pods hung on the stem at its nodes, from the top down
-    const n = Math.min(count, anchors.length); for (let i = 0; i < n; i++) { const [x, y] = anchors[i]; drawProduce(P, g, x, y + (g.archetype === 'ear' ? 2 : 1), size, C, r(), CLIP); }
+    const n = Math.min(count, anchors.length); for (let i = 0; i < n; i++) { const [x, y] = anchors[i]; produceIn(P, g, x, y + (g.archetype === 'ear' ? 2 : 1), size, C, r(), CLIP); }
   } else {
     const places = (PLACES[fam] || PLACES.bush).map(([x, y]) => [x + OFF + (fam === 'gourd' || fam === 'root' ? Math.round((x - 8) * 0.4) : 0), y + OFF + (fam === 'bush' ? -1 : 0)]);   // roots and gourds spread a little wider
     // Build 765 (Cillian: potatoes leaked out of their bed): a root's shoulders stay inside the bed: smaller the more there are, side by side
@@ -270,11 +284,11 @@ function drawProduceSet(P, g, C, r, anchors) {
     if (fam === 'root') {
       const n = Math.min(count, ['lumpy', 'ear'].includes(g.archetype) ? 3 : 5), sz = Math.min(size + 1, [5, 5, 3.6, 2.6, 2.2, 1.9][n]), half = Math.min(4, Math.max(1, Math.round(sz * (0.6 + (g.width + Math.max(0, g.width - 0.8) * 1.5) * 0.6)))) + 1, lo = OFF + half, hi = OFF + 15 - half;
       const at = [...Array(n).keys()].map(i => n === 1 ? X : Math.round(lo + (hi - lo) * i / (n - 1))), order = [...at.keys()].sort((p, q) => q % 2 - p % 2);
-      for (const i of order) { drawProduce(P, g, at[i], GROUND - 3 - i % 2 + Math.round(sz * 0.4), sz, C, r(), GROUND); }
+      for (const i of order) { produceIn(P, g, at[i], GROUND - 3 - i % 2 + Math.round(sz * 0.4), sz, C, r(), GROUND); }
       if (n < 4) for (const i of order) for (const d of [-1, 1]) { const x = at[i] + d * (half + 1); if (x >= OFF && x <= OFF + 15) P.px(x, GROUND - 1, PAL.soilDark); }   // the little mound
     } else for (let i = 0; i < Math.min(count, 8); i++) {
       let [x, y] = places[i]; if (fam === 'gourd' && count > 1) { const w = Math.min(4, Math.max(1, Math.round(size * (0.6 + g.width * 0.6)))) + 1; x = Math.max(OFF + w, Math.min(OFF + 15 - w, x)); }   // and so do cabbages and melons, two or more
-      drawProduce(P, g, x, y, size, C, r(), CLIP);
+      produceIn(P, g, x, y, size, C, r(), CLIP);
     }
   }
   if (fam === 'bush' && g.leafShape !== 'blade') { const rad = Math.max(2, Math.round((5 + g.height * 11) * 0.42)), cy = GROUND - 2 - rad; for (let i = 0; i < 3; i++) { const x = X + [-rad, 1, rad - 1][i], y = cy + [1, rad - 1, 0][i]; P.disc(x, y, 1, C.leaf); P.px(x - 1, y - 1, C.leafLight); P.px(x + 1, y + 1, C.leafDeep); } }   // a few leaves over the fruit
