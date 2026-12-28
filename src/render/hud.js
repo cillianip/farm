@@ -140,7 +140,7 @@ export function itemSprite(it, species, sized = false) {   // sized: drawn at th
   if (it.kind === 'cup') return cupSprite();   // Build 542
   if (it.kind === 'sprinkler') return sprinklerSprite(it.level || 0, 0);
   if (it.kind === 'pump') return pumpIcon(it.level || 0);
-  if (['generator', 'picker', 'hopper', 'line', 'belt', 'dryer', 'splitter', 'filter', 'gate', 'dcrate', 'planter', 'pusher', 'pallet', 'fueltank', 'desal', 'cistern', 'solar', 'battery', 'cable', 'bin', 'coverrail'].includes(it.kind)) return stationIcon(it.level && ['generator', 'picker', 'planter'].includes(it.kind) ? it.kind + it.level : it.kind);
+  if (['generator', 'picker', 'hopper', 'line', 'belt', 'dryer', 'splitter', 'filter', 'gate', 'dcrate', 'planter', 'pusher', 'fueltank', 'desal', 'cistern', 'solar', 'battery', 'cable', 'bin', 'coverrail'].includes(it.kind)) return stationIcon(it.level && ['generator', 'picker', 'planter'].includes(it.kind) ? it.kind + it.level : it.kind);
   if (it.kind === 'drain') return drainIcon();   // Build 718
   if (it.kind === 'fishfeeder') return fishFeederIcon();   // Build 725
   if (it.kind === 'stockboard') return stockBoardIcon();   // Build 734

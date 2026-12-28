@@ -2,7 +2,7 @@
 // is drawn, so it can't go out of date. A step: its name, what it brings, how far along (have, of), and what it needs
 // when that is not simply sales. Status: done, next (the nearest by sales, and the first of the others in reach), later.
 import { CONFIG } from './config.js';
-import { objTiles, contractsOn, stallOpen, cellarOpen, exchangeOpen, fishOpen } from './sim.js';
+import { objTiles, stallOpen, cellarOpen, exchangeOpen, fishOpen } from './sim.js';
 import { kitchenOpen } from './kitchen.js';
 import { rungs, rungState, soldOf } from './ladder.js';
 
@@ -17,8 +17,7 @@ export function unlockGroups() {
   return [
     { name: 'The field', steps: [
       step('Your stall', 'nothing: yours from the start', 'Set your own prices and haggle at the market.', s => stallOpen(s)),
-      step('The truck', `the porch crate extended 3 times, then ${$(T.tiers[0].price)}`, `Then medium ${$(T.tiers[1].price)} and large ${$(T.tiers[2].price)}, the forklift, big crates and the midday run.`, s => s.truck ? 3 : Math.min(2.9, s.crate?.extensions || 0), 3),
-      step('Contracts', `a truck, then the board, ${$(C.unlocks.contracts)}`, 'Bulk buyers: a lot of one crop by a day.', s => contractsOn(s)) ] },
+      step('The truck', `the porch crate extended 3 times, then ${$(T.tiers[0].price)}`, `Then medium ${$(T.tiers[1].price)} and large ${$(T.tiers[2].price)}, the forklift, big crates and the midday run.`, s => s.truck ? 3 : Math.min(2.9, s.crate?.extensions || 0), 3) ] },
     { name: 'Animals and the town', steps: [
       sold('Hens', H.gate, `Coop ${$(H.coopPrice)}, hen ${$(H.henPrice)}, and the stock board.`, owns('coop')),
       sold('The Root Cellar', C.unlocks.cellar, 'The games under the square.', cellarOpen),

@@ -17,8 +17,6 @@ import * as HL from './hall.js';
 import * as BU from './butcher.js';
 import * as FM from './fishmarket.js';   // Build 729
 import * as CZ from './casino.js';
-import { palletTake, contractNight, contractWants, noteEnRoute } from './contracts.js';
-export * from './contracts.js';   // Build 199
 import { weightKg } from './measures.js';
 import { kitchenOpen, cookTick, bedtimeStoves, dishKey, heatOf, sugarTick, sugarWorksTake, tasteOf, textureOf, ripensOf } from './kitchen.js';
 export * from './kitchen.js';   // Build 242
@@ -117,7 +115,7 @@ export function createState(seed = randomSeed()) {
     breeder: { a: null, b: null, running: null, lastResult: null, result: null },   // result: seeds waiting on the bench
     compost: { inputs: [], running: null, ready: null, readyCount: 0 },   // inputs: {species|null (withered), q, qty}; the lid shuts at bedtime
     fertBook: [],
-    stats: { harvests: 0, sold: 0, breeds: 0, discoveries: 0, days: 1, earned: 0, birds: 0, income: { truck: 0, stall: 0, contracts: 0 }, crops: {}, played: 0, walked: 0, drove: 0 },
+    stats: { harvests: 0, sold: 0, breeds: 0, discoveries: 0, days: 1, earned: 0, birds: 0, income: { truck: 0, stall: 0 }, crops: {}, played: 0, walked: 0, drove: 0 },
     morning: null, rainToday: false, humidity: 45, forecast: forecastFor(2, makeRng(seed ^ 0x6c8e9cf5)),
     water: { pours: 0 },                          // sprinkler pours since the last bill
     can: { water: 0, capacity: CONFIG.can.capacity, level: 0 },
@@ -284,10 +282,27 @@ export const actionFactor = state => (isTired(state) ? CONFIG.needs.tiredActionS
 // Older saves: the chest tile, and five pockets instead of a hidden 27-slot bag (the overflow goes into the chest).
 // Build 237: unlocks. Bought ones are flags; earned ones open at a lifetime of sales (and stay open: lifetime only grows)
 export const stallOpen = state => !!state.unlocks?.stall;
-export const contractsOn = state => !!state.unlocks?.contracts && !!state.truck;
 export const cellarOpen = state => !!state.unlocks?.cellar || (state.lifetime || 0) >= CONFIG.unlocks.cellar;
 export const exchangeOpen = state => !!state.unlocks?.exchange || (state.lifetime || 0) >= CONFIG.unlocks.exchange;
 export const lockWords = (what, need, state) => `${what} opens to farms that have sold ${formatMoney(need)} in their life. Yours: ${formatMoney(state.lifetime || 0)}.`;
+// Build 759 (Cillian: no contract board at all): an old farm's contracts are wound up in its favour. The board's price comes
+// back; one under way pays its bonus on what was delivered, with no forfeit; a pallet's crops go to the chest (past its room,
+// sold at full price); the pallet, wherever it is, goes; a filter set to send "for a contract" forgets that.
+function dropContracts(state) {
+  const C = state.contracts, r2 = v => Math.round(v * 100) / 100; let back = 0;
+  if (state.unlocks?.contracts) back += CONFIG.oldBoard; if (state.unlocks) delete state.unlocks.contracts;
+  if (state.orders?.some(o => o.id === 'contracts')) { back += state.orders.filter(o => o.id === 'contracts').reduce((n, o) => n + (o.price || CONFIG.oldBoard), 0); state.orders = state.orders.filter(o => o.id !== 'contracts'); }
+  if (state.parcels?.some(o => o.id === 'contracts')) { back += state.parcels.filter(o => o.id === 'contracts').length * CONFIG.oldBoard; state.parcels = state.parcels.filter(o => o.id !== 'contracts'); }
+  for (const c of C?.active || []) back += (c.paid || 0) * (c.bonus ?? 0.2);
+  const home = items => { for (const it of items || []) { if (!(it?.qty > 0) || !state.species?.[it.species]) continue; const one = { kind: it.product ? 'product' : 'crop', species: it.species, q: it.q || 0, ...(it.product ? { product: it.product } : {}) }, left = addItem(state.chest, { ...one, qty: it.qty }); if (left) back += salePrice(state, one) * left; } };
+  const T = state.world?.tiles || [];
+  for (const t of T) { if (t.obj?.kind === 'pallet') { home(t.obj.items); t.obj = null; state.beltRev = (state.beltRev || 0) + 1; }
+    for (const o of [t.obj, ...(t.stack || [])]) if (o?.ways) for (const w of Object.values(o.ways)) if (w?.types?.includes('contract')) w.types = w.types.filter(k => k !== 'contract'); }
+  if (state.carriedThing?.kind === 'pallet') { home(state.carriedThing.items); state.carriedThing = null; if (state.carrying === 'thing') state.carrying = null; }
+  for (const inv of [state.inventory, state.chest, state.barrow?.slots, ...T.map(t => t.obj)]) if (Array.isArray(inv?.slots)) inv.slots.forEach((it, i) => { if (it?.kind === 'pallet') inv.slots[i] = null; });
+  if (state.market?.farms) delete state.market.farms.jobs;
+  delete state.contracts; if (back) state.money = r2((state.money || 0) + back); return r2(back);
+}
 export function migrate(state) {
   if ((state.build || 0) < 666) { const f = state.forklift; if (f?.thing?.kind === 'horses') { const bs = f.thing.bs || []; f.thing = null; for (const h of bs) { const st = stableTiles(state).find(q => q.t.obj.horses.length < CONFIG.horses.perStable) || stableTiles(state)[0]; if (st) st.t.obj.horses.push(h); } } }   /* Build 666: horses no longer ride the forks: any on them go back into a stable */
   if ((state.build || 0) < 661) for (const sp of Object.values(state.species || {})) if (sp.genome && sp.name === 'Hops' && !sp.parents?.length) sp.genome.brew = 1;   /* Build 661: wild hops carry the brewing trait */
@@ -358,13 +373,14 @@ export function migrate(state) {
   if ((state.build || 0) < 301 && state.kitchen?.on && !state.kitchen.all) { const K0 = state.kitchen, sold = K0.sold || {}, OLD = { jamline: ['jam', 48], bakery: ['jam', 300], breadline: ['bread', 48], soup: ['bread', 300], soupline: ['soup', 48], pie: ['soup', 300], pieline: ['pie', 48] }, FEE = ['bakery', 'soup', 'pie'];
     K0.rungs = { ...(K0.rungs || {}) }; for (const [id, [t, n]] of Object.entries(OLD)) if ((sold[t] || 0) >= n && (!FEE.includes(id) || K0.rungs[id])) K0.rungs[id] = true; }
   M.ensureMarket(state);
-  if (!state.unlocks) state.unlocks = { stall: true, contracts: !!state.truck, cellar: true, exchange: true };   // Build 237: a farm from before keeps everything it had
+  if (!state.unlocks) state.unlocks = { stall: true, cellar: true, exchange: true };   // Build 237: a farm from before keeps everything it had
+  dropContracts(state);   // Build 759
   state.unlocks.stall = true;   // Build 320: the stall licence is free from the start, on every farm
   for (const { t } of objTiles(state, 'coop')) for (const b of t.obj.hens) { if (b.born == null) b.born = Math.floor((state.minutes || 0) / 1440) - CONFIG.hens.boughtAge; if (b.meals == null) b.meals = CONFIG.butcher.bands[1].meals; if (b.lay == null) b.lay = CONFIG.hens.lay.old; }   // Build 332: hens from before have an age (Build 333: and are grown)
   for (const sp of Object.values(state.species || {})) if ((sp.genome?.gen || 0) > CONFIG.genetics.softFrom) { const f = makeSpecies(sp.genome, { name: sp.name }); sp.rarity = f.rarity; sp.tier = f.tier; sp.value = f.value; sp.seedPrice = f.seedPrice; }   // Build 334: crops bred past the soft cap priced by it
   catchUpGoals(state);   // Build 323: a farm under way passes the goals it has already met
   { const st = state.stats || (state.stats = {});   // Build 202: the stats panel. The stall's takings never reached the lifetime total: they go in now
-    if (!st.income) { const stall = state.market?.lifetime?.money || 0; st.income = { truck: state.lifetime || 0, stall, contracts: 0 }; st.since = CONFIG.build; state.lifetime = Math.round(((state.lifetime || 0) + stall) * 100) / 100; }
+    if (!st.income) { const stall = state.market?.lifetime?.money || 0; st.income = { truck: state.lifetime || 0, stall }; st.since = CONFIG.build; state.lifetime = Math.round(((state.lifetime || 0) + stall) * 100) / 100; }
     st.crops = st.crops || {}; st.played = st.played || 0; st.walked = st.walked || 0; st.drove = st.drove || 0; }
   if (!state.guide) state.guide = { hidden: (state.stats?.harvests || 0) > 0 && (state.stats?.days || 1) > 2, small: false };   // Build 166: a farm that's under way doesn't need the beginner's notebook
   if (!state.forecast) state.forecast = forecastFor(dayOf(state) + 1, makeRng((state.seed || 1) ^ dayOf(state)));   // Build 113: a farm from before the forecast gets one for tomorrow
@@ -945,7 +961,6 @@ export const handLoads = (state, b = 0) => truckOf(state, b)?.freight ? (truckOf
 // Build 198: the crate pusher. On powered line on the bay's gravel; each crate touching it that is full goes onto the truck's
 // bed while there is a slot, and the haulier's empty is set down in its place, so the hopper beside it keeps filling.
 // A half-full crate waits for you. state.pushed lists where each one went from, for the screen.
-export const PALLET_WHERE = 'The contract pallet goes on the gravel of the loading bay, where the truck collects it';
 export const PUSHER_WHERE = 'The crate pusher stands on power line: on the gravel of the loading bay for the truck, or on the van\'s gravel for the van';
 export const pusherCrates = (state, x, y) => N4.map(([dx, dy]) => ({ x: x + dx, y: y + dy, t: tileAt(state.world, x + dx, y + dy) })).filter(c => isDcrate(c.t) && inBayOf(state, c.x, c.y));
 export function pusherPass(state) {
@@ -1354,11 +1369,6 @@ export function useItem(state, slotIndex, x, y) {
     if (!(isOwnedFarmland(state.world, x, y) || inYard(state, x, y)) || t.t !== 'grass' || t.track || t.tilled || t.crop || t.obj || t.belt) return fail(t.obj ? 'Something stands there' : 'Set it on your own clear ground');
     removeFromSlot(state.inventory, slotIndex, 1); t.obj = { kind: 'ksign' }; state.lineRev = (state.lineRev || 0) + 1; return { ok: true, msg: 'Click it for Kitchen supplies', float: 'Set' };
   }
-  if (item.kind === 'pallet') {   // Build 199: the contract pallet, on the bay's gravel
-    if (t.obj || t.belt || t.t !== 'grass' || t.track || !inBayOf(state, x, y)) return fail(t.obj ? 'Something stands there' : PALLET_WHERE);
-    removeFromSlot(state.inventory, slotIndex, 1); t.obj = { kind: 'pallet', items: [] }; state.beltRev = (state.beltRev || 0) + 1;
-    return { ok: true, msg: '', float: 'Set' };
-  }
   if (item.kind === 'pusher') {   // Build 198: on powered line, on the bay's gravel
     if (t.obj) return fail('Something stands there');
     if (!t.line || !(inBayOf(state, x, y) || inVanPadOf(state, x, y))) return fail(PUSHER_WHERE);
@@ -1489,7 +1499,7 @@ export function pickUpChest(state, x, y) {
 }
 // Build 196: a dryer, or a seed rack or compost bin bought after the first, lifts like a chest: hold on it and it comes up
 // with what is in it, to be set down again (a dryer on power line). state.carriedThing is the object itself.
-export const LIFTS = ['tub', 'xmastree', 'presents', 'cask', 'coop', 'barn', 'stable', 'churn', 'mashtun', 'copper', 'cheesevat', 'icemachine', 'feeder', 'dryer', 'seedrack', 'compostbin', 'pusher', 'pallet', 'stove', 'dispatch', 'ksign', 'stockboard', 'sugarworks', 'fueltank', 'mill', 'crock', 'bowl', 'oven', 'cutboard', 'fridge', 'freezer', 'kettle', 'packer', 'mixer', 'proofer', 'tunnel', 'vat', 'chopper', 'stockpot', 'piefill'];   // Build 244: the kitchen's pieces too; Build 247: the fuel tank, fuel and all
+export const LIFTS = ['tub', 'xmastree', 'presents', 'cask', 'coop', 'barn', 'stable', 'churn', 'mashtun', 'copper', 'cheesevat', 'icemachine', 'feeder', 'dryer', 'seedrack', 'compostbin', 'pusher', 'stove', 'dispatch', 'ksign', 'stockboard', 'sugarworks', 'fueltank', 'mill', 'crock', 'bowl', 'oven', 'cutboard', 'fridge', 'freezer', 'kettle', 'packer', 'mixer', 'proofer', 'tunnel', 'vat', 'chopper', 'stockpot', 'piefill'];   // Build 244: the kitchen's pieces too; Build 247: the fuel tank, fuel and all
 // Build 619: what the forks take: the hoe's things and the machines that stand on the farm. The forks took any object but a
 // few, so a barn's or stable's part tiles came up as a part with no picture, and the farm would not draw (Cillian's crash);
 // a barn lifted by its top-left tile left its three parts behind. Now any of the four tiles lifts the building, as with the hoe
@@ -1552,7 +1562,6 @@ export function placeObject(state, x, y) {
     if (o?.kind === 'dryer' && !t.line) return fail('The dryer stands on power line');
     if (o?.kind === 'xmastree' && !t.line) return fail('The Christmas tree stands on power line');   // Build 623
     if (o?.kind === 'pusher' && (!t.line || !(inBayOf(state, x, y) || inVanPadOf(state, x, y)))) return fail(PUSHER_WHERE);
-    if (o?.kind === 'pallet' && !inBayOf(state, x, y)) return fail(PALLET_WHERE);
     if (o?.kind === 'fueltank' && !(isOwnedFarmland(state.world, x, y) || inYard(state, x, y) || isCleared(state.world, x, y))) return fail('Set it on your own land');
     if (o?.kind === 'fueltank') { const sp = tankSpot(state, x, y); if (!sp.ok) return fail(sp.msg); }
     if (STATIONS[o?.kind] && !t.kfloor && !(STATIONS[o.kind].anywhere && t.line)) return fail(STATIONS[o.kind].anywhere ? `The ${STATIONS[o.kind].name} stands on the kitchen floor or on power line` : `The ${STATIONS[o.kind].name} stands on the kitchen floor`);   // Build 244 (643: the fridge and freezer on line out on the farm)
@@ -2185,7 +2194,7 @@ export const MAKERS = ['mill', 'sugarworks', 'kettle', 'packer', 'mixer', 'proof
 const BELTS = new WeakMap(), BELT_SHAPE = new WeakMap();
 export function sinkKindAt(state, x, y) {
   const t = tileAt(state.world, x, y); if (!t || t.belt) return null; const o = t.obj;
-  return o?.kind === 'hopper' ? 'hopper' : o?.kind === 'dryer' ? 'dryer' : o?.kind === 'dcrate' ? 'crate' : o?.kind === 'chest' ? 'chest' : t.t === 'compost' || o?.kind === 'compostbin' ? 'compost' : t.t === 'seedrack' || o?.kind === 'seedrack' ? 'rack' : o?.kind === 'feeder' ? 'feeder' : o?.kind === 'fishfeeder' ? 'fishfeeder' : o?.kind === 'pallet' ? 'pallet' : o?.kind === 'sugarworks' ? 'sugarworks' : o?.kind === 'mill' ? 'mill' : o?.kind === 'dispatch' ? 'dispatch' : o?.kind === 'churn' ? 'churn' : FACTORY.includes(o?.kind) ? o.kind : null;   // Build 388: the churn takes milk off a belt
+  return o?.kind === 'hopper' ? 'hopper' : o?.kind === 'dryer' ? 'dryer' : o?.kind === 'dcrate' ? 'crate' : o?.kind === 'chest' ? 'chest' : t.t === 'compost' || o?.kind === 'compostbin' ? 'compost' : t.t === 'seedrack' || o?.kind === 'seedrack' ? 'rack' : o?.kind === 'feeder' ? 'feeder' : o?.kind === 'fishfeeder' ? 'fishfeeder' : o?.kind === 'sugarworks' ? 'sugarworks' : o?.kind === 'mill' ? 'mill' : o?.kind === 'dispatch' ? 'dispatch' : o?.kind === 'churn' ? 'churn' : FACTORY.includes(o?.kind) ? o.kind : null;   // Build 388: the churn takes milk off a belt
 }
 export function beltNet(state, shape = false) {
   const CACHE = shape ? BELT_SHAPE : BELTS, w = state.world, rev = `${state.beltRev || 0}:${state.lineRev || 0}`, hit = CACHE.get(state);
@@ -2249,7 +2258,7 @@ function layBeltDir(state, x, y) {
       lt.bdir = toNew; return toNew; }   // else the last one turns to this, and this goes on the same way
   }
   for (let i = 0; i < 4; i++) { const n = tileAt(w, x + N4[i][0], y + N4[i][1]); if (n?.belt && !isSorter(n.obj?.kind) && n.bdir === (i + 2) % 4) return n.bdir; }   // carry on from a belt pointing in
-  for (const kinds of [['hopper', 'dryer', ...MAKERS], ['dispatch', 'crate', 'chest', 'compost', 'rack', 'pallet', 'feeder', 'fishfeeder', 'churn']]) for (let i = 0; i < 4; i++) if (kinds.includes(sinkKindAt(state, x + N4[i][0], y + N4[i][1]))) return i;   // beside an end: into it
+  for (const kinds of [['hopper', 'dryer', ...MAKERS], ['dispatch', 'crate', 'chest', 'compost', 'rack', 'feeder', 'fishfeeder', 'churn']]) for (let i = 0; i < 4; i++) if (kinds.includes(sinkKindAt(state, x + N4[i][0], y + N4[i][1]))) return i;   // beside an end: into it
   for (let i = 0; i < 4; i++) { const n = tileAt(w, x + N4[i][0], y + N4[i][1]); if (n?.belt && !isSorter(n.obj?.kind) && n.bdir === i) return i; }   // right behind a run, in line: feed it (one alongside stays its own)
   return FACE_DIR[state.player.dir] ?? 1;
 }
@@ -2345,7 +2354,7 @@ export function beltStep(state) {
     for (const [dx, dy] of N4) { const k = idx(x + dx, y + dy), b = w.tiles[k]; if (!b?.belt || b.obj || !net.dist.has(k) || net.next.get(k)?.k === idx(x, y)) continue;
       const piles = churnBlocks(state, o, B.holds - heldCount(b.load || [])); if (!piles.length) continue; (b.load = b.load || []).push(...piles); recMove(null, [x + 0.5, y + 0.6], k, null, piles.length); if (!o.out.length) break; } }
   // each powered dryer sets its tray on a running belt beside it that leads away (not the one feeding it)
-  for (const { x, y, t } of machineTiles(state, 'hopper')) { if (!t.obj.held?.length || t.obj.off) continue; for (const [dx, dy] of N4) { const n = tileAt(w, x + dx, y + dy); if (n?.obj?.kind === 'pallet' && t.obj.held.length) palletTake(state, n.obj, t.obj.held); }   // Build 199: what a contract wants onto the pallet first
+  for (const { x, y, t } of machineTiles(state, 'hopper')) { if (!t.obj.held?.length || t.obj.off) continue;
     for (const [dx, dy] of N4) { const n = tileAt(w, x + dx, y + dy); if (isDcrate(n) && t.obj.held.length) tipInto(t.obj.held, n.obj, fillCap(state, n.obj)); }   // a hopper by a crate tips in as it goes
     for (const [dx, dy] of N4) { const n = tileAt(w, x + dx, y + dy); if (isChest(n) && t.obj.held.length) fillChests(state, n, t.obj.held); } }   // Build 167: and into the chests beside it, crates first
   pusherPass(state); vanPusherPass(state);   // Build 198: full crates by a pusher go onto the truck, and empties take their place (Build 275: food onto the van)
@@ -2426,7 +2435,6 @@ function sinkTake(state, n, load, side = null) {   // Build 257: `side`: which s
     if (food) { const key = dishKey(it.g), have = o.items.find(c => isFoodItem(c) && dishKey(c) === key); if (have) have.qty += take; else o.items.push({ ...it.g, qty: take }); } else { const key = pileKey(it), have = o.items.find(c => !isFoodItem(c) && pileKey(c) === key); if (have) have.qty += take; else o.items.push({ species: it.species, q: it.q || 0, qty: take, ...(it.product ? { product: it.product } : {}) }); }
     it.qty -= take; moved += take; if (!it.qty) load.shift(); } return moved; }
   if (n.obj?.kind === 'chest') return fillChests(state, n, load);
-  if (n.obj?.kind === 'pallet') return palletTake(state, n.obj, load);   // Build 199: only what a contract still wants; the rest waits
   const rack = rackAt(state, n);
   if (rack) {   // Build 181: a crop a free tray, front first; one that can't dry (dried, sterile) waits at the front
     while (load.length) { const it = load[0], sp = state.species[it.species], ti = rack.trays.findIndex(t => !t.item); if (ti < 0 || it.product || !sp || sp.sterile || hasCorm(sp.genome)) break; startTray(state, ti, sp, it.q || 0, rack); it.qty--; moved++; if (!it.qty) load.shift(); }
@@ -2570,8 +2578,8 @@ function splitStep(state, t, x, y) {
     for (let i = t.load.length - 1; i >= 0; i--) { const ways = filterWays(state, F, t.load[i]);
       for (let guard = 0; guard < 16 && t.load[i] && same(filterWays(state, F, t.load[i]), ways); guard++) {
         const it0 = { ...t.load[i] }, order = ways.length > 1 && o.half ? [ways[1], ways[0]] : ways;   // Build 235: named both ways, they take turns; one full, the other takes it
-        const to = order.find(q => { const forC = F.ways[q.dir]?.types.includes('contract') && !F.ways[q.dir].crops.includes(it0.species), wantC = forC && contractWants(state, it0); if (!sendOne(state, t.load, i, q)) return false; if (wantC) noteEnRoute(state, it0); return true; });
-        if (!to) break; if (ways.length > 1) o.half = to === ways[0] ? 1 : 0; } }   // Build 229: one sent for a contract is on its way: counted, so no more go than it needs   // a crop only ever goes its own way: a full way waits (Build 187: the Build 185 spill undone, it mixed things)
+        const to = order.find(q => sendOne(state, t.load, i, q));
+        if (!to) break; if (ways.length > 1) o.half = to === ways[0] ? 1 : 0; } }   // a crop only ever goes its own way: a full way waits (Build 187: the Build 185 spill undone, it mixed things)
   }
 }
 // The filter (Build 176): each of its two ways out names what it takes, by type (words: regrows, dried, golden, a family…)
@@ -2584,14 +2592,13 @@ export const FILTER_TYPES = [
   ['golden', 'Golden', (it, sp) => !!sp?.genome.traits?.golden], ['glowing', 'Glowing', (it, sp) => !!sp?.genome.traits?.glowing],
   ['sweet', 'Sweet', (it, sp) => (sp?.genome.sugar ?? 0) >= 0.6],   // Build 246: sweet enough for jam (or for the sugar works)
   ['frostHardy', 'Frost-hardy', (it, sp) => !!sp?.genome.traits?.frostHardy], ['bounty', 'Bounty', (it, sp) => !!sp?.genome.traits?.multiHarvest],
-  ['contract', 'For a contract', (it, sp, state) => !!state && contractWants(state, it)],   // Build 199: what a contract still needs
   ['bred', 'Bred', (it, sp) => !!sp?.parents], ['sterile', 'Sterile', (it, sp) => !!sp?.sterile],
   ['root', 'Roots', (it, sp) => sp?.genome.family === 'root'], ['gourd', 'Gourds', (it, sp) => sp?.genome.family === 'gourd'], ['vine', 'Vine fruit', (it, sp) => sp?.genome.family === 'vine'],
   ['grain', 'Grain', (it, sp) => sp?.genome.family === 'grain'], ['bush', 'Berries', (it, sp) => sp?.genome.family === 'bush'], ['flower', 'Flowers', (it, sp) => sp?.genome.family === 'flower'], ['tree', 'Tree fruit', (it, sp) => sp?.genome.family === 'tree'],
 ];
 const FTYPE = Object.fromEntries(FILTER_TYPES.map(([k, w, f]) => [k, { word: w, test: f }]));
 // Build 246: the panel shows the types in groups
-export const FILTER_GROUPS = [['Growth', ['regrow', 'once', 'bounty', 'frostHardy']], ['Kind', ['root', 'gourd', 'vine', 'grain', 'bush', 'flower', 'tree']], ['Traits', ['sweet', 'golden', 'glowing']], ['State', ['fresh', 'dried', 'bred', 'sterile', 'contract', 'goods', 'packed', 'poor']]];
+export const FILTER_GROUPS = [['Growth', ['regrow', 'once', 'bounty', 'frostHardy']], ['Kind', ['root', 'gourd', 'vine', 'grain', 'bush', 'flower', 'tree']], ['Traits', ['sweet', 'golden', 'glowing']], ['State', ['fresh', 'dried', 'bred', 'sterile', 'goods', 'packed', 'poor']]];
 export const FILTER_CROPS = 6;   // samples a way holds
 export function filterSetup(state, o, outs) {
   const two = outs.slice(0, 2);
@@ -3044,7 +3051,7 @@ export function makeModelFarm() {
   const state = createState(42); const w = state.world, tile = (x, y) => w.tiles[y * w.w + x]; state.guide.hidden = true;   // Build 168: no beginner's notebook on the model farm
   for (const key of ['0,0', '1,0', '0,1', '1,1', '2,0', '2,1', '3,0', '3,1']) if (!w.chunks.includes(key)) w.chunks.push(key);   // the clearing runs east to the forest road
   takeTools(state); fillCan(state); state.money = 1200; state.crate.extensions = 3; state.crate.capacity = CONFIG.crate.capacity + 3 * 12;
-  state.truck = { level: 0, bed: [] }; parkTruck(state); state.unlocks = { stall: true, contracts: true, cellar: true, exchange: true }; state.hasBench = true; state.hasCompost = true;
+  state.truck = { level: 0, bed: [] }; parkTruck(state); state.unlocks = { stall: true, cellar: true, exchange: true }; state.hasBench = true; state.hasCompost = true;
   const carrot = Object.values(state.species).find(sp => sp.name === 'Carrot');
   // pipe from the well down to the block's path, and the path itself: line from the generator, pipe to the sprinkler
   for (let y = BUILDINGS.well.y + 1; y <= 25; y++) tile(34, y).pipe = true;
@@ -3165,7 +3172,7 @@ export function makeModelFarm() {
 
 // ---------- sleep ----------
 // Build 314: every dollar the night moved, as the paper's ledger adds it up (its 'The night' row)
-export const nightNet = r => Math.round(((r.sale?.total || 0) + (r.van?.total || 0) + (r.contracts?.paid || 0) + (r.bank?.paid || 0) + (r.exchange?.divs || 0) - (r.water?.bill || 0) - (r.fuelBill?.bill || 0) - (r.loan?.taken || 0)) * 100) / 100;
+export const nightNet = r => Math.round(((r.sale?.total || 0) + (r.van?.total || 0) + (r.bank?.paid || 0) + (r.exchange?.divs || 0) - (r.water?.bill || 0) - (r.fuelBill?.bill || 0) - (r.loan?.taken || 0)) * 100) / 100;
 export function sleep(state, opts = {}) {
   const report = { day: dayOf(state) + 1, forced: !!opts.forced, rain: false, breeder: null, compost: null, lines: [], notes: {} };
   const note = (k, t) => { report.lines.push(t); (report.notes[k] ||= []).push(t); };   // Build 233: each line also filed under its column of the morning paper
@@ -3236,7 +3243,6 @@ export function sleep(state, opts = {}) {
     if (run || miss?.missed) { report.shop = { ...(run || { n: 0, value: 0, count: 0 }), missed: miss?.missed || 0 }; D.sale += report.shop.value; D.sold += report.shop.count;
       if (run?.n) report.lines.push(`The online shop's ${run.n === 1 ? 'order' : run.n + ' orders'} went out on the truck: +${formatMoney(run.value)}.`); if (miss?.missed) report.lines.push(`${miss.missed === 1 ? 'An order' : miss.missed + ' orders'} missed the truck: the buyer went elsewhere, and left a poor review. The crate is listed again.`); } }
   report.van = vanNight(state); if (report.van) { D.sale += report.van.total; if (report.van.count) report.lines.push(`The grocer's van took ${report.van.count} ${report.van.count === 1 ? 'item' : 'items'}: +${formatMoney(report.van.total)}.`); if (report.van.left) note('farm', `The grocer's van left ${report.van.left} in the dispatch crate: still frozen, or gone mouldy.`); }   // Build 242
-  report.contracts = contractNight(state); if (report.contracts) D.sale += Math.max(0, report.contracts.paid);   // Build 199
   D.sale += report.sale?.total || 0; D.sold += report.sale?.count || 0; D.day = dayOf(state) - 1;   // the midday pickup already counted its share
   { const pours = state.water?.pours || 0, bill = waterBill(pours);   // the water bill: the sprinklers' metered water in pours, taken out of the night's money
     if (bill) { state.money = Math.max(0, Math.round((state.money - bill) * 100) / 100); report.water = { pours: Math.max(1, Math.round(pours)), bill }; D.waterBill = bill; }
@@ -3309,7 +3315,6 @@ export function sleep(state, opts = {}) {
   { const n = digPonds(state); if (n) report.lines.push(`The pond was dug and lined overnight: ${n} ${n === 1 ? 'tile' : 'tiles'}. It stands dry till water comes.`); }   /* Build 717 */
   for (const l of report.delivery.lines) report.lines.push(l);
   if (report.sale?.count) report.lines.push(`The ${state.truck ? 'truck' : 'cart'} took ${report.sale.count} ${report.sale.count === 1 ? 'crop' : 'crops'} from the ${state.truck ? 'crates' : 'crate'}: +${formatMoney(report.sale.total)}.`);
-  for (const l of report.contracts?.lines || []) report.lines.push(l);
   if (report.sale?.crates?.shipped) { const c = report.sale.crates; note('farm', `The truck took ${c.shipped} ${c.shipped === 1 ? 'crate' : 'crates'} away.`); }
   { const w = bayWaiting(state); if (w) note('farm', `${w} crops wait in crates on the gravel: carry them to the truck.`); }
   { const wx = report.weather || {}, H = report.harm || {};

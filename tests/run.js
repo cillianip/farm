@@ -15,8 +15,8 @@ import { bankItems } from '../src/catalog.js';   // Build 222
 import * as FA from '../src/farmer.js';   // Build 350
 const WB = W.BUILDINGS;
 const X = FARM_ORIGIN.x + 1, Y = FARM_ORIGIN.y + 1;
-// Build 237: a new farm starts with the stall, contracts, cellar and Exchange shut; the older tests play with them open
-function newFarm(...a) { const s = S['createState'](...a); s.unlocks = { stall: true, contracts: true, cellar: true, exchange: true }; return s; }
+// Build 237: a new farm starts with the cellar and Exchange shut; the older tests play with them open
+function newFarm(...a) { const s = S['createState'](...a); s.unlocks = { stall: true, cellar: true, exchange: true }; return s; }
 const r2 = v => Math.round(v * 100) / 100;
 const money = v => v >= 1000 && v % 1000 === 0 ? `$${v / 1000}K` : `$${v}`;   /* 648: as guide.js writes money */   // a tile inside the starter land
 
@@ -2394,55 +2394,11 @@ await test('Build 198: the crate pusher ships each full crate touching it onto t
   assert.ok(S.pickUpThing(s, 37, 29).ok); assert.equal(s.carriedThing.kind, 'pusher'); s.player.x = 36.5; s.player.y = 31.5;
   assert.equal(S.placeObject(s, 37, 31).msg, S.PUSHER_WHERE); tile(37, 31).line = true; assert.ok(S.placeObject(s, 37, 31).ok);
 });
-await test('Build 199: contracts: offers that fit what you know, one at a time to start, a pallet that takes only what they need, paid in full at night; a miss costs a forfeit and standing', () => {
-  const s = S.makeModelFarm(), K = CONFIG.contracts; delete s.contracts;
-  const C = S.contractsOf(s); assert.equal(C.offers.length, K.offers, 'offers come with the truck');
-  for (const o of C.offers) assert.ok(S.fitting(s, o).length >= 1, 'something you know fits: ' + S.specText(s, o));
-  const o = C.offers[0], sp = S.fitting(s, o)[0], good = { species: sp.id, q: o.minQ || 0, ...(o.dried ? { product: 'dried' } : {}) };
-  const other = Object.values(s.species).find(x => !S.fits(s, o, { species: x.id, q: 3 }));
-  assert.ok(S.acceptContract(s, o.id).ok); assert.equal(C.active.length, 1); assert.equal(S.palletTiles(s).length, 1, 'the haulier left a pallet');
-  assert.equal(S.acceptContract(s, C.offers[0].id).ok, false, 'one slot at standing 0');
-  const P = S.palletTiles(s)[0], load = [{ ...good, qty: 5 }, ...(other ? [{ species: other.id, q: 0, qty: 4 }] : [])];
-  assert.equal(S.palletTake(s, P.t.obj, load), 5, 'only what fits'); if (other) assert.equal(load.length, 1, 'the rest stays on the belt');
-  assert.ok(S.FILTER_TYPES.find(f => f[0] === 'contract')[2]({ ...good }, sp, s), 'a filter can pick them out');
-  s.inventory.slots[4] = { kind: good.product ? 'product' : 'crop', ...good, qty: o.qty + 10 }; s.player.x = P.x + 0.5; s.player.y = P.y + 1.5;
-  const r = S.putOnPallet(s, s.inventory, 4, P.x, P.y); assert.ok(r.ok); assert.equal(S.palletCount(P.t.obj), o.qty, 'no more than it needs'); assert.equal(s.inventory.slots[4].qty, 15);
-  assert.equal(S.contractWants(s, good), false, 'full: a filter sends no more');
-  const m0 = s.money, each = salePrice(s, good); s.minutes += 1440; const night = S.contractNight(s);
-  assert.equal(C.active.length, 0, 'filled'); assert.equal(C.standing, 1); assert.equal(S.palletCount(P.t.obj), 0, 'the truck took it');
-  assert.ok(Math.abs(s.money - m0 - each * o.qty * (1 + K.bonus)) < 0.05 * o.qty, `paid in full with the bonus: ${s.money - m0} vs ${each * o.qty * (1 + K.bonus)}`); assert.ok(night.lines.length >= 2);
-  const o2 = C.offers[0]; assert.ok(S.acceptContract(s, o2.id).ok); const c2 = C.active[0]; s.money = 1e6;
-  s.minutes += o2.days * 1440; S.contractNight(s); assert.equal(C.active.length, 0, 'ran out'); assert.equal(C.standing, 0, 'standing slips'); assert.equal(C.failed, 1);
-  assert.ok(Math.abs(1e6 - s.money - S.forfeitOf({ ...c2, delivered: 0 })) < 0.01, 'the forfeit on the short ones');
-  P.t.obj.items = [{ ...good, qty: 3 }]; S.contractNight(s); assert.equal(S.palletCount(P.t.obj), 0, 'nothing wants them: to the chest');
-});
-await test('Build 200: contract offers only ask for what you can grow: a bred variety with no seed left on the farm is never asked for', () => {
-  const s = S.makeModelFarm(), base = Object.values(s.species)[0];
-  const lost = { ...base, id: 'sp_lost', name: 'Lostling', parents: [base.id, base.id], value: 1e6, genome: { ...base.genome } }; s.species.sp_lost = lost; s.discovered.push('sp_lost');
-  for (let i = 0; i < 20; i++) { s.contracts = { standing: 0, done: 0, failed: 0, offers: [], active: [], next: 1 + i * 3 }; S.refillOffers(s); for (const o of s.contracts.offers) { assert.notEqual(o.species, 'sp_lost'); assert.ok(!S.fitting(s, o).some(f => f.id === 'sp_lost')); } }
-  s.chest.slots[s.chest.slots.findIndex(x => !x)] = { kind: 'seed', species: 'sp_lost', qty: 2 };
-  let seen = false; for (let i = 0; i < 20 && !seen; i++) { s.contracts = { standing: 0, done: 0, failed: 0, offers: [], active: [], next: 1 + i * 3 }; S.refillOffers(s); seen = s.contracts.offers.some(o => S.fitting(s, o).some(f => f.id === 'sp_lost')); }
-  assert.ok(seen, 'with its seed in the chest it can be');
-});
-await test('Build 201: a wanted notice asks for something none of your varieties is yet, one cross away; it can only be taken once one fits, and pays more than full price', () => {
-  const s = S.makeModelFarm(), K = CONFIG.contracts, free = () => s.chest.slots.findIndex(x => !x);
-  const root = Object.values(s.species).find(sp => sp.genome.family === 'root' && !sp.genome.regrow), other = Object.values(s.species).find(sp => sp.genome.family !== 'root');
-  const rg = { ...other, id: 'sp_rg', name: 'Regrower', parents: [other.id, other.id], genome: { ...other.genome, regrow: true } }; s.species.sp_rg = rg; s.discovered.push('sp_rg');
-  s.chest.slots[free()] = { kind: 'seed', species: 'sp_rg', qty: 3 }; s.chest.slots[free()] = { kind: 'seed', species: root.id, qty: 3 };
-  let w = null; for (let i = 0; i < 40 && !(w?.family === 'root' && w.trait === 'regrow'); i++) { s.contracts = { standing: 0, done: 0, failed: 0, offers: [], active: [], next: 1 + i * 5 }; S.refreshWanted(s); w = s.contracts.wanted; }
-  assert.ok(w?.family === 'root' && w.trait === 'regrow', 'roots that regrow: ' + JSON.stringify(w)); assert.equal(S.fitting(s, w).length, 0, 'nothing fits yet'); assert.equal(w.until, S.dayOf(s) + K.wantedDays - 1);
-  assert.equal(S.acceptContract(s, w.id).ok, false, 'breed first');
-  const child = { ...root, id: 'sp_child', name: 'Rootback', parents: [root.id, 'sp_rg'], genome: { ...root.genome, regrow: true } }; s.species.sp_child = child; s.discovered.push('sp_child'); s.chest.slots[free()] = { kind: 'seed', species: 'sp_child', qty: 2 };
-  assert.ok(S.fitting(s, w).some(f => f.id === 'sp_child')); assert.ok(S.acceptContract(s, w.id).ok); assert.equal(s.contracts.wanted, null);
-  const P = S.palletTiles(s)[0]; P.t.obj.items = [{ species: 'sp_child', q: 0, qty: 4 }]; const m0 = s.money; s.minutes += 1440; S.contractNight(s);
-  assert.ok(Math.abs(s.money - m0 - salePrice(s, { species: 'sp_child' }) * K.wantedPay * 4) < 0.05, 'paid ×' + K.wantedPay);
-  assert.ok(s.contracts.wanted === null || s.contracts.wanted.id !== w.id, 'a new notice in time');
-});
 await test('Build 202: every sale counts toward lifetime sales by where it was sold, each variety keeps its tally, and an old save gets its stall takings back', () => {
   const s = S.makeModelFarm(), sp = Object.values(s.species)[0];
   const old = JSON.parse(JSON.stringify(s)); delete old.stats.income; delete old.stats.crops; old.lifetime = 1000; old.market = old.market || {}; S.migrate(old);
   const stall = old.market.lifetime?.money || 0; old.market.lifetime.money = 500; delete old.stats.income; old.lifetime = 1000; S.migrate(old);
-  assert.equal(old.lifetime, 1500, 'the stall takings join the total'); assert.deepEqual(old.stats.income, { truck: 1000, stall: 500, contracts: 0 }); assert.equal(old.stats.since, CONFIG.build); assert.ok(stall >= 0);
+  assert.equal(old.lifetime, 1500, 'the stall takings join the total'); assert.deepEqual(old.stats.income, { truck: 1000, stall: 500 }); assert.equal(old.stats.since, CONFIG.build); assert.ok(stall >= 0);
   const L0 = s.lifetime, item = { species: sp.id, q: 0, qty: 5 };
   if (s.truck) (s.truck.bed = s.truck.bed || []).push({ items: [item] }); else s.crate.items.push(item);
   const sale = S.collectCrate(s, true); assert.ok(sale.total > 0);
@@ -2695,14 +2651,6 @@ await test('Build 228: the bank\'s rate has no floor or ceiling but is pulled ba
   assert.ok(Math.abs(mid / CONFIG.bank.rate.start - 1) < 0.25, 'settles round its usual level: ' + mid);
   assert.ok(sorted[0] < CONFIG.bank.rate.start * 0.6 && sorted.at(-1) > CONFIG.bank.rate.start * 1.6, 'and reaches well past it both ways: ' + sorted[0] + ' – ' + sorted.at(-1));
 });
-await test('Build 229: a filter set to "for a contract" stops sending once enough are on their way, not when the order is paid; one that arrives is crossed off, one that never does lapses', () => {
-  const s = S.makeModelFarm(); delete s.contracts; const C = S.contractsOf(s), o = C.offers[0], sp = S.fitting(s, o)[0], good = { species: sp.id, q: o.minQ || 0, ...(o.dried ? { product: 'dried' } : {}) };
-  assert.ok(S.acceptContract(s, o.id).ok); const P = S.palletTiles(s)[0], want = it => S.FILTER_TYPES.find(f => f[0] === 'contract')[2](it, sp, s);
-  for (let k = 0; k < o.qty - 2; k++) S.noteEnRoute(s, good);
-  assert.ok(want({ ...good }), 'two still wanted'); S.noteEnRoute(s, good); S.noteEnRoute(s, good); assert.ok(!want({ ...good }), 'all on their way: no more');
-  assert.equal(S.palletTake(s, P.t.obj, [{ ...good, qty: 3 }]), 3, 'the pallet still takes the ones on their way'); assert.equal(C.enRoute.length, o.qty - 3, 'crossed off as they arrive'); assert.ok(!want({ ...good }));
-  s.minutes += 200; assert.ok(want({ ...good }), 'ones that never arrive lapse, and the filter sends again');
-});
 await test('Build 230: a planter shown a bag tops up only with bags of that kind from the chests on its line; with none chosen it takes any', () => {
   const s = S.makeModelFarm(), w = s.world, P = S.machineTiles(s, 'planter').find(p => p.x === 29 && p.y === 25), net = S.lineNet(s), c = net.comp.get(P.y * w.w + P.x);   // the carrot block's (Build 293: the model farm has more planters now)
   const spot = [...net.comp.entries()].find(([k, cc]) => cc === c && !w.tiles[k].obj && !w.tiles[k].stack?.length && !w.tiles[k].tilled); assert.ok(spot, 'a free line tile');
@@ -2791,34 +2739,13 @@ await test('Build 236: a seed gate gives a crop its own ratio (0 keeps none, 1 k
   tile(X + 1, y0).load = [{ species: carrot.id, q: 0, qty: 9 }]; run(); assert.equal(inChest(carrot.id), 2, 'the west\'s 1st and 9th');
   S.toggleGatePass(s, X + 2, y0, 2); assert.equal(g.pass, undefined);
 });
-await test('Build 237: a new farm has the stall and contract board to buy and the cellar and Exchange to earn; an old save keeps all it had; a bulk order is sized to what you sell a night, pays its bigger bonus and takes no slot', async () => {
+await test('Build 237: a new farm has the stall, and the cellar and Exchange to earn; an old save keeps all it had', async () => {
   const CAT = await import('../src/catalog.js'), M = await import('../src/market.js'), CZ = await import('../src/casino.js'), HL = await import('../src/hall.js');
   const s = S['createState'](5); assert.deepEqual(s.unlocks, { stall: true }, 'Build 320: the stall from the start'); s.money = 5000;
   assert.ok(S.stallOpen(s)); assert.ok(!CAT.catalog(s).some(i => i.id === 'stall'), 'no licence to buy');
-  assert.ok(CAT.catalog(s).find(i => i.id === 'contracts').blocked, 'the board needs the truck');
-  s.truck = { level: 0, bed: [] }; assert.ok(!CAT.catalog(s).find(i => i.id === 'contracts').blocked, 'with the truck'); assert.ok(CAT.placeOrder(s, 'contracts').ok);
-  s.minutes = 20 * 60; S.sleep(s); S.collectParcels(s);
-  assert.ok(S.stallOpen(s) && S.contractsOn(s), 'delivered: ' + JSON.stringify(s.unlocks));
-  assert.ok(S.contractsOf(s).offers.length > 0, 'offers on the board once it is up');
   s.market.at = true; s.market.room = 'square'; assert.equal(CZ.goDown(s).ok, false, 'the cellar is earned'); assert.equal(HL.goHall(s).ok, false, 'so is the Exchange');
   s.lifetime = CONFIG.unlocks.cellar; assert.ok(S.cellarOpen(s) && !S.exchangeOpen(s)); s.lifetime = CONFIG.unlocks.exchange; assert.ok(S.exchangeOpen(s)); assert.ok(HL.goHall(s).ok);
-  const old = S['createState'](6); delete old.unlocks; old.truck = { level: 0, bed: [] }; S.migrate(old); assert.deepEqual(old.unlocks, { stall: true, contracts: true, cellar: true, exchange: true }, 'an old save keeps it all');
-  const old2 = S['createState'](7); delete old2.unlocks; S.migrate(old2); assert.equal(old2.unlocks.contracts, false, 'no truck, no contracts before either');
-  // the bulk order: from what you sell a night
-  const b = newFarm(8), carrot = byName(b, 'Carrot'); b.truck = { level: 0, bed: [] }; b.world.tiles.find(t => t.tilled || t.t === 'grass').crop = null;
-  { const t = b.world.tiles[(Y) * b.world.w + X]; t.tilled = true; t.crop = { speciesId: carrot.id, growth: 10, health: 100 }; }
-  const C = S.contractsOf(b); C.done = CONFIG.contracts.bulk.after - 1; b.stats.crops[carrot.id] = { planted: 0, harvested: 0, sold: 0 };
-  for (let n = 0; n < 8; n++) { b.stats.crops[carrot.id].sold += 100; S.noteSold(b); }
-  assert.ok(C.sold[carrot.id] > 90, 'about 100 a night: ' + C.sold[carrot.id]);
-  S.refreshBulk(b); assert.equal(C.bulk, null, 'not before enough contracts are filled');
-  C.done++; C.bulkDay = 0; S.refreshBulk(b); const bk = C.bulk; assert.ok(bk?.bulk && bk.species === carrot.id, 'a bulk order for the crop you sell: ' + JSON.stringify(bk));
-  assert.ok(bk.qty >= 400 && bk.qty <= 700 && bk.days >= Math.ceil(bk.qty / bk.nightly), `4 to 7 nights: ${bk.qty} in ${bk.days} days`);
-  C.active = [1, 2, 3].map(i => ({ id: 900 + i, qty: 10, delivered: 0, species: carrot.id, due: 99, each: 1, buyer: 'x' })).slice(0, S.contractSlots(b));
-  assert.ok(S.acceptContract(b, bk.id).ok, 'takes no slot'); assert.ok(C.active.some(c => c.bulk));
-  const mine = C.active.find(c => c.bulk); C.active = [mine]; mine.delivered = mine.qty - 5; mine.paid = 1000;
-  const P = b.world.tiles.find(t => !t.obj && t.t === 'grass'); P.obj = { kind: 'pallet', items: [{ species: carrot.id, q: 0, qty: 5 }] };
-  const st = C.standing, r = S.contractNight(b); assert.ok(r.lines.some(l => / has all /.test(l)), r.lines.join(' | '));
-  assert.equal(C.standing, st + CONFIG.contracts.bulk.standing, 'more standing'); assert.ok(r.paid >= Math.round((1000 + 5 * mine.each) * CONFIG.contracts.bulk.bonus) - 1, 'the bigger bonus: ' + r.paid);
+  const old = S['createState'](6); delete old.unlocks; old.truck = { level: 0, bed: [] }; S.migrate(old); assert.deepEqual(old.unlocks, { stall: true, cellar: true, exchange: true }, 'an old save keeps it all');
 });
 await test('Build 238: credit: a real loan paid off in time raises it (a lower rate, a size more); a tiny one or a quick one does not; a bad mark fades a step a season', async () => {
   const { placeOrder, bankItems } = await import('../src/catalog.js'), BK = await import('../src/bank.js');
@@ -2832,7 +2759,7 @@ await test('Build 238: credit: a real loan paid off in time raises it (a lower r
   BK.creditMove(s, -5); assert.equal(BK.creditOf(s), -3); assert.equal(BK.loanCap(s), 0, 'poor credit: the smallest only'); assert.ok(BK.loanRate(s) > r0 * 1.29);
   s.minutes = (Math.floor(s.minutes / 1440 / 7) + 1) * 7 * 1440 + 20 * 60 - 1440; S.sleep(s); assert.equal(BK.creditOf(s), -2, 'faded a step with the season');
 });
-await test('Build 240: your name in town: a late loan knocks it two steps and the stall\'s reputation too, clearing it gives one back; contracts and stall days lift it; shaky shuts the Vault, poor the cellar and the bulk orders', async () => {
+await test('Build 240: your name in town: a late loan knocks it two steps and the stall\'s reputation too, clearing it gives one back; stall days lift it; shaky shuts the Vault, poor the cellar', async () => {
   const { placeOrder } = await import('../src/catalog.js'), BK = await import('../src/bank.js'), CZ = await import('../src/casino.js');
   const s = newFarm(12); s.lifetime = 300000; s.money = 0; s.market.rep = 40; placeOrder(s, 'loan:250');
   s.minutes = (CONFIG.loan.graceDays + 1) * 1440 + 20 * 60; s.loan.day = 0; S.sleep(s);
@@ -2841,7 +2768,7 @@ await test('Build 240: your name in town: a late loan knocks it two steps and th
   assert.equal(BK.loanCap(s), 0, 'the smallest loan only');
   s.money = 1000; placeOrder(s, 'repay:all'); assert.equal(s.loan, null); assert.equal(BK.creditOf(s), -1, 'cleared: one step back'); assert.equal(BK.creditWord(s), 'shaky');
   assert.ok(CZ.repBarred(s, 'vault') && !CZ.repBarred(s, 'cellar'), 'shaky: the cellar, not the Vault'); s.market.room = 'square'; assert.ok(CZ.goDown(s).ok);
-  BK.creditMove(s, CONFIG.loan.credit.contract * 3); assert.equal(BK.creditOf(s), -0.25); assert.ok(!CZ.repBarred(s, 'vault'), 'three contracts filled and the Vault lets you back');
+  for (let k = 0; k < 15; k++) BK.creditMove(s, CONFIG.loan.credit.stallDay); assert.ok(Math.abs(BK.creditOf(s) + 0.25) < 1e-6); assert.ok(!CZ.repBarred(s, 'vault'), 'fifteen stall days and the Vault lets you back');
 });
 await test('Build 242: the kitchen: shown once the farm has sold enough, opened from the catalogue; floor, a stove on the line, jam cooked to a grade from the taste and the timing, jarred under your label, and the grocer\'s van pays at night', async () => {
   const CAT = await import('../src/catalog.js');
@@ -2875,7 +2802,7 @@ await test('Build 242: the kitchen: shown once the farm has sold enough, opened 
   const di = s.inventory.slots.findIndex(it => it?.kind === 'dish'); const dish = s.inventory.slots[di]; assert.equal(dish.qty, 5); assert.equal(dish.label, "Cillian's Farm");
   at(X + 2, y0); assert.ok(S.putInDcrate(s, di, X + 2, y0).ok); { const r = toVan(s, X + 2, y0); assert.ok(r.ok, r.msg); }
   const m0 = s.money; s.minutes = (S.dayOf(s) - 1) * 1440 + 20 * 60; const r = S.sleep(s);
-  assert.ok(r.van && r.van.count === 5 && Math.abs(s.money - m0 - r.van.total - (r.sale?.total || 0) - (r.contracts?.paid || 0) + (r.water?.bill || 0)) < 1, 'the van paid: ' + JSON.stringify(r.van));
+  assert.ok(r.van && r.van.count === 5 && Math.abs(s.money - m0 - r.van.total - (r.sale?.total || 0) + (r.water?.bill || 0)) < 1, 'the van paid: ' + JSON.stringify(r.van));
   assert.ok(Math.abs(r.van.total - dish.each * 5) < 0.05, 'five at full price');
   // burnt: high heat left on
   addItem(s.inventory, { kind: 'crop', species: sweet.id, q: 0, qty: 4 }); S.addToPot(s, X + 1, y0, s.inventory.slots.findIndex(it => it?.kind === 'crop'), 4); S.setHeat(s, X + 1, y0, 3);
@@ -3912,7 +3839,7 @@ await test('Build 315: a fuel tank hooks to one generator beside it, a Power Sta
   S.tankTick(s); assert.ok(S.fuelOf(T(P.x, P.y).obj) > 0, 'it tops the station');
 });
 await test('Build 314: the paper sets the whole night against the whole night before; no crate on a belt in the bay; a splitter stops keeping seed once there is enough; a full picker by a belt is no problem', async () => {
-  const s = newFarm(31); assert.equal(S.nightNet({ sale: { total: 100 }, van: { total: 50 }, contracts: { paid: -5 }, water: { bill: 10 }, loan: { taken: 20 } }), 115);
+  const s = newFarm(31); assert.equal(S.nightNet({ sale: { total: 100 }, van: { total: 50 }, water: { bill: 10 }, loan: { taken: 20 } }), 120);
   S.sleep(s); const r2 = S.sleep(s); assert.equal(typeof r2.dayBefore.takings, 'number', 'the night before kept its total');
   // the bay: a belt tile takes no crate
   s.truck = { level: 0 }; const b = W.BAY, bt = W.tileAt(s.world, b.x0 + 1, b.y0); s.player.x = b.x0 + 1.5; s.player.y = b.y0 + 1.5;
@@ -4701,12 +4628,10 @@ await test('Build 401: food through the online shop: a crate of food on a rack i
   s.carrying = 'dcrate'; s.carriedCrate = { kind: 'dcrate', items: [{ ...jam }] }; assert.match(S.loadVan(s).msg, /bought/, 'an unbought crate stays'); s.carrying = null; s.carriedCrate = null;
   const m = s.money, r = S.vanNight(s); assert.ok(r?.shop); assert.equal(Math.round((s.money - m) * 100), Math.round(c.sold.value * 100)); assert.equal(s.van.bed.length, 0);
 });
-await test('Build 402: grow time leans to the longer parent the rarer the parents are, spread by its length (no floor); once the online shop opens the contract board posts nothing new, contracts already taken run on', async () => {
+await test('Build 402: grow time leans to the longer parent the rarer the parents are, spread by its length (no floor)', async () => {
   const mk = (k, tr = {}) => ({ ...G.WILD_BASES[k], traits: { ...tr } }), med = (a, b) => { const v = []; for (let i = 0; i < 1500; i++) { const r = G.cross(a, b, 5000 + i); if (r.child) v.push(r.child.growHours); } v.sort((x, y) => x - y); return v[Math.floor(v.length / 2)]; };
   const plain = med(mk('carrot'), mk('wheat')), rare = med(mk('carrot', { golden: true, glowing: true }), mk('wheat', { golden: true, glowing: true, multiHarvest: true }));
   assert.ok(rare > plain + 1, `rare parents lean long (${plain.toFixed(1)} → ${rare.toFixed(1)})`);
-  const s = newFarm(1); s.truck = { level: 0, bed: [] }; S.parkTruck(s); s.contracts = { offers: [{ id: 1 }], active: [{ id: 9 }], next: 2, standing: 0 }; s.contracts.on = true;
-  S.buildWarehouse(s); S.openShop(s); assert.equal(s.contracts.offers.length, 0, 'the offers come down'); assert.equal(s.contracts.active.length, 1, 'a taken one runs on');
 });
 await test('Build 403: the cold room: milk and meat crates list only on its racks (age slowly there) and pay 0.05 more; bought, they go only on a truck with the refrigeration unit, which gives far buyers them by train; items say they need cold', async () => {
   const s = newFarm(1), sp = Object.keys(s.species)[0]; s.truck = { level: 0, bed: [] }; S.parkTruck(s); S.buildWarehouse(s); S.openShop(s);
@@ -5517,9 +5442,22 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
 await test('Build 757: people who know your farm: past the old 100 and on, kept in step with it; patience; the other farms; the board; online', async () => {
   const M = await import('../src/market.js'), SH = await import('../src/shop.js'), s = newFarm(12); M.ensureMarket(s); s.market.rep = 40; delete s.market.people; assert.equal(S.known(s), 200, 'an old save: 40 of 100 is 200 people'); assert.equal(S.knownPatience(s), 1);
   S.addKnown(s, 700); assert.equal(S.known(s), 900); assert.equal(s.market.rep, 100, 'the old scale stops at 100'); assert.equal(S.knownToday(s), 700); assert.equal(S.knownPatience(s), 2); S.loseName(s, 5); assert.equal(S.known(s), 855, 'a bigger name loses a twentieth'); s.market.rep = 10; assert.equal(S.known(s), 50, 'set from outside: taken as it is');
-  const R = S.ranking(s); assert.equal(R.length, 7); assert.equal(R.filter(f => f.you).length, 1); for (let k = 1; k < R.length; k++) assert.ok(R[k - 1].n >= R[k].n); const t = JSON.parse(JSON.stringify(s)); t.minutes += 1440 * 40; s.minutes += 1440 * 40; assert.deepEqual(S.ranking(t), S.ranking(s), 'the same nights for every screen'); assert.ok(s.market.farms.jobs.length); for (const f of S.farmsOf(s)) assert.ok(Number.isFinite(f.n) && f.n >= 5);
+  const R = S.ranking(s); assert.equal(R.length, 7); assert.equal(R.filter(f => f.you).length, 1); for (let k = 1; k < R.length; k++) assert.ok(R[k - 1].n >= R[k].n); const t = JSON.parse(JSON.stringify(s)); t.minutes += 1440 * 40; s.minutes += 1440 * 40; assert.deepEqual(S.ranking(t), S.ranking(s), 'the same nights for every screen'); for (const f of S.farmsOf(s)) assert.ok(Number.isFinite(f.n) && f.n >= 5);
   s.minutes += 1440 * 900; S.ranking(s); assert.equal(s.market.farms.day, Math.floor(s.minutes / 1440) + 1, 'a long time away'); s.shop = { open: true, perDay: 4, pool: 0, reviews: [], log: [] }; const u0 = SH.usualOrders(s); S.addKnown(s, 25000); assert.ok(Math.abs(SH.usualOrders(s) - u0 - 2.5) < 0.11, 'an order a day for each 10,000');
   const lanes = new Set(); s.minutes = Math.floor(s.minutes / 1440) * 1440 + 600; for (let k = 0; k < 20; k++) lanes.add(M.spawnShopper(s).lane); assert.ok(lanes.size > 10, 'each their own lane'); for (const [x, y] of [[15.8, 9.1], [16.6, 8.7]]) if (y > 8.4 && y < 8.9) assert.ok(!M.walkable(x, y), 'the board stands there');
+});
+await test('Build 759: no contract board: gone from the catalogue, the goals, the path and Farm 101; an old farm has its contracts wound up in its favour, once', async () => {
+  const CAT = await import('../src/catalog.js'), UN = await import('../src/unlocks.js'), GU = await import('../src/guide.js'), GL = await import('../src/goals.js');
+  const s = newFarm(9), c = Object.values(s.species)[0], W = s.world, T = (x, y) => W.tiles[y * W.w + x]; s.truck = { level: 0, bed: [] }; s.money = 1000;
+  assert.ok(!CAT.catalog(s).some(i => /contracts/.test(i.id) || /Contract board/.test(i.name))); assert.ok(!UN.unlockGroups().some(g => g.steps.some(q => /contract/i.test(q.name + q.need)))); for (const ch of GL.GOAL_CHAPTERS) assert.ok(ch.goals.length && !ch.goals.some(q => /contract/i.test(q.title)), ch.title);
+  assert.ok(!S.FILTER_TYPES.some(f => f[0] === 'contract')); assert.ok(GU.entries().length > 50 && !JSON.stringify(GU.entries()).match(/contract pallet|contract board|contracts at a time/i));
+  // an old farm: the board, one contract half delivered, one ordered twice over, crops on the pallet, a pallet in a pocket and one in the chest, a filter
+  s.unlocks.contracts = true; s.orders = [{ id: 'contracts', price: 1500 }, { id: 'can', price: 1 }]; s.contracts = { active: [{ id: 1, qty: 60, delivered: 30, paid: 100, bonus: 0.2, each: 2, due: 1 }, { id: 2, qty: 400, delivered: 0, paid: 0, due: 1, each: 9 }], offers: [], next: 3, standing: 4 };
+  const at = W.tiles.filter(t => t.t === 'grass' && !t.obj && !t.crop).slice(0, 2); at[0].obj = { kind: 'pallet', items: [{ species: c.id, q: 0, qty: 7 }] }; at[1].obj = { kind: 'filter', ways: { 0: { types: ['contract', 'dried'], crops: [] }, 1: { types: [], crops: [] } } };
+  s.inventory.slots[3] = { kind: 'pallet', qty: 1 }; s.chest.slots[s.chest.slots.findIndex(q => !q)] = { kind: 'pallet', qty: 1 }; const n0 = s.chest.slots.reduce((n, q) => n + (q?.species === c.id && q.kind === 'crop' ? q.qty : 0), 0);
+  S.migrate(s); assert.ok(Math.abs(s.money - 1000 - 1500 - 1500 - 20) < 0.01, 'the board, the order, the bonus on what went, no forfeit: ' + s.money); assert.equal(s.contracts, undefined); assert.equal(s.unlocks.contracts, undefined); assert.equal(s.orders.length, 1);
+  assert.equal(at[0].obj, null); assert.equal(s.chest.slots.reduce((n, q) => n + (q?.species === c.id && q.kind === 'crop' ? q.qty : 0), 0) - n0, 7, 'the crops are in the chest'); assert.deepEqual(at[1].obj.ways[0].types, ['dried']); assert.ok(![...s.inventory.slots, ...s.chest.slots].some(q => q?.kind === 'pallet'));
+  const m = s.money; S.migrate(s); assert.equal(s.money, m, 'only once'); s.minutes = 1440 * 3 + 20 * 60; S.sleep(s); assert.equal(s.contracts, undefined, 'a night brings nothing back');
 });
 await test('Build 756: lag says whose it is; a hidden host keeps its pace; a guest may plan ponds, use E at a door and H', async () => {
   const fs = await import('node:fs'), g = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8'), co = fs.readFileSync(new URL('../src/coop.js', import.meta.url), 'utf8'), said = [], sent = [];

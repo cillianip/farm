@@ -33,7 +33,6 @@ export function openShop(state) {
   const S = ensureShop(state); if (S.open) return false; const H = ledger(state).history || [], days = H.filter(d => d.sale > 0);
   const avg = days.length ? days.reduce((a, d) => a + (d.sold || 0), 0) / days.length / crateHolds(state) : 0; S.perDay = Math.max(O().perDayFloor, Math.round(avg * O().perDayStart)); S.open = true; S.openedDay = dayOf(state);   // Build 410: the crates the farm sold a day, half as many again
   retireBins(state);   // Build 426
-  const C = state.contracts; if (C) { C.offers = []; C.wanted = null; C.bulk = null; }   // Build 402: the board's open offers come down; contracts already taken run on
   return true;
 }
 // what a crate's goods fetch at the town's full price, stars and all

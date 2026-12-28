@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 758,
+  build: 759,
   emoteMs: 2200,   // Build 310: how long an emote's bubble stays over the head                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 56, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks. Build 613 (Cillian: more land, not cheaper land): 8 rows more to the south, two rows of plots (CHUNK_RANGE in world.js); an older save gets the rows put in above the cave's (migrate)
@@ -223,8 +223,7 @@ export const CONFIG = {
   // grows by one at each of `patience`; online, `per` people an order a day, and a crate delivered brings `crate` (late, missed)
   known: { full: 500, words: [[0, 'new here'], [50, 'known locally'], [150, 'well known'], [275, 'popular'], [400, 'famous in the square'], [2000, 'known across the valley'], [10000, 'known across the county'], [50000, 'known across the country'], [150000, 'a household name']], patience: [150, 500],
     online: { per: 10000, crate: 60, late: 15, missed: -60 }, farmsN: 6,
-    farms: [{ name: 'Hollow Oak Farm', n: 9200 }, { name: 'Greenvale Estates', n: 4100 }, { name: 'Old Mill Orchard', n: 1700 }, { name: 'Bramblewick Acres', n: 720 }, { name: 'Sunny Patch Co.', n: 310 }, { name: 'Mossgate Growers', n: 110 }, { name: 'Larkspur Lodge' }, { name: 'Fenwick Fields' }, { name: 'Thistledown Farm' }, { name: 'Copper Beech' }, { name: 'Two Rivers' }, { name: 'Pebble Lane' }],
-    jobs: [['wheat', 'the Old Mill'], ['carrots', 'the school kitchen'], ['tomatoes', 'the Station Hotel'], ['potatoes', 'the crisp maker'], ['strawberries', 'the Crumb Bakery'], ['peppers', 'the hot sauce maker'], ['cabbages', 'the soup kitchen'], ['apples', 'the juice bar'], ['flowers', 'the florist']] },
+    farms: [{ name: 'Hollow Oak Farm', n: 9200 }, { name: 'Greenvale Estates', n: 4100 }, { name: 'Old Mill Orchard', n: 1700 }, { name: 'Bramblewick Acres', n: 720 }, { name: 'Sunny Patch Co.', n: 310 }, { name: 'Mossgate Growers', n: 110 }, { name: 'Larkspur Lodge' }, { name: 'Fenwick Fields' }, { name: 'Thistledown Farm' }, { name: 'Copper Beech' }, { name: 'Two Rivers' }, { name: 'Pebble Lane' }] },
   stockboard: { price: 150 },   // Build 734: the stock board, bought once
   hens: { gate: 5000, perCoop: 6, feedHolds: 40, nestHolds: 24, radius: 2, room: 1, eggMult: 2, coopPrice: 900, henPrice: 150, feederPrice: 120, feeder2Holds: 160, feeder2Price: 480, feedReach: 3, dishHolds: 12,
     boughtFeed: 1.2, roosterPrice: 200, hatchNights: 3, growNights: 4, layDays: 40, oldLay: 0.5, boughtAge: 6,
@@ -240,7 +239,7 @@ export const CONFIG = {
   // sold `gates` worth of crops in all.
   loan: { sizes: [250, 600, 1500, 5000, 15000, 50000, 150000, 400000], gates: [0, 500, 2000, 10000, 40000, 100000, 250000, 600000], nightly: 0.02, payments: [25, 100, 1000, 10000, 100000], graceDays: 14, cut: 0.1, share: 0.25, lateFee: 0.1, catalogMax: 5000,   // Build 239: loans up to this size from the catalogue, bigger ones at the Bank in the Exchange
    
-    credit: { min: -3, max: 3, paid: 1, late: -2, rateStep: 0.1, held: 3, cleared: 1, contract: 0.25, bulk: 0.5, stallDay: 0.05, stallHit: 5, vault: -0.5, cellar: -1.5 } },   // Build 238: past the grace a one-off fee and the interest runs on; your credit (paid on time up, late down; a bad mark fades a step a season) moves your rate and your biggest loan   // Build 215: sizes to $400K by lifetime sales; the nightly rate is now the bank's (see bank)
+    credit: { min: -3, max: 3, paid: 1, late: -2, rateStep: 0.1, held: 3, cleared: 1, stallDay: 0.05, stallHit: 5, vault: -0.5, cellar: -1.5 } },   // Build 238: past the grace a one-off fee and the interest runs on; your credit (paid on time up, late down; a bad mark fades a step a season) moves your rate and your biggest loan   // Build 215: sizes to $400K by lifetime sales; the nightly rate is now the bank's (see bank)
   // Build 215: the bank's rate (a nightly rate, set each season: drifting back toward `start` by `revert`, nudged by `vol`),
   // a loan's cost over it, and treasury bonds: sizes, terms in nights, a long bond paying `longBonus` × the rate
   // Build 216: the Exchange: commission each way; the market's mood (kept, nudged); a night's chance of news / a rumour for each company;
@@ -342,12 +341,10 @@ export const CONFIG = {
   // Build 97: the small truck is 800 for 96 a night (the maxed porch crate cost 285 for 48, but the truck is a vehicle);
   // each tier after costs a little under its load ratio: medium 1500 for 192 (x1.9), large 2200 for 288 (x1.47). From the medium up the bed is too high to load by hand: the forklift does it.
   // Build 95: a crate holds 24, so the small truck (4 crates, 96) carries twice the fully extended porch crate (48).
-  // Build 199: contracts. `qty` and `days` by tier (standing / tierEvery); slots open at these standings; paid in full
-  // nightly, `bonus` of what was paid when filled, `forfeit` of the short ones' worth when missed.
-  // Build 201: wanted notices: `wantedQty` of an order's size, paid `wantedPay` × full price, pinned `wantedDays`. The ladder runs on to 2,000.
-  // Build 236→237: what opens what. Bought: your stall at the market and the contract board (after the truck). Earned: the
+  // Build 236→237: what opens what. Bought: your stall at the market. Earned: the
   // Root Cellar and the Exchange open once the farm has sold this much in its life (the Vault is in casino.vault.unlock)
-  unlocks: { stall: 250, contracts: 1500, cellar: 5000, exchange: 25000 },
+  oldBoard: 1500,   // Build 759: what the contract board cost, given back to farms that had it
+  unlocks: { stall: 250, cellar: 5000, exchange: 25000 },
   // Build 242: the kitchen (K1: jam). It shows in the catalogue once the farm has sold `gate`; opening it brings the
   // Kitchen supplies sign, a dispatch crate and some floor. Heats: how fast the pot cooks (doneness a game minute) and
   // the power it draws. It sets between `window`, best at `best`; 100 is burnt.
@@ -430,8 +427,6 @@ export const CONFIG = {
     // Build 294: pie. fill: crops' worth of filling a pie (a jar of jam is jarUnits); wet bands: under bands[0] wants a closed lid, under bands[1] vented, above a lattice; past soggy it soaks the pastry (soak: how fast); chopped is cutDrier drier; depth: one kind of filling is depth[0] as good, full at depth[1] kinds; heat: the oven it likes; a jar's gain share in it is jamShare
     pie: { fill: 3, jarUnits: 2, jamWet: 0.3, cutDrier: 0.05, bands: [0.5, 0.66], soggy: 0.8, soak: 3, depth: [0.88, 3], heat: 2, excellent: 0.95, mults: [0.8, 2, 4, 5.5, 7.5], jamShare: 0.3, grain: 2, garlic: 0.2, garlicSlope: 1.2, sugarMax: 12, soften: 0.6, watery: 0.88, wateryShare: 0.25, floral: 0.2, sharp: 0.4, dessert: 0.75, sharpShare: 0.2, vegGreen: 0.12, vegEarthy: 0.25, lidBake: { closed: 0.85, vented: 0.95, lattice: 1, open: 1.15 }, restLift: 0.06 }, pieboxes: { pack: 12, price: 6 },
     breadbags: { pack: 12, price: 4 }, salt: { pack: 12, price: 3, worth: 0.25 } },
-  contracts: { offers: 3, offerDays: 2, qty: [30, 60, 120, 200, 320, 480, 800, 1200, 2000], days: [5, 6, 7, 8, 9, 10, 12, 14, 16], tierEvery: 2, slotsAt: [0, 4, 10], bonus: 0.2, forfeit: 0.25, driedShare: 0.15, wantedQty: 0.5, wantedPay: 1.3, wantedDays: 14,
-    bulk: { after: 5, nights: [4, 7], slack: 3, min: 300, bonus: 0.4, standing: 2, onBoard: 3, keep: 0.7 } },   // Build 237: one bulk order at a time, sized to what you sell of a crop a night
   truck: { midday: { price: 4500, hour: 12, away: 60 }, second: [6000, 9000, 13000], third: [14000, 21000, 30000], fourth: [30000, 45000, 64000],   // Build 219: the second truck's tiers, in its own lane (Build 276: and a third and fourth, each in a lane of its own)   // Build 218: the midday run: the truck also goes at noon with what is loaded, back an hour later
     crateHolds: 24, emptiesOut: 4,   // Build 274: crateHolds is the first size's; every delivery crate on the farm is the size you have bought
     crates: [{ name: 'Crate', many: 'crates', holds: 24, forks: 3 }, { name: 'Big crate', many: 'big crates', holds: 48, price: 6000, forks: 3, carry: 0.75 }, { name: 'Bulk bin', many: 'bulk bins', holds: 96, price: 15000, forks: 3, stack: 3 }], tiers: [{ name: 'Small truck', slots: 4, price: 800 }, { name: 'Medium truck', slots: 8, price: 1500 }, { name: 'Large truck', slots: 12, price: 2200 }] },

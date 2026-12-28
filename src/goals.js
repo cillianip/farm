@@ -35,7 +35,7 @@ export const GOAL_CHAPTERS = [
   { title: 'The truck', reward: { money: 300 }, goals: [
     { key: 'truck', title: 'Get the truck', hint: 'Extend the porch crate fully, then the truck is in the catalogue.', of: 1, have: s => s.truck ? 1 : 0 },
     { key: 'night1k', title: 'Sell $1,000 in a day', hint: 'More beds, better crops, more crates on the truck.', of: 1000, have: s => Math.floor(bestNight(s)), money: true },
-    { key: 'contract', title: 'Fill a contract', hint: 'The contract board by the bay: a buyer wants so many of a kind by a day, and pays a bonus.', of: 1, have: s => s.contracts?.done || 0 } ] },
+    { key: 'stall100', title: 'Sell 100 at your stall', hint: 'The road sign goes to market. Put crops on your counter, set a price and open.', of: 100, have: s => s.market?.lifetime?.sold || 0 } ] },
   { title: 'A real farm', reward: { money: 600 }, goals: [
     { key: 'earn10k', title: 'Earn $30,000', hint: 'All told, from every sale. The kitchen opens there.', of: 30000, have: s => Math.floor(s.lifetime || 0), money: true },
     { key: 'plots10', title: 'Own 10 plots', hint: 'Land deeds: each one dearer than the last.', of: 10, have: s => s.world.chunks.length },

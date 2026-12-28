@@ -25,14 +25,13 @@ export const knownOrders = state => Math.floor(known(state) / K().online.per * 1
 const newFarm = (seed, k, taken, d) => { const names = K().farms.map(f => f.name).filter(n => !taken.includes(n)); return { name: names[Math.floor(u(`new${seed}:${k}`) * names.length)] || `Farm ${k}`, n: Math.round(30 + u(`n${seed}:${k}`) * 120), grow: 0.05 + u(`g${seed}:${k}`) * 0.05, since: d }; };
 export function farmsOf(state) {
   const m = state.market, C = K(), D = day(state), seed = state.seed || 1; if (!m) return [];
-  if (!m.farms) m.farms = { day: D, k: 0, list: C.farms.slice(0, C.farmsN).map((f, i) => ({ name: f.name, n: f.n, grow: (u(`g0${seed}:${i}`) - 0.4) * 0.03, since: 1 })), jobs: [], news: null };
+  if (!m.farms) m.farms = { day: D, k: 0, list: C.farms.slice(0, C.farmsN).map((f, i) => ({ name: f.name, n: f.n, grow: (u(`g0${seed}:${i}`) - 0.4) * 0.03, since: 1 })), news: null };
   const F = m.farms; let guard = 0;
   while (F.day < D && guard++ < 60) { F.day++;
     for (const f of F.list) { const r = u(`d${seed}:${F.day}:${f.name}`), w = u(`w${seed}:${F.day}:${f.name}`); if (w < 0.08) f.grow = (u(`t${seed}:${F.day}:${f.name}`) - 0.42) * 0.06; f.grow *= f.n > 40000 ? 0.98 : 1; f.n = Math.max(5, Math.round(f.n * (1 + f.grow + (r - 0.5) * 0.02))); }
     const low = F.list.find(f => (f.n < 40 && f.grow < 0) || (F.day - f.since > 40 && u(`x${seed}:${F.day}:${f.name}`) < 0.004));   // a farm shuts, another opens in its place
     if (low) { const nf = newFarm(seed, ++F.k, [...F.list.map(f => f.name)], F.day); F.news = { day: F.day, text: `${low.name} has closed. ${nf.name} opened this week.` }; F.list[F.list.indexOf(low)] = nf; }
-    const by = [...F.list].sort((a, b) => b.n - a.n), jobs = []; for (let j = 0; j < 2; j++) { const f = by[Math.floor(u(`j${seed}:${F.day}:${j}`) ** 1.6 * by.length)], q = C.jobs[Math.floor(u(`q${seed}:${F.day}:${j}`) * C.jobs.length)], qty = Math.max(20, Math.round(Math.sqrt(f.n) * (8 + u(`y${seed}:${F.day}:${j}`) * 10) / 10) * 10); if (!jobs.some(x => x.farm === f.name)) jobs.push({ day: F.day, farm: f.name, qty, what: q[0], who: q[1] }); }
-    F.jobs = [...jobs, ...F.jobs].slice(0, 6); }
+  }
   if (F.day < D) F.day = D;   // a long time away: the last sixty nights are enough
   return F.list;
 }

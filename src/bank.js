@@ -11,7 +11,7 @@ export const ensureBank = state => { const b = state.bank || (state.bank = { rat
 export const bankRate = state => ensureBank(state).rate;
 // Build 238: your credit with the bank, -3 to +3: each step is 10% off (or on) the loan rate and a loan size up (or down)
 export const creditOf = state => state.credit?.score || 0;
-// Build 240: it is your reputation in town now: the Bank, the casino's door and the contract buyers all go by it; it can move in part-steps
+// Build 240: it is your reputation in town now: the Bank, and the casino's door go by it; it can move in part-steps
 export const creditWord = state => { const c = creditOf(state); return c >= 2.5 ? 'excellent' : c >= 0.5 ? 'good' : c > -0.5 ? 'unknown' : c > -1.5 ? 'shaky' : 'poor'; };
 export function creditMove(state, by) { const K = CONFIG.loan.credit, c = state.credit || (state.credit = { score: 0 }); c.score = Math.round(Math.max(K.min, Math.min(K.max, c.score + by)) * 100) / 100; return c.score; }
 export const loanRate = state => (CONFIG.bank.loanBase + CONFIG.bank.loanSpread * bankRate(state)) * (1 - CONFIG.loan.credit.rateStep * creditOf(state));
