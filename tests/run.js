@@ -5513,6 +5513,15 @@ await test('Build 554: the vat panel draws the scene; a crop\'s tint', async () 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('drawVatScene(ctx, { phase: pn') && !ui.includes("el('div', 'cv-meter')"), 'the panel is the scene, the old meter gone'); assert.ok(kt.includes('export function drawVatScene') && kt.includes('export const VAT_W = 176, VAT_H = 84'));
 });
+await test('Build 754: the unlock path in Farm 101, read off the farm; Online and freight its own chapter', async () => {
+  const U = await import('../src/unlocks.js'), G = await import('../src/guide.js'), s = newFarm(5); s.lifetime = 0; s.unlocks = { stall: true }; const all = st => U.unlockPath(st).flatMap(g => g.steps), at = (st, n) => all(st).find(q => q.name === n);
+  assert.equal(G.CHAPTERS[0].id, 'path'); assert.equal(at(s, 'Your stall').status, 'done', 'the stall is free'); assert.equal(at(s, 'Hens').status, 'next', 'the nearest by sales'); assert.equal(at(s, 'Fish').status, 'later');
+  s.lifetime = CONFIG.kitchen.gate; assert.equal(at(s, 'The kitchen').status, 'done'); assert.equal(at(s, 'Solar').status, 'next'); assert.equal(at(s, 'Solar').have, CONFIG.kitchen.gate); assert.equal(U.unlockWords(at(s, 'Solar')), '$50,000 sold');
+  s.kitchen = { on: true, sold: { jam: 500 }, rungs: {} }; assert.equal(at(s, 'Jam machines').status, 'done'); assert.ok(!at(s, 'Bread').done, 'the fee is still to pay'); s.kitchen.rungs.bakery = true; assert.ok(at(s, 'Bread').done);
+  s.shop = { open: true, crops: 9000 }; assert.ok(!at(s, 'The railway').done, 'sold enough, not yet built'); s.freightOpen = true; assert.ok(at(s, 'The railway').done);
+  const es = G.entries().filter(e => e.chapter === 'online'); assert.ok(es.length >= 18, `${es.length} online pages`); for (const l of es.flatMap(e => e.lines)) assert.ok(!/undefined|NaN/.test(l), l); assert.ok(!G.entries().some(e => e.title === 'Unlocks by lifetime sales'), 'the wrong page gone');
+  assert.deepEqual(G.panelLink('shopdesk'), ['online', 'The online shop']);
+});
 await test('Build 753: the race\'s stripes and stamina panel; 101 says every race word and number; garlic reaches friends; a stronger tipsy; the deed waits; the ale flies to a pocket', async () => {
   const fs = await import('node:fs'), rd = f => fs.readFileSync(new URL('../src/' + f, import.meta.url), 'utf8'), rc = rd('render/race.js'), gd = rd('guide.js'), g = rd('game.js'), co = rd('coop.js'), ui = rd('ui.js');
   assert.ok(rc.includes('HOLD SPACE OR CLICK TO PUSH') && rc.includes("'BLOWN'") && rc.includes('mown stripes round the infield'), 'the panel and the stripes');
@@ -6453,7 +6462,7 @@ await test('Build 649: Farm 101 from every panel and every hover card', async ()
 });
 await test('Build 648: Farm 101 chapters 10 to 13: every chapter filled', async () => {
   const G = await import('../src/guide.js'), fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
-  const es = G.entries(); assert.ok(es.length >= 115, `${es.length} entries`); for (const c of G.CHAPTERS) assert.ok(es.filter(e => e.chapter === c.id).length >= 5, c.id);
+  const es = G.entries(); assert.ok(es.length >= 115, `${es.length} entries`); for (const c of G.CHAPTERS) assert.ok(c.path || es.filter(e => e.chapter === c.id).length >= 5, c.id);
   for (const e of es) { assert.ok(e.lines.length >= 1 && e.lines.length <= 5, e.title); for (const l of e.lines) assert.ok(l.replace(/<[^>]+>/g, '').length <= 200, `${e.title}: a long line`); assert.ok(e.lines.some(l => /<b>/.test(l)), `${e.title}: nothing bold`); }
   assert.ok(G.find('jockey', es).some(e => e.title === 'Jockeys') && G.find('vpn', es).some(e => e.chapter === 'coop') && G.find('santa', es).some(e => e.chapter === 'xmas'), 'found by a word'); assert.ok(es.find(e => e.title === 'The stable').lines[0].includes(money(CONFIG.horses.stablePrice)), 'numbers from the config');
   assert.ok(!ui.includes('Chapters 6 to 13 come with the next builds'), 'the note no longer promises chapters');
@@ -6467,7 +6476,7 @@ await test('Build 647: Farm 101 chapters 6 to 9; the Settings grid', async () =>
 });
 await test('Build 646: Farm 101: the book, its search, chapters 1 to 5 short and true', async () => {
   const G = await import('../src/guide.js'), fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), game = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8'), css = fs.readFileSync(new URL('../style.css', import.meta.url), 'utf8');
-  const es = G.entries(), ids = new Set(G.CHAPTERS.map(c => c.id)); assert.equal(G.CHAPTERS.length, 13); assert.ok(es.length >= 45, `${es.length} entries`);
+  const es = G.entries(), ids = new Set(G.CHAPTERS.map(c => c.id)); assert.equal(G.CHAPTERS.length, 15);   /* 754: the unlock path and online */ assert.ok(es.length >= 45, `${es.length} entries`);
   for (const e of es) { assert.ok(ids.has(e.chapter) && e.title && e.keys, e.title); assert.ok(e.lines.length >= 1 && e.lines.length <= 5, `${e.title}: ${e.lines.length} lines`); for (const l of e.lines) assert.ok(l.replace(/<[^>]+>/g, '').length <= 170, `${e.title}: a long line`); assert.ok(e.lines.some(l => /<b>/.test(l)), `${e.title}: nothing bold`); }
   for (const id of ['start', 'crops', 'water', 'power', 'auto']) assert.ok(es.filter(e => e.chapter === id).length >= 6, id);
   assert.ok(G.find('forklift', es).some(e => e.title === 'The forklift') && G.find('pressure head', es).some(e => e.title === 'Pressure') && G.find('zzzz', es).length === 0, 'the search'); assert.ok(es.find(e => e.title === 'Sprinklers').lines[1].includes(`reaches ${CONFIG.sprinkler.tiers[2].radius}`), 'numbers from the config');

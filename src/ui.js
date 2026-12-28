@@ -26,6 +26,7 @@ import * as CZ from './casino.js';
 import { hotbarRects, paperIcon, itemSprite } from './render/hud.js';   // Build 676: the waybill's crate cards
 import { whIcon, whColdIcon, whReeferIcon, whCraneIcon, whRollerIcon } from './render/warehouse.js';
 import { plantSprite, twinSprite, xmasTreeIcon, presentsSprite, snowballIcon } from './render/sprites.js';
+import { unlockPath, unlockWords } from './unlocks.js';
 import { CHAPTERS, entries as guideEntries, find as guideFind, panelLink, tileLink } from './guide.js';   // Build 646: Farm 101 (649: the links to it)   // Build 414, 620: the twin, 632: the tree's icon
 import { webLogo } from './render/web.js';   // Build 408   // Build 399 (407: the cold room's)
 import * as DIAG from './diag.js';
@@ -4230,14 +4231,27 @@ export class UI {
       const top = el('div', 'g-search'); top.appendChild(inp); body.appendChild(top);
       const wrap = el('div', 'g-wrap'), chaps = el('div', 'g-chaps'), list = el('div', 'g-list'); wrap.append(chaps, list); body.appendChild(wrap);
       const render = () => { chaps.innerHTML = ''; list.innerHTML = ''; const q = inp.value.trim(), pool = q ? guideFind(q, all) : all.filter(e => e.chapter === this.guideChap);
-        for (const c of CHAPTERS) { const n = all.filter(e => e.chapter === c.id).length, b = el('button', 'g-chap' + (!q && c.id === this.guideChap ? ' on' : ''), `${esc(c.name)}${n ? '' : '<small>soon</small>'}`); b.disabled = !n; b.onclick = () => { this.guideChap = c.id; inp.value = ''; this.guideQ = ''; render(); }; chaps.appendChild(b); }
-        if (q) list.appendChild(el('div', 'g-found', pool.length ? `${pool.length} ${pool.length === 1 ? 'entry' : 'entries'} for "${esc(q)}"` : `Nothing for "${esc(q)}" yet. Chapters 6 to 13 are still to come`));
+        for (const c of CHAPTERS) { const n = all.filter(e => e.chapter === c.id).length, b = el('button', 'g-chap' + (!q && c.id === this.guideChap ? ' on' : ''), `${esc(c.name)}${n || c.path ? '' : '<small>soon</small>'}`); b.disabled = !n && !c.path; b.onclick = () => { this.guideChap = c.id; inp.value = ''; this.guideQ = ''; render(); }; chaps.appendChild(b); }
+        if (q) list.appendChild(el('div', 'g-found', pool.length ? `${pool.length} ${pool.length === 1 ? 'entry' : 'entries'} for "${esc(q)}"` : `Nothing for "${esc(q)}" . Try a shorter word`));
+        if (!q && this.guideChap === 'path') { this.pathList(list, render); return; }   // Build 754
         for (const e of pool) { const key = `${e.chapter}:${e.title}`, open = q || this.guideOpenSet.has(key), row = el('div', 'g-entry' + (open ? ' open' : '')), head = el('div', 'g-head');
           if (e.icon) { try { head.appendChild(itemIcon(e.icon, s.species, 20)); } catch {} } head.appendChild(el('span', 'g-title', esc(e.title))); if (q) head.appendChild(el('small', 'g-chapname', esc(CHAPTERS.find(c => c.id === e.chapter)?.name || '')));
           head.onclick = () => { if (this.guideOpenSet.has(key)) this.guideOpenSet.delete(key); else this.guideOpenSet.add(key); render(); }; row.appendChild(head); if (open) for (const l of e.lines) row.appendChild(el('div', 'g-line', l)); list.appendChild(row); } };
       inp.oninput = () => { this.guideQ = inp.value; render(); }; render(); if (this.guideTo) { const want = this.guideTo; this.guideTo = null; setTimeout(() => { const t = [...list.querySelectorAll('.g-entry.open .g-title')].find(x => x.textContent === want); t?.closest('.g-entry')?.scrollIntoView({ block: 'start' }); }, 0); } else setTimeout(() => inp.focus(), 0);
       body.appendChild(el('div', 'pc-note', 'H opens this book anywhere. Type a word to search every chapter.'));
     }, 'guide');
+  }
+  // Build 754: the unlock path (Cillian: into the game). Each part of the farm, folded once all of it is open; a tick for what
+  // is, the next with how far along it is, the rest greyed with what they need. Read off the farm each time it is drawn
+  pathList(list, render) {
+    const fmt = (q, v) => q.sales ? `$${Math.floor(v).toLocaleString('en-US')}` : Math.floor(v).toLocaleString('en-US'), shown = this.pathOpen || (this.pathOpen = new Set());
+    for (const G of unlockPath(this.state)) {
+      const n = G.steps.filter(q => q.done).length, all = n === G.steps.length, open = !all || shown.has(G.name), box = el('div', 'up-group' + (all ? ' all' : '')), head = el('div', 'up-head', `<span>${esc(G.name)}</span><small>${n} of ${G.steps.length}</small>`);
+      if (all) { head.classList.add('fold'); head.onclick = () => { if (shown.has(G.name)) shown.delete(G.name); else shown.add(G.name); render(); }; } box.appendChild(head);
+      if (open) for (const q of G.steps) { const row = el('div', `up-step ${q.status}`); row.appendChild(el('i')); const t = el('div', 'up-text', `<b>${esc(q.name)}</b><span>${esc(unlockWords(q))}</span>${q.what && q.status !== 'later' ? `<p>${esc(q.what)}</p>` : ''}`);
+        if (q.status === 'next' && q.of > 1) t.appendChild(el('div', 'up-bar', `<div><i style="width:${Math.round(q.have / q.of * 100)}%"></i></div><small>${fmt(q, q.have)} / ${fmt(q, q.of)}</small>`)); row.appendChild(t); box.appendChild(row); }
+      list.appendChild(box);
+    }
   }
   openSettings() {
     const g = this.game, s = this.state;   // Build 193: the notebook button (Build 166) needs the farm; without it Settings never opened
