@@ -1533,7 +1533,7 @@ export class Game {
         else if ((!h || (h.kind === 'machine' && t?.belt && !t.obj)) && it && t && key !== this.lastHoldKey && S.inReach(s, tx, ty)) {
           if (S.ridesBelt(it)) go = (this.holdFrom === it.kind || ((it.kind === 'crop' || it.kind === 'product') && (this.holdFrom === 'crop' || this.holdFrom === 'product'))) && !!t.belt && !t.obj && S.heldCount(t.load) < CONFIG.power.belt.holds;   // Build 179: sweep crops along a belt; Build 191: only a press that began with crops in hand, so crops just picked up are not put straight back
           else if (it.kind === 'seed') go = t.tilled && !t.crop && !t.part && (!S.isTreeSpecies(s.species[it.species]) || S.treeFits(s, tx, ty));
-          else if (it.kind === 'tool' && it.tool === 'can') go = t.tilled && s.can.water > 0 && S.moistureOf(t) < CONFIG.soil.idealMax;
+          else if (it.kind === 'tool' && it.tool === 'can') go = t.tilled && s.can.water > 0 && S.moistureOf(S.soilOf(s, t)) < CONFIG.soil.idealMax;
           else if (it.kind === 'tool' && it.tool === 'hoe') go = t.t === 'grass' && !t.tilled && !t.crop && !t.track && !t.obj && !t.pipe && !t.line && !t.belt && !isTree(s.world, tx, ty);
         }
         if (go) { this.lastHoldKey = key; this.holdT = 0.12; this.click(); }
@@ -1936,7 +1936,7 @@ export class Game {
       else if (t.t === 'pond') { const P = (a, b) => tileAt(w, a, b)?.t === 'pond'; ctx.drawImage(pondTile((P(x, y - 1) ? 1 : 0) | (P(x + 1, y) ? 2 : 0) | (P(x, y + 1) ? 4 : 0) | (P(x - 1, y) ? 8 : 0) | (P(x + 1, y - 1) ? 16 : 0) | (P(x + 1, y + 1) ? 32 : 0) | (P(x - 1, y + 1) ? 64 : 0) | (P(x - 1, y - 1) ? 128 : 0), (x * 3 + y) & 3, (t.pw || 0) >= 1 ? { c: Math.round((t.pc ?? 100) / 5) * 5, f: Math.min(4, Math.max(1, Math.ceil(t.pw / CONFIG.fish.litres * 4))) } : null), sx, sy, T, T);   // Build 717: the pond, dug and lined (718: with its water)
         if ((t.pw || 0) >= 1 && (x + y) % 3 === 0 && !t.mat && !S.tileIced(this.state, t)) { const ph = (now / 2600 + x * 0.37 + y * 0.61) % 3; if (ph < 1.6) { const P2 = (a, b) => tileAt(w, a, b)?.t === 'pond'; const ry = P2(x, y - 1) ? 2 + (x * 5 + y) % 11 : 10 + (x + y) % 3, rx = Math.floor(ph * 6) + 3; ctx.fillStyle = 'rgba(235,250,248,0.35)'; ctx.fillRect(sx + rx * CONFIG.scale, sy + ry * CONFIG.scale, 3 * CONFIG.scale, CONFIG.scale); } } }   /* 718: a slow wave dash drifting across the water */
       else if (t.t === 'grass' && t.kfloor && !this.kcut?.hidden.has(y * w.w + x)) ctx.drawImage(kfloorTile((x * 7 + y * 3) & 3), sx, sy, T, T);   // Build 242: the kitchen floor; Build 243: laid tile by tile in its cutscene
-      else if (t.t === 'grass' && t.tilled) ctx.drawImage(soilTile(['dry', 'moist', 'wet', 'soggy'].indexOf(S.moistureState(t)), v & 3), sx, sy, T, T);   // Build 574: no shadow line round a bed (Cillian: it should be smooth)
+      else if (t.t === 'grass' && t.tilled) ctx.drawImage(soilTile(['dry', 'moist', 'wet', 'soggy'].indexOf(S.moistureState(S.soilOf(s, t))), v & 3), sx, sy, T, T);   // Build 574: no shadow line round a bed (Cillian: it should be smooth)
       else {
         ctx.drawImage(seasonal(se => grassTile(v, se, grassPatch(x, y)), look), sx, sy, T, T);   // Build 122: patches of lush, dry, clover and meadow
         if (t.t === 'grass' && !tree) {   // dirt spills over from a tilled neighbour: nobody tills a clean straight edge

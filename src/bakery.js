@@ -122,7 +122,7 @@ export function crockTick(state, dtMinutes) {
 // water: how wet it should feel (1 is what the flour drinks); lift: how far it should rise (its gluten × how far it has
 // proofed); proof: the band shown on the rise bar; heat: the oven it likes; mults: what each grade pays (yeasted breads take
 // more steps than flatbread, flatbread more than jam); packs: how many to a bag
-const RISEN = [1, 2, 3, 4.5, 6], FLAT = [0.9, 1.75, 2.5, 3.75, 5];   // Build 301: and Excellent
+export const RISEN = [1, 2, 3, 4.5, 6], FLAT = [0.9, 1.75, 2.5, 3.75, 5];   // Build 301: and Excellent
 export const BREADS = {
   loaf: { name: 'Loaf', many: 'loaves', bag: 'loaf', water: [0.88, 1.12], lift: [0.52, 1], proof: [75, 110], heat: 2, mults: RISEN, pack: 1, says: 'Strong flour, a full rise, a medium oven' },
   rolls: { name: 'Rolls', many: 'bags of 3', bag: 'bag of 3', water: [0.82, 1.06], lift: [0.45, 1], proof: [60, 105], heat: 2, mults: RISEN, pack: 3, says: 'Fairly strong flour, a shorter rise, a medium oven' },

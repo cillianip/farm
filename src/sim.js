@@ -1073,10 +1073,13 @@ export const TREE_SPAN = 2;
 export const bedsOf = c => c?.span === TREE_SPAN ? TREE_SPAN * TREE_SPAN : 1;   // Build 765: how many beds a plant in the ground stands on
 export const isTreeSpecies = sp => sp?.genome?.family === 'tree';
 export function cropAnchor(state, x, y) { const t = tileAt(state.world, x, y); if (!t?.part) return null; const a = tileAt(state.world, t.part.x, t.part.y); if (!a?.crop?.span) { delete t.part; return null; } return { t: a, x: t.part.x, y: t.part.y }; }
+// Build 767: whose soil a bed is: a tree drinks from one bed, its top-left, so its other three show that bed's water, and
+// what is poured on any of them goes to it (Cillian: the sprinkler looked as if it missed them)
+export const soilOf = (state, t) => { if (!t?.part) return t; const a = tileAt(state.world, t.part.x, t.part.y); return a?.crop?.span ? a : t; };
 export function spanTiles(state, x, y, span = TREE_SPAN) { const out = []; for (let dy = 0; dy < span; dy++) for (let dx = 0; dx < span; dx++) out.push([x + dx, y + dy, tileAt(state.world, x + dx, y + dy)]); return out; }
 export function treeFits(state, x, y) { return spanTiles(state, x, y).every(([, , t]) => t && t.t === 'grass' && t.tilled && !t.crop && !t.part && !t.obj && !t.belt); }
 function linkParts(state, x, y, span) { for (const [px, py, t] of spanTiles(state, x, y, span)) if (t && (px !== x || py !== y)) { t.part = { x, y }; t.cover = false; } }
-export function unlinkParts(state, x, y, c) { if (!c?.span) return; for (const [px, py, t] of spanTiles(state, x, y, c.span)) if (t && (px !== x || py !== y) && t.part?.x === x && t.part?.y === y) delete t.part; }
+export function unlinkParts(state, x, y, c) { if (!c?.span) return; for (const [px, py, t] of spanTiles(state, x, y, c.span)) if (t && (px !== x || py !== y) && t.part?.x === x && t.part?.y === y) { delete t.part; const a = tileAt(state.world, x, y); t.moisture = moistureOf(a); t.cw = a.cw || 0; } }
 export function inReach(state, x, y) { return dist(state.player.x, state.player.y, x + 0.5, y + 0.5) <= CONFIG.player.reach; }
 function spend(state, e) { e *= workMul(state); if (state.energy < e) return false; state.energy = Math.max(0, state.energy - e); return true; }   // Build 270: well fed, work costs less
 const fail = msg => ({ ok: false, msg });
@@ -1157,7 +1160,7 @@ export function useItem(state, slotIndex, x, y) {
   }
   if (item.kind === 'tool' && item.tool === 'can') {
     if (state.can.water <= 0) return fail('The can is empty. Fill it at the well.');
-    const beds = canTiles(state, x, y).map(([tx, ty]) => tileAt(state.world, tx, ty)).filter(tt => tt && tt.tilled);
+    const beds = canTiles(state, x, y).map(([tx, ty]) => soilOf(state, tileAt(state.world, tx, ty))).filter((tt, i, all) => tt && tt.tilled && all.indexOf(tt) === i);
     if (!beds.length) return fail(t.tilled ? '' : 'Only tilled soil takes water');
     if (!spend(state, E.water)) return fail('Too tired');   // energy first: no pour, no wet bed, no water lost
     for (const tt of beds) wetBed(tt, Math.min(CONFIG.soil.waterPerPour, 100 - moistureOf(tt)), state.can.clean || 0);   // a second pour can waterlog: the hoe turns it (Build 349: as clean as the can)
@@ -1430,7 +1433,7 @@ function harvestOrInspect(state, t, x, y) {
 
 // Turn a waterlogged bed with the hoe: lets the water out, nothing else changes.
 export function drainSoil(state, x, y) {
-  const t = tileAt(state.world, x, y);
+  const t = soilOf(state, tileAt(state.world, x, y));
   if (!t?.tilled) return fail('Only a bed can be turned');
   if (moistureOf(t) <= CONFIG.soil.soggyAbove) return fail('Not waterlogged');
   if (!spend(state, hoeEnergy(state))) return fail('Too tired');
