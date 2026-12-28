@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 761,
+  build: 762,
   emoteMs: 2200,   // Build 310: how long an emote's bubble stays over the head                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 56, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks. Build 613 (Cillian: more land, not cheaper land): 8 rows more to the south, two rows of plots (CHUNK_RANGE in world.js); an older save gets the rows put in above the cave's (migrate)
@@ -597,6 +597,7 @@ export const CONFIG = {
     // No premium for care genes: the cart buys a carrot and cannot tell how often it was watered. Thirst and hardiness pay
     // in your time (fewer pours, fewer withered beds), not in the price.
     breederSeedsOnSuccess: [2, 4],
+    extraBench: 350,   // Build 762: another breeding bench, each after × seedRack.extraGrowth
   },
 
   // Compost bin: crops and withered plants go in by hand during the day (one at a time, like the crate); the lid shuts

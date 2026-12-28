@@ -5,7 +5,7 @@ import * as S from '../sim.js';
 import { formatMoney } from '../economy.js';
 import { fertLook } from '../fertiliser.js';
 import { xmasTreeIcon, presentsSprite, snowballIcon } from './sprites.js';   // Build 623 (644: the presents and the snowball)
-import { cupSprite, birdCrateSprite, eggLook, barnIcon, cowIcon, milkIcon, fenceIcon, fenceGateIcon, feederIcon, henEggIcon, henIcon, roosterIcon, birdCrateIcon, coopIcon, bottleIcon, toolIcon, seedIcon, fertIcon, fuelIcon, stationPlanIcon, coverIcon, sprinklerSprite, witheredSprite, pipeSprite, pumpIcon, stationIcon, chestSprite, seedRackIcon, compostBinIcon, stableIcon, horseIcon, cormIcon } from './sprites.js';
+import { breedBenchIcon, cupSprite, birdCrateSprite, eggLook, barnIcon, cowIcon, milkIcon, fenceIcon, fenceGateIcon, feederIcon, henEggIcon, henIcon, roosterIcon, birdCrateIcon, coopIcon, bottleIcon, toolIcon, seedIcon, fertIcon, fuelIcon, stationPlanIcon, coverIcon, sprinklerSprite, witheredSprite, pipeSprite, pumpIcon, stationIcon, chestSprite, seedRackIcon, compostBinIcon, stableIcon, horseIcon, cormIcon } from './sprites.js';
 import { produceSprite, cropSprite, driedSprite } from './crops.js';
 import { kitchenIcon, aleBottleIcon, aleBottleHeld, BAR_ALE, drinkBottleHeld } from './kitchen.js';
 import { drainIcon, fishFeederIcon, pondMatIcon } from './pond.js';   // Build 718 (725)
@@ -149,6 +149,7 @@ export function itemSprite(it, species, sized = false) {   // sized: drawn at th
   if (it.kind === 'chest') return chestSprite(false, false, it.level || 0);
   if (it.kind === 'seedrack') return seedRackIcon();   // Build 195
   if (it.kind === 'compostbin') return compostBinIcon();
+  if (it.kind === 'breedbench') return breedBenchIcon();   // Build 762
   if (it.kind === 'egg') return henEggIcon(eggLook(species[it.species]));   // Build 316
   if (it.kind === 'hen') return henIcon(it.level ?? 1);
   if (it.kind === 'rooster') return roosterIcon(it.level ?? 1);   // Build 332

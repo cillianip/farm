@@ -1264,11 +1264,11 @@ export function useItem(state, slotIndex, x, y) {
   if (item.kind === 'cow' || item.kind === 'bull') return fail(`Click a barn with ${item.kind === 'cow' ? 'her' : 'him'} to move ${item.kind === 'cow' ? 'her' : 'him'} in`);
   if (item.kind === 'hen' || item.kind === 'rooster') return fail(`Click a coop with ${item.kind === 'hen' ? 'her' : 'him'} to move ${item.kind === 'hen' ? 'her' : 'him'} in`);
   if (item.kind === 'bird') return fail('Crated birds go to the butcher');   // Build 332
-  if (item.kind === 'seedrack' || item.kind === 'compostbin') {   // Build 195: another seed rack or compost bin, on open grass
+  if (item.kind === 'seedrack' || item.kind === 'compostbin' || item.kind === 'breedbench') {   // Build 195: another seed rack or compost bin, on open grass
     if (!isCleared(state.world, x, y) || t.t !== 'grass' || t.track || t.tilled || t.crop || t.obj || t.belt) return fail(t?.crop ? 'A plant grows there' : t?.obj ? 'Something stands there' : t?.tilled ? 'Flatten the bed first' : 'Set it on open grass');
     if (!spend(state, E.place)) return fail('Too tired');
     removeFromSlot(state.inventory, slotIndex, 1);
-    t.obj = item.kind === 'seedrack' ? newRack(state) : newBin(); state.beltRev = (state.beltRev || 0) + 1;
+    t.obj = item.kind === 'seedrack' ? newRack(state) : item.kind === 'breedbench' ? newBench() : newBin(); state.beltRev = (state.beltRev || 0) + 1;
     return { ok: true, msg: '', float: 'Set' };
   }
   if (item.kind === 'chest') {   // a field chest still in a pocket (older deliveries): set it on open grass anywhere that is yours, yard or farm
@@ -1502,7 +1502,7 @@ export function pickUpChest(state, x, y) {
 }
 // Build 196: a dryer, or a seed rack or compost bin bought after the first, lifts like a chest: hold on it and it comes up
 // with what is in it, to be set down again (a dryer on power line). state.carriedThing is the object itself.
-export const LIFTS = ['tub', 'xmastree', 'presents', 'cask', 'coop', 'barn', 'stable', 'churn', 'mashtun', 'copper', 'cheesevat', 'icemachine', 'feeder', 'dryer', 'seedrack', 'compostbin', 'pusher', 'stove', 'dispatch', 'ksign', 'stockboard', 'sugarworks', 'fueltank', 'mill', 'crock', 'bowl', 'oven', 'cutboard', 'fridge', 'freezer', 'kettle', 'packer', 'mixer', 'proofer', 'tunnel', 'vat', 'chopper', 'stockpot', 'piefill'];   // Build 244: the kitchen's pieces too; Build 247: the fuel tank, fuel and all
+export const LIFTS = ['tub', 'xmastree', 'presents', 'cask', 'coop', 'barn', 'stable', 'churn', 'mashtun', 'copper', 'cheesevat', 'icemachine', 'feeder', 'dryer', 'seedrack', 'compostbin', 'breedbench', 'pusher', 'stove', 'dispatch', 'ksign', 'stockboard', 'sugarworks', 'fueltank', 'mill', 'crock', 'bowl', 'oven', 'cutboard', 'fridge', 'freezer', 'kettle', 'packer', 'mixer', 'proofer', 'tunnel', 'vat', 'chopper', 'stockpot', 'piefill'];   // Build 244: the kitchen's pieces too; Build 247: the fuel tank, fuel and all
 // Build 619: what the forks take: the hoe's things and the machines that stand on the farm. The forks took any object but a
 // few, so a barn's or stable's part tiles came up as a part with no picture, and the farm would not draw (Cillian's crash);
 // a barn lifted by its top-left tile left its three parts behind. Now any of the four tiles lifts the building, as with the hoe
@@ -1617,6 +1617,10 @@ export function allRacks(state) { const R = objectPos(state, 'seedrack'), main =
 export function allBins(state) { const C = objectPos(state, 'compost'), placed = !!C && tileAt(state.world, C.x, C.y)?.t === 'compost'; return [{ x: placed ? C.x : null, y: placed ? C.y : null, cp: state.compost, main: true }, ...objTiles(state, 'compostbin').map(({ x, y, t }) => ({ x, y, cp: t.obj }))]; }   // the first always (its heap works even mid-carry); x null when it isn't standing anywhere
 export const placedBins = state => allBins(state).filter(B => B.x != null);
 export const newRack = state => ({ kind: 'seedrack', trays: state.seedRack.trays.map(() => ({ item: null, readyAt: null, startedAt: null })) });
+// Build 762 (Cillian): another breeding bench, the same way. A second glass counts for every bench
+export const newBench = () => ({ kind: 'breedbench', a: null, b: null, running: null, lastResult: null, result: null });
+export const benchAt = (state, t) => t?.obj?.kind === 'breedbench' ? t.obj : t?.t === 'bench' ? state.breeder : null;
+export function allBenches(state) { const P = objectPos(state, 'bench'), main = P && tileAt(state.world, P.x, P.y)?.t === 'bench' ? [{ x: P.x, y: P.y, bench: state.breeder, main: true }] : []; return [...main, ...objTiles(state, 'breedbench').map(({ x, y, t }) => ({ x, y, bench: t.obj }))]; }
 export const newBin = () => ({ kind: 'compostbin', inputs: [], running: null, ready: null, readyCount: 0 });
 export const extraCount = (state, kind) => objTiles(state, kind).length + [state.inventory, state.chest, ...chestTiles(state).map(c => c.t.obj)].reduce((n, inv) => n + (inv?.slots || []).reduce((m, it) => m + (it?.kind === kind ? it.qty : 0), 0), 0);
 export const seedsFromProduce = sp => sp.sterile || hasCorm(sp.genome) ? 0 : Math.max(CONFIG.seedRack.minSeeds, Math.round(sp.genome.count * CONFIG.seedRack.seedsPerFruit));
@@ -3340,6 +3344,7 @@ export function sleep(state, opts = {}) {
   { const said = crewNight(state); if (said) { report.crew = said; note('farm', said); } }   // Build 307: the crew's night
   // breeder
   if (state.breeder.running) { report.breeder = resolveBreed(state); if (state.breeder.queue) { state.breeder.running = state.breeder.queue; state.breeder.queue = null; report.breeder2 = resolveBreed(state); } }
+  for (const { bench: b, main } of allBenches(state)) if (!main && b.running) { const more = report.breeds = report.breeds || []; more.push(resolveBreed(state, b)); if (b.queue) { b.running = b.queue; b.queue = null; more.push(resolveBreed(state, b)); } }   // Build 762: the benches bought after
   { const bins = allBins(state), made = bins.filter(B => composting.has(B.cp) && B.cp.ready);
     if (made.length) report.compost = made.map(B => `${B.cp.ready.name} ×${B.cp.readyCount || 1}`).join(', ');
     for (const B of bins) { const heap = compostCount(state, B.cp); if (heap && !B.cp.running && !B.cp.ready) note('farm', `${bins.length > 1 ? 'A' : 'The'} compost bin holds ${heap}; it needs ${CONFIG.fertiliser.compostMinInputs} to start.`); } }
@@ -3416,27 +3421,27 @@ export function stash(state, slotIndex, to = state.chest) {
 
 // ---------- breeder ----------
 // Pick a parent from an inventory slot holding a crop or seed; consumes one.
-export function setBreederParent(state, which, slotIndex) {
+export function setBreederParent(state, which, slotIndex, bench = state.breeder) {
   const it = state.inventory.slots[slotIndex];
   if (!it || (it.kind !== 'crop' && it.kind !== 'seed')) return fail('Needs a crop or a seed');
-  if (state.breeder.running && !benchHasRoom(state)) return fail('Breeder is busy');
-  const cur = state.breeder[which];
+  if (bench.running && !benchHasRoom(state, bench)) return fail('Breeder is busy');
+  const cur = bench[which];
   if (cur && it.qty > 1 && !hasRoom(state.inventory, cur)) return fail('No pocket free for the parent it replaces');   // Build 393: never lose the one it replaces
   removeFromSlot(state.inventory, slotIndex, 1); if (cur) addItem(state.inventory, cur);
-  state.breeder[which] = { kind: it.kind, species: it.species, q: it.q || 0, qty: 1 };
+  bench[which] = { kind: it.kind, species: it.species, q: it.q || 0, qty: 1 };
   return { ok: true };
 }
 // Build 115: a compost bag on the bench's third slot. Only its Mutation counts there (its other stats are for beds):
 // the cross's mutation chances are multiplied by 1 + Mutation × mutationBonusPerPoint. Used up when the cross starts.
 export const bagBonus = bag => 1 + (bag?.fert?.stats?.mutation || 0) * CONFIG.fertiliser.mutationBonusPerPoint;
-export const benchBonus = state => bagBonus(state.breeder.bag);
-export function setBreederBag(state, slotIndex) {
+export const benchBonus = (state, bench = state.breeder) => bagBonus(bench.bag);
+export function setBreederBag(state, slotIndex, bench = state.breeder) {
   const it = state.inventory.slots[slotIndex];
   if (!it || it.kind !== 'fert') return fail('Needs a compost bag');
   if (!(it.fert?.stats?.mutation > 0)) return fail('This bag has no Mutation in it: on the bench only Mutation counts');
-  if (state.breeder.running && !benchHasRoom(state)) return fail('Breeder is busy');
-  const was = state.breeder.bag; if (was && it.qty > 1 && !hasRoom(state.inventory, was)) return fail('No pocket free for the bag it replaces');   // Build 393
-  state.breeder.bag = { ...it, qty: 1 }; removeFromSlot(state.inventory, slotIndex, 1); if (was) addItem(state.inventory, was);
+  if (bench.running && !benchHasRoom(state, bench)) return fail('Breeder is busy');
+  const was = bench.bag; if (was && it.qty > 1 && !hasRoom(state.inventory, was)) return fail('No pocket free for the bag it replaces');   // Build 393
+  bench.bag = { ...it, qty: 1 }; removeFromSlot(state.inventory, slotIndex, 1); if (was) addItem(state.inventory, was);
   return { ok: true };
 }
 // The seed book's checklist (Build 116): six finite lists of what a crop can be, and the first known species showing
@@ -3492,7 +3497,7 @@ export function discoveryChecklist(state) {
   for (const c of cats) { c.found = {}; for (const sp of known) for (const v of c.of(sp.genome)) if (c.all.includes(v) && !c.found[v]) c.found[v] = sp.id; }
   return cats;
 }
-export function clearBreederBag(state) { const b = state.breeder.bag; if (b) { if (!hasRoom(state.inventory, b)) return fail('No pocket free'); addItem(state.inventory, b); state.breeder.bag = null; } return { ok: true }; }   // Build 393: kept on the bench if there is no room
+export function clearBreederBag(state, bench = state.breeder) { const b = bench.bag; if (b) { if (!hasRoom(state.inventory, b)) return fail('No pocket free'); addItem(state.inventory, b); bench.bag = null; } return { ok: true }; }   // Build 393: kept on the bench if there is no room
 // The odds of a pair, worked out from the rules (exact, not sampled): the chance of each kind of mutation, and of each
 // rare trait in the child, at a given bonus. For the bench to show before and after a bag.
 export function breedOdds(A, B, bonus = 1) {
@@ -3504,23 +3509,23 @@ export function breedOdds(A, B, bonus = 1) {
   }
   return { shape: m, colour: 1 - (1 - m) ** 2, pattern: m, skin: m, any: 1 - (1 - m) ** (GENES.length - 1), traits, crossFamily: cf };
 }
-export function clearBreederParent(state, which) { const cur = state.breeder[which]; if (cur) { if (!hasRoom(state.inventory, cur)) return fail('No pocket free'); addItem(state.inventory, cur); state.breeder[which] = null; } return { ok: true }; }   // Build 393: kept on the bench if there is no room
+export function clearBreederParent(state, which, bench = state.breeder) { const cur = bench[which]; if (cur) { if (!hasRoom(state.inventory, cur)) return fail('No pocket free'); addItem(state.inventory, cur); bench[which] = null; } return { ok: true }; }   // Build 393: kept on the bench if there is no room
 // the same pair rolls the same dice whichever way round they sit on the bench
 const breedSeed = (state, A, B) => hashString(`${[A.id, B.id].sort().join("|")}|${state.seed}|${state.stats.breeds}|${dayOf(state)}`);
 const breedOrder = (A, B) => A.id < B.id ? [A, B] : [B, A];   // and the genomes meet the dice in a fixed order too; only the name keeps the bench order
 // What the bench says before you commit: the instability of this pairing (the roll itself stays hidden).
-export function breedPreview(state, bonus = 1) {
-  const b = state.breeder; if (!b.a || !b.b) return null;
+export function breedPreview(state, bonus = 1, b = state.breeder) {
+  if (!b.a || !b.b) return null;
   const A = state.species[b.a.species], B = state.species[b.b.species];
   const seed = breedSeed(state, A, B);
   const [P, Q] = breedOrder(A, B), res = cross(P.genome, Q.genome, seed, { mutationBonus: bonus });
   return { instability: res.instability, crossFamily: res.crossFamily, cost: breedCost(state, A, B), sterile: A.sterile || B.sterile };
 }
 export const benchGlasses = state => 1 + Math.min(1, state.breeder.level || 0);   // how many pairs a night
-export const benchHasRoom = state => benchGlasses(state) > 1 && !state.breeder.queue;   // a second glass free while the first is under way
-export function startBreed(state, mutationBonus = benchBonus(state)) {
-  const b = state.breeder;
-  if (b.running && !benchHasRoom(state)) return fail('Already breeding');
+export const benchHasRoom = (state, bench = state.breeder) => benchGlasses(state) > 1 && !bench.queue;   // a second glass free while the first is under way
+export function startBreed(state, mutationBonus = null, b = state.breeder) {
+  mutationBonus = mutationBonus ?? benchBonus(state, b);
+  if (b.running && !benchHasRoom(state, b)) return fail('Already breeding');
   if (!b.a || !b.b) return fail('Needs two parents');
   const A = state.species[b.a.species], B = state.species[b.b.species];
   if (A.sterile || B.sterile) return fail('Sterile plants cannot breed');
@@ -3548,8 +3553,8 @@ export function breedChild(A, B, seed, { mutationBonus = 1, species = {}, day = 
   }
   return { res, sp };
 }
-export function resolveBreed(state) {
-  const run = state.breeder.running; if (!run) return null;
+export function resolveBreed(state, bench = state.breeder) {
+  const run = bench.running; if (!run) return null;
   const A = state.species[run.a], B = state.species[run.b];
   const { res, sp } = breedChild(A, B, run.seed, { mutationBonus: run.mutationBonus, species: state.species, day: dayOf(state) });
   const out = { outcome: res.outcome, instability: res.instability, mutations: res.mutations, parents: [A.name, B.name], species: null, seeds: 0, isNew: false };
@@ -3566,15 +3571,15 @@ export function resolveBreed(state) {
   } else if (res.outcome === 'revert') {
     out.species = A.id; out.seeds = 2;
   }
-  state.breeder.running = null;
-  state.breeder.lastResult = out;
+  bench.running = null;
+  bench.lastResult = out;
   // the seeds wait on the bench until you go and take them
   const waiting = out.seeds ? { species: out.species, seeds: out.seeds, outcome: out.outcome } : null;
-  if (waiting) { if (state.breeder.result) state.breeder.result2 = waiting; else state.breeder.result = waiting; }
+  if (waiting) { if (bench.result) bench.result2 = waiting; else bench.result = waiting; }
   return out;
 }
-export function takeBreedResult(state) {
-  const b = state.breeder, which = b.result ? 'result' : b.result2 ? 'result2' : null, r = which && b[which]; if (!r) return fail('Nothing on the bench');
+export function takeBreedResult(state, b = state.breeder) {
+  const which = b.result ? 'result' : b.result2 ? 'result2' : null, r = which && b[which]; if (!r) return fail('Nothing on the bench');
   const left = addItem(state.inventory, { kind: 'seed', species: r.species, qty: r.seeds });
   if (left === r.seeds) return fail('Your pockets are full');
   const got = r.seeds - left; if (left) r.seeds = left; else { b[which] = null; if (which === 'result' && b.result2) { b.result = b.result2; b.result2 = null; } }

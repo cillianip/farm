@@ -113,6 +113,7 @@ export function itemName(it, species) {
   if (it.kind === 'gate') return 'Splitter';   // Build 314: the seed gate, renamed
   if (it.kind === 'seedrack') return 'Seed rack';   // Build 195: another one
   if (it.kind === 'compostbin') return 'Compost bin';
+  if (it.kind === 'breedbench') return 'Breeding bench';   // Build 762
   if (it.kind === 'withered') return 'Withered plant';
   if (it.kind === 'dish') return it.name; if (it.kind === 'loose') return `${it.name}, unpacked`;   // Build 242: the kitchen
   if (it.kind === 'jar') return 'Empty jar'; if (it.kind === 'tub') return 'Empty tub'; if (it.kind === 'blender') return 'Stick blender';   // Build 262, 266

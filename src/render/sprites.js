@@ -711,6 +711,7 @@ export const trayIcon = () => sprite('tray-icon', 16, 16, P => {
   for (const [x, y, c] of [[3, 9, '#5a3a1e'], [5, 8, '#e8c07a'], [6, 10, '#5a3a1e'], [8, 9, '#e8c07a'], [9, 8, '#5a3a1e'], [10, 10, '#e8c07a'], [12, 9, '#5a3a1e'], [4, 11, '#e8c07a'], [11, 11, '#5a3a1e'], [7, 11, '#5a3a1e']]) P.px(x, y, c);
 });
 export const seedRackIcon = () => fitIcon('seedrack-icon', seedRackSprite(0));   // Build 195: another rack or bin, as a pocket icon
+export const breedBenchIcon = () => fitIcon('breedbench-icon', benchSprite(0));   // Build 762
 export const compostBinIcon = () => fitIcon('compostbin-icon', compostSprite(0));
 export function fitIcon(key, img) {
   return sprite(`icon:${key}`, 16, 16, (P, ctx) => { const sc = 16 / img.height, w = Math.round(img.width * sc); ctx.imageSmoothingEnabled = false; ctx.drawImage(img, Math.round((16 - w) / 2), 0, w, 16); });
