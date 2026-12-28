@@ -113,6 +113,7 @@ export class Game {
     setPlayerLook(savedLook());   // Build 283: your farmer's look
     this.resize();
     window.addEventListener('resize', () => this.resize());
+    document.addEventListener('focusout', () => setTimeout(() => { if (!/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')) window.scrollTo(0, 0); }, 60));   // Build 758: an iPad's keyboard pushes the page up; put it back when it goes
     this.bindInput();
     if (this.title) this.ui.showTitle(); else if (this.offlineReport) this.ui.toast(this.offlineReport);
     this.last = performance.now();
