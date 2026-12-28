@@ -1,4 +1,5 @@
 // The rules of the game: time, growth, actions, the crate and the cart, sleep, breeding, compost. Pure JS, testable in Node.
+import { artNight } from './dealer.js';   // Build 763
 import { CONFIG } from './config.js';
 import { makeRng, randomSeed, hashString } from './rng.js';
 import { WH_RACKS, WH_DOCKS, isStoreRow } from './world.js';   // Build 421: the model farm's warehouse
@@ -3341,6 +3342,7 @@ export function sleep(state, opts = {}) {
   if (report.loan?.paid) report.lines.push(`The bank took ${formatMoney(report.loan.taken)} of the night's sales: the loan is paid off.`);
   else if (report.loan?.late) report.lines.push(`The loan is overdue: ${report.loan.taken ? `the bank took ${formatMoney(report.loan.taken)}, a quarter of the night's sales, and` : 'the bank'} added ${formatMoney(report.loan.interest)} interest. ${formatMoney(report.loan.owed)} still owed.`);
   else if (report.loan?.interest != null) report.lines.push(`The bank added ${formatMoney(report.loan.interest)} interest: ${formatMoney(report.loan.owed)} owed. Pay back at the Bank in the Exchange.`);
+  for (const t of artNight(state)) note('town', t);   // Build 763: a fake you sold, found out
   { const said = crewNight(state); if (said) { report.crew = said; note('farm', said); } }   // Build 307: the crew's night
   // breeder
   if (state.breeder.running) { report.breeder = resolveBreed(state); if (state.breeder.queue) { state.breeder.running = state.breeder.queue; state.breeder.queue = null; report.breeder2 = resolveBreed(state); } }

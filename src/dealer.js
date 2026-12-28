@@ -8,8 +8,9 @@
 import { CONFIG } from './config.js';
 import { makeRng, hashString } from './rng.js';
 import { PAINTERS } from './painters.js';
-import { artWorld, ensureArt, painter, parseKey, picKey, pictureOf, ownerOf, isLost, exists, worthToday, salesOf, allFamous, nice, money, YOU } from './art.js';
+import { artWorld, ensureArt, painter, parseKey, picKey, pictureOf, ownerOf, isLost, exists, worthToday, salesOf, allFamous, nice, money, YOU, COLLECTORS } from './art.js';
 import { known, addKnown, knownPatience } from './known.js';
+import { earn } from './economy.js';
 
 const D = () => CONFIG.art.deal, dayOf = s => Math.floor(s.minutes / 1440) + 1, no = msg => ({ ok: false, msg }), r2 = v => Math.round(v * 100) / 100;
 const TOWN = ['Moss', 'Perrin', 'Juno', 'Wick', 'Tansy', 'Rook', 'Fennel', 'Bay', 'Clem', 'Sorrel', 'Teal', 'Linden'], PROS = ['Arden Pike', 'Robin Quayle', 'Lux Marlowe', 'Sasha Vane', 'Emery Stroud', 'Marlo Finch'];
@@ -53,7 +54,8 @@ export function dueCaller(state) {
   if (T.n >= C.perDay || state.minutes < T.next || m.caller || m.npcs.some(n => n.art)) return null;
   const o = makeOffer(state, `${day}:${T.n}`); T.n++; T.next = null; return o;
 }
-export function startCaller(state, n) { const m = state.market; m.caller = { ...n.art, npc: n.id, until: state.minutes + D().wait }; n.bubble = { kind: 'art' }; }
+
+export function startCaller(state, n) { const m = state.market; if (n.art.buy) return meetBuyer(state, n); m.caller = { ...n.art, npc: n.id, until: state.minutes + D().wait }; n.bubble = { kind: 'art' }; }
 // they go: `how` is deal, no, cross or late
 export function endCaller(state, how, line) { const m = state.market, c = m.caller; m.caller = null; if (!c) return; const n = m.npcs.find(q => q.id === c.npc); if (n) { n.t = n.spot?.mins ?? 0; n.bubble = null; n.art = null; } m.events.push({ type: 'haggle', how: how === 'deal' ? 'deal' : 'walk', line, x: n?.x, y: n?.y }); }
 export function callerTick(state) { const c = state.market.caller; if (!c) return; if (!state.market.npcs.some(n => n.id === c.npc)) state.market.caller = null; else if (state.minutes >= c.until) endCaller(state, 'late', '"I can\'t wait all day."'); }
@@ -63,8 +65,8 @@ export const stay = state => { const c = callerOf(state); if (c) c.until = Math.
 export const peopleFor = price => Math.max(1, Math.round(Math.sqrt(price) * D().buyPeople));
 function take(state, price) {
   const c = callerOf(state); if (state.money < price) return no('Not enough money');
-  const day = dayOf(state), art = ensureArt(state), fair = price >= worthToday(state, c.key) * D().fair; state.money = r2(state.money - price); state.market.today.spent = r2((state.market.today.spent || 0) + price);
-  (art.own = art.own || []).push({ key: c.key, fake: c.fake || null, paid: price, day, from: c.from || null, name: c.name });
+  const day = dayOf(state), art = ensureArt(state), fair = price >= worthToday(state, c.key) * D().fair; state.money = r2(state.money - price); state.market.today.spent = r2((state.market.today.spent || 0) + price); state.market.today.spentTrade = r2((state.market.today.spentTrade || 0) + price);
+  mine(state).push({ id: newId(state), key: c.key, fake: c.fake || null, paid: price, day, from: c.from || null, name: c.name });
   if (c.fake !== 'owned' && c.fake !== 'number') (art.log = art.log || []).push({ d: day, key: c.key, price, seller: c.from || 'a private seller' });   /* the records believe a good fake too; the other two they never would */
   const people = fair ? peopleFor(price) : 0; if (people) addKnown(state, people); endCaller(state, 'deal', '"Deal."');
   return { ok: true, msg: '', bought: c.key, paid: price, people, float: `−${money(price)}` };
@@ -88,5 +90,60 @@ export function seen(state, c, looked, turned) {
   if (turned) out.push(`Label: ${titleOf(state, c.key)}`, c.from ? `Stamped: ${c.from}` : 'No owner\'s stamp'); return out;
 }
 // what you have bought, with what each would be worth if it is what they said
-export const yours = state => (state.art?.own || []).map(o => ({ ...o, name: titleOf(state, o.key), by: painter(parseKey(o.key).id).name, worth: worthToday(state, o.key) }));
+export const yours = state => mine(state).map(o => ({ ...o, name: titleOf(state, o.key), by: painter(parseKey(o.key).id).name, worth: worthToday(state, o.key) }));
 export { exists, picKey };
+
+// ---------- Build 763: selling them ----------
+// Put up to `sell.out` of your pictures out, each at a price of yours or for offers only. Collectors come for them while the
+// stall is open. One who would pay your price pays it; one who nearly would, or who came for offers, makes you an offer, and
+// `market.caller` is the bargain again, with `buy` set. A fake goes as if it were real, and is mostly found out a few days
+// later (art.due): the money goes back, the fake comes back marked, the record is struck, and a share of your people leave.
+const X = () => D().sell;
+const newId = state => { const a = ensureArt(state); return a.ids = (a.ids || 0) + 1; };
+export function mine(state) { const a = ensureArt(state); a.own = a.own || []; for (const o of a.own) if (o.id == null) o.id = newId(state); return a.own; }
+export const picById = (state, id) => mine(state).find(o => o.id === id) || null;
+export const outNow = state => (state.art?.own || []).filter(o => o.out);
+export const copyPrice = (state, o) => Math.max(1, nice(worthToday(state, o.key) * X().copy));
+export const buyersADay = state => X().perDay + X().more.filter(n => known(state) >= n).length;
+export function putOut(state, id, price = null) {
+  const o = picById(state, id); if (!o) return no('You no longer have it'); if (o.known) return no('Everyone knows it is a fake: sell it as a copy'); if (!o.out && outNow(state).length >= X().out) return no(`Only ${X().out} fit on the stall`);
+  if (price != null) { price = Math.round(+price); if (!(price > 0)) return no('Set a price first'); } o.out = { price }; return { ok: true, msg: '', put: true };
+}
+export function takeIn(state, id) { const o = picById(state, id); if (!o) return no('You no longer have it'); if (callerOf(state)?.buy === id) endCaller(state, 'no', '"Oh. Another time."'); delete o.out; return { ok: true, msg: '' }; }
+const income = (state, v) => { const t = state.market.today; state.money = r2(state.money + v); earn(state, 'art', v); t.art = r2((t.art || 0) + v); t.money = r2((t.money || 0) + v); };
+export function sellCopy(state, id) { const o = picById(state, id); if (!o) return no('You no longer have it'); const v = copyPrice(state, o), was = !o.known && o.fake !== 'owned' && o.fake !== 'number'; if (callerOf(state)?.buy === id) endCaller(state, 'no', '"Oh. A copy?"'); mine(state).splice(mine(state).indexOf(o), 1); if (was) strike(state, o.key); income(state, v); return { ok: true, msg: '', copy: true, total: v, float: `+${money(v)}` }; }
+const strike = (state, key) => (ensureArt(state).log = state.art.log || []).push({ d: dayOf(state), key, price: 0, struck: true });
+export function dueBuyer(state) {
+  const m = state.market, C = X(), day = dayOf(state), L = outNow(state); if (!m.open || !L.length || m.caller || m.npcs.some(n => n.art)) return null;
+  const T = m.buyDay?.day === day ? m.buyDay : (m.buyDay = { day, n: 0, next: null }), r = makeRng(hashString(`${state.seed || 1}:artbuy:${day}:${T.n}`)); if (T.n >= buyersADay(state)) return null;
+  if (T.next == null) T.next = state.minutes + r.range(...(T.n ? C.gap : C.first)); if (state.minutes < T.next) return null;
+  T.n++; T.next = null; const o = r.pick(L), w = worthToday(state, o.key), names = COLLECTORS.filter(n => n !== o.from), patience = r.int(...D().patience) + knownPatience(state);
+  return { buy: o.id, key: o.key, name: r.pick(names), look: lookOf(w), top: nice(w * r.range(...C.top)), first: 0, patience, full: patience, v: 1 };
+}
+function meetBuyer(state, n) {
+  const m = state.market, c = n.art, o = picById(state, c.buy), C = X(), leave = (kind, line) => { n.bubble = { kind }; n.art = null; m.events.push({ type: 'haggle', how: 'walk', line, x: n.x, y: n.y }); }; if (!o?.out) return leave('none', '"Oh, it\'s gone."');
+  const price = o.out.price; if (price != null && price <= c.top) { const r = sellTo(state, o, price, c.name); m.artSold = { key: o.key, price, who: c.name, people: r.people, n: (m.artSold?.n || 0) + 1 }; n.bubble = null; n.art = null; m.events.push({ type: 'sale', total: price, tip: 0, qty: 1, x: n.x, y: n.y }); return; }
+  if (price != null && price > c.top * C.reach) return leave('dear', '"Too dear for me."');
+  const r = makeRng(hashString(`${state.seed || 1}:artopen:${c.key}:${n.id}`)), offer = Math.min(c.top, nice(c.top * r.range(...C.open)));
+  m.caller = { ...c, offer, first: offer, price, npc: n.id, until: state.minutes + D().wait, line: price != null ? `${money(price)} is more than I had in mind. Would you take ${money(offer)}?` : `I like this one. I can offer ${money(offer)}.` }; n.bubble = { kind: 'offer' };
+}
+function sellTo(state, o, price, who) {
+  const a = ensureArt(state), day = dayOf(state), L = mine(state), C = X(), r = makeRng(hashString(`${state.seed || 1}:found:${o.id}:${day}`)), people = Math.max(1, Math.round(Math.sqrt(price) * C.people)); L.splice(L.indexOf(o), 1); income(state, price); addKnown(state, people);
+  if (o.fake !== 'owned' && o.fake !== 'number') (a.log = a.log || []).push({ d: day, key: o.key, price, seller: YOU, buyer: who });
+  const roll = r(), days = r.int(...C.foundDays); if (o.fake && roll < (o.fake === 'owned' || o.fake === 'number' ? C.foundOwned : C.found)) (a.due = a.due || []).push({ o: { ...o, out: undefined }, price, who, day: day + days });
+  return { people };
+}
+export function acceptBuyer(state) { const c = callerOf(state); return c?.buy ? closeWith(state, c.offer) : no('They have gone'); }
+function closeWith(state, price) { const c = callerOf(state), o = picById(state, c.buy); if (!o) { endCaller(state, 'no', '"Oh, it\'s gone."'); return no('You no longer have it'); } const r = sellTo(state, o, price, c.name); endCaller(state, 'deal', '"Deal."'); return { ok: true, msg: '', sold: c.key, total: price, who: c.name, people: r.people, float: `+${money(price)}` }; }
+export function askBuyer(state, price) {
+  const c = callerOf(state), C = X(); if (!c?.buy) return no('They have gone'); price = Math.round(+price); if (!(price > 0)) return no('Name a price first'); if (price <= c.offer) return closeWith(state, c.offer); if (price <= c.top) return closeWith(state, price);
+  const greedy = price > c.top * C.insult, r = makeRng(hashString(`${state.seed || 1}:artask:${c.key}:${c.v}:${price}`)); c.patience -= greedy ? 2 : 1; c.v++; stay(state);
+  if (c.patience <= 0) { endCaller(state, 'cross', greedy ? '"You must be joking. Good day."' : '"Too rich for me."'); return { ok: true, msg: '', walked: true }; }
+  c.offer = Math.min(c.top, Math.max(c.offer, nice(c.offer + (c.top - c.offer) * r.range(...D().give)))); c.line = greedy ? `${money(price)}? No. ${money(c.offer)}.` : r.pick([`I can go to ${money(c.offer)}.`, `Meet me at ${money(c.offer)}?`, `${money(c.offer)}, and I should not.`]); return { ok: true, msg: '', offer: c.offer };
+}
+// each night: the fakes you sold that somebody has now looked at properly
+export function artNight(state) {
+  const a = state.art, out = []; if (!a?.due?.length) return out; const day = dayOf(state), L = a.due.filter(q => q.day <= day); a.due = a.due.filter(q => q.day > day);
+  for (const q of L) { const back = Math.min(state.money, q.price); state.money = r2(state.money - back); const lost = Math.round(known(state) * X().foundPeople); addKnown(state, -known(state) * X().foundPeople); if (q.o.fake !== 'owned' && q.o.fake !== 'number') strike(state, q.o.key); mine(state).push({ ...q.o, id: newId(state), known: true }); out.push(`${titleOf(state, q.o.key)}, which you sold to ${sir(q.who)}, is a fake. You gave back ${money(back)}, and ${lost.toLocaleString('en-US')} ${lost === 1 ? 'person' : 'people'} went off you.`); }
+  return out;
+}

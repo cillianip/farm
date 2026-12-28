@@ -2711,15 +2711,17 @@ export class UI {
   // Build 760: the computer in the square: a browser, on the screen of whoever sits at it
   openComputer() { this.show('Computer', body => drawComputer(this, body), 'computer'); }
   // Build 761: a picture at your counter, and the ones you have bought (each on the screen of whoever opened it)
-  openOffer() { if (!this.state.market?.caller) return this.toast('They have gone'); this.artDo('stay'); this.show(`${this.state.market.caller.name} has a picture to sell`, body => drawOffer(this, body), 'artoffer'); }
-  openPictures() { this.artPage = 0; this.show('Your pictures', body => drawPictures(this, body), 'pictures'); }
-  // your answer: stay (you are looking), pay, offer, no. A guest's goes to the host, who gives it as them
-  artDo(act, price) {
-    const g = this.game, s = g.state; if (g.coop?.visiting) return g.coop.input('art', { act, price });
-    const r = act === 'pay' ? DL.payAsk(s) : act === 'offer' ? DL.offerFor(s, price) : act === 'no' ? DL.sendOff(s) : DL.stay(s); if (act === 'stay') return;
+  openOffer() { if (!this.state.market?.caller) return this.toast('They have gone'); this.artDo('stay'); const c = this.state.market.caller; this.show(c.buy ? `${c.name} wants to buy` : `${c.name} has a picture to sell`, body => drawOffer(this, body), 'artoffer'); }
+  openPictures() { this.artPage = 0; this.artSel = null; this.show('Your pictures', body => drawPictures(this, body), 'pictures'); }
+  // your answer: stay (you are looking), pay, offer, no; 763: accept, ask (a buyer); out, in, copy (one of your pictures, by id). A guest's goes to the host, who gives it as them
+  artDo(act, price, id) {
+    const g = this.game, s = g.state; if (g.coop?.visiting) return g.coop.input('art', { act, price, id });
+    const r = act === 'pay' ? DL.payAsk(s) : act === 'offer' ? DL.offerFor(s, price) : act === 'no' ? DL.sendOff(s) : act === 'accept' ? DL.acceptBuyer(s) : act === 'ask' ? DL.askBuyer(s, price) : act === 'out' ? DL.putOut(s, id, price) : act === 'in' ? DL.takeIn(s, id) : act === 'copy' ? DL.sellCopy(s, id) : DL.stay(s); if (act === 'stay') return;
     if (!r.ok) return g.ui.toastRes(r);
     if (r.bought) { g.sound.play('coins'); g.addFloat(r.float, s.player.x, s.player.y - 1.6, '#f6c453'); g.ui.toast(`Yours: ${DL.titleOf(s, r.bought)}, for ${formatMoney(r.paid)}.${r.people ? ` ${r.people} more ${r.people === 1 ? 'person knows' : 'people know'} your farm.` : ''}`); }
-    else if (r.walked) g.ui.toast('They took it and left.', 'warn'); else if (r.rude) g.ui.toast('That was an insult. People will hear about it.', 'warn'); g.save();
+    else if (r.sold) { g.sound.play('coins'); g.addFloat(r.float, s.player.x, s.player.y - 1.6, '#f6c453'); g.ui.toast(`Sold: ${DL.titleOf(s, r.sold)}, to ${r.who} for ${formatMoney(r.total)}. ${r.people} more ${r.people === 1 ? 'person knows' : 'people know'} your farm.`); }
+    else if (r.copy) { g.sound.play('coins'); g.addFloat(r.float, s.player.x, s.player.y - 1.6, '#f6c453'); }
+    else if (r.walked) g.ui.toast('They gave up and left.', 'warn'); else if (r.rude) g.ui.toast('That was an insult. People will hear about it.', 'warn'); g.save();
   }
   openTownBoard() {
     const s = this.state;
@@ -3709,12 +3711,12 @@ export class UI {
   // Rebuilt only when the bargain changes (game.js calls this every frame).
   haggleCard() {
     const s = this.state, h = s.market?.at ? s.market.haggle : null, c = !h && !this.openPanel && s.market?.at && (s.market.room || 'square') === 'square' ? s.market.caller : null, key = h ? `${h.npc}:${h.v}` : c ? `art${c.npc}` : '';
-    { const a = s.market?.caller, k = a ? `${a.npc}:${a.v}` : ''; if (k !== this.artKey) { this.artKey = k; if (this.openPanel?.key === 'artoffer') { if (a) this.refresh(); else this.closePanel(); } } }   // Build 761: the bargain moved on, or they left
+    { const a = s.market?.caller, k = a ? `${a.npc}:${a.v}` : '', w = this.openPanel?.key === 'pictures' ? (s.art?.own || []).map(o => `${o.id}${o.out ? o.out.price : ''}`).join() : ''; if (w !== (this.artOwn || '')) { const was = this.artOwn; this.artOwn = w; if (w && was) this.refresh(); } if (k !== this.artKey) { this.artKey = k; if (this.openPanel?.key === 'artoffer') { if (a) this.refresh(); else this.closePanel(); } } }   // Build 761: the bargain moved on, or they left
     if (key === this.haggleKey) return; this.haggleKey = key;
     let card = document.getElementById('haggle-card');
     if (!h && !c) { card?.remove(); return; }
     if (!card) { card = el('div', 'haggle-card'); card.id = 'haggle-card'; document.getElementById('game').appendChild(card); }
-    if (c) { card.innerHTML = ''; card.appendChild(el('div', 'haggle-say ao-card-say', `${esc(c.name)} has a picture to sell.`)); const row = el('div', 'haggle-row'), b = el('button', 'small primary', 'Look at it'), no = el('button', 'small', 'Not for me'); b.onclick = () => this.openOffer(); no.onclick = () => this.artDo('no'); row.append(b, no); card.appendChild(row); return; }   // Build 761
+    if (c) { card.innerHTML = ''; card.appendChild(el('div', 'haggle-say ao-card-say', `${esc(c.name)} ${c.buy ? `wants to buy ${esc(DL.titleOf(s, c.key))}` : 'has a picture to sell'}.`)); const row = el('div', 'haggle-row'), b = el('button', 'small primary', 'Look at it'), no = el('button', 'small', 'Not for me'); b.onclick = () => this.openOffer(); if (c.buy) { b.textContent = `Hear the offer`; no.textContent = 'No deal'; } no.onclick = () => this.artDo('no'); row.append(b, no); card.appendChild(row); return; }   // Build 761
     const it = s.market.counter.slots.find(x => x && itemKey(x) === h.key);
     card.innerHTML = '';
     card.appendChild(el('div', 'haggle-say', esc(h.line)));
@@ -3855,6 +3857,7 @@ export class UI {
         row('<b>All told</b>', `<b>${formatMoney(s.lifetime || 0)}</b>`);
         row(s.truck ? 'By the cart and the truck' : 'By the cart', formatMoney(inc.truck || 0));   // Build 318: the cart's sales count here too
         row('At your stall', formatMoney(inc.stall || 0));
+        if (inc.art) row('From pictures', formatMoney(inc.art));   // Build 763
         if (inc.contracts) row('From old contracts', formatMoney(inc.contracts));   // Build 759: what they paid still counts
         const m = s.market;
         if (m?.lifetime?.sold) { sec('Your stall'); row('Crops sold', num(m.lifetime.sold)); row('Takings', formatMoney(m.lifetime.money)); }

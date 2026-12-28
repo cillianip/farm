@@ -55,9 +55,9 @@ export function artWorld(state) {
     for (const A of PAINTERS) { cache.price[A.id] = []; cache.f[A.id] = { f: (u(`${id}:f0:${A.id}`) - 0.5) * A.wave, v: 0, sh: 0, up: 0 }; cache.made[A.id] = A.made.map(m => m[1]); cache.fresh[A.id] = []; } }
   // Build 761: what you bought (art.log) goes on the record on its day, before the next night's sales. A log that is not the one
   // already laid down (another farm copy, a late one from the host) starts the world over: it is the same up to that day.
-  const L = state.art.log || [], C = cache, n = C.logged || 0, sig = q => q ? `${q.d}|${q.key}|${q.price}` : '';
+  const L = state.art.log || [], C = cache, n = C.logged || 0, sig = q => q ? `${q.d}|${q.key}|${q.price}|${q.buyer || ''}` : '';
   if (n > L.length || (n && sig(L[n - 1]) !== C.logSig) || (L[n] && L[n].d < C.day)) { cache = null; return artWorld(state); }
-  const lay = d => { while (L[C.logged || 0] && L[C.logged || 0].d <= d) { const q = L[C.logged || 0], sale = { d: q.d, key: q.key, price: q.price, buyer: YOU, seller: q.seller, place: 'Your stall' }; C.sales.push(sale); if (!C.by.has(q.key)) C.by.set(q.key, []); C.by.get(q.key).push(sale); C.logged = (C.logged || 0) + 1; C.logSig = sig(q); } };
+  const lay = d => { while (L[C.logged || 0] && L[C.logged || 0].d <= d) { const q = L[C.logged || 0], sale = { d: q.d, key: q.key, price: q.price, buyer: q.buyer || YOU, seller: q.seller, place: 'Your stall' }; if (q.struck) { C.sales = C.sales.filter(z => z.key !== q.key); C.by.set(q.key, [{ d: q.d, key: q.key, price: 0, buyer: null, seller: null }]); } else { C.sales.push(sale); if (!C.by.has(q.key)) C.by.set(q.key, []); C.by.get(q.key).push(sale); }   /* 763: struck: found to be a fake, so it was never this picture */ C.logged = (C.logged || 0) + 1; C.logSig = sig(q); } };
   while (C.day < D) { night(C, state, C.day + 1); lay(C.day); }
   lay(C.day); return C;
 }

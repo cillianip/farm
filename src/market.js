@@ -1,7 +1,7 @@
 // The market: a lane of stalls an hour's walk down the track. Your stall sells to the shoppers who pass while you stand
 // there, at full price with no daily order and a tip on top; the other stalls sell seeds from elsewhere and hardware
 // on the spot. Pure rules; sim.js ticks it and game.js draws it. Nothing here touches the farm's tiles.
-import { LOOKS, dueCaller, startCaller, endCaller, callerTick } from './dealer.js';   // Build 761
+import { LOOKS, dueCaller, dueBuyer, startCaller, endCaller, callerTick } from './dealer.js';   // Build 761
 import { CONFIG } from './config.js';
 import { makeRng, hashString } from './rng.js';
 import { addItem, removeFromSlot, hasRoom, makeInventory, itemKey, isFood, itemName } from './items.js';
@@ -241,7 +241,7 @@ export function marketTick(state, dtMinutes) {
     if (m.nextAt == null) { const r = makeRng(state.seed ^ hashString('shopper' + m.count)); m.nextAt = now + r.range(C.arrivalMinutes[0], C.arrivalMinutes[1]) / k; }
     if (now >= m.nextAt) { spawnShopper(state); const r = makeRng(state.seed ^ hashString('next' + m.count)); m.nextAt = now + r.range(C.arrivalMinutes[0], C.arrivalMinutes[1]) / k; }
   } else m.nextAt = null;
-  { const o = marketOpen(state) && dueCaller(state); if (o) bringArt(state, o); } callerTick(state);   // Build 761
+  { const o = marketOpen(state) && (dueCaller(state) || dueBuyer(state)); if (o) bringArt(state, o); } callerTick(state);   // Build 761
   if (m.haggle && (now >= m.haggle.until || !haggler(state))) endHaggle(state, haggler(state), 'walk', '"Never mind."');   // Build 131: they waited long enough
   if (m.haggle && !m.counter.slots.some(it => it && itemKey(it) === m.haggle.key)) endHaggle(state, haggler(state), 'walk', '"Oh, it\'s gone."');   // Build 182: taken back: no more bargaining over it
   const keep = [];

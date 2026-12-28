@@ -3,8 +3,9 @@
 // selling, what you have seen so far, and the bargain. It runs on the screen of whoever opened it, a guest's too; the answers
 // go through ui.artDo. drawPictures: what you have bought.
 import { paint, worn, W, H } from '../painters.js';
-import { pictureOf, pictureSeed, pictureOpts, parseKey, painter, money, nice } from '../art.js';
-import { LOOKS, seen, tellOf, titleOf, yours } from '../dealer.js';
+import { CONFIG } from '../config.js';
+import { pictureOf, pictureSeed, pictureOpts, parseKey, painter, money, nice, moved, worthToday } from '../art.js';
+import { LOOKS, seen, tellOf, titleOf, yours, picById, copyPrice } from '../dealer.js';
 import { villagerSprite } from './sprites.js';
 import { festive } from '../festive.js';
 
@@ -33,23 +34,49 @@ function drawBack(cv, state, c) {
 }
 export function drawOffer(ui, body) {
   const s = ui.state, c = s.market?.caller; if (!c) { body.appendChild(Object.assign(document.createElement('div'), { className: 'pc-note', textContent: 'They have gone.' })); return; }
-  const V = ui.artView?.key === c.key && ui.artView.npc === c.npc ? ui.artView : (ui.artView = { key: c.key, npc: c.npc, mode: '', looked: false, turned: false, bid: null }), X = pictureOf(s, c.key), L = LOOKS[c.look], n = s.market.npcs.find(q => q.id === c.npc), lo = Math.max(1, nice(c.first * 0.2)), step = c.first >= 10000 ? 100 : c.first >= 1000 ? 10 : c.first >= 200 ? 5 : 1; V.bid = Math.max(lo, Math.min(c.ask, V.bid ?? Math.round(c.ask * 0.7 / step) * step));
+  if (c.buy) return drawBuyer(ui, body);
+  const V = ui.artView?.key === c.key && ui.artView.npc === c.npc ? ui.artView : (ui.artView = { key: c.key, npc: c.npc, mode: '', looked: false, turned: false, bid: null }), X = pictureOf(s, c.key), L = LOOKS[c.look], n = s.market.npcs.find(q => q.id === c.npc), lo = Math.max(1, nice(c.first * 0.2)), step = stepOf(c.first); V.bid = Math.max(lo, Math.min(c.ask, V.bid ?? Math.round(c.ask * 0.7 / step) * step));
   body.innerHTML = `<div class="ao"><div class="ao-pic"><div class="ao-frame"><canvas width="${W * Z}" height="${H * Z}"></canvas></div><div class="ao-acts"><button data-a="close">Look closely</button><button data-a="turn">Turn it over</button><button data-a="up">Look it up</button></div></div>
     <div class="ao-side"><div class="ao-who"><canvas class="ao-face" width="16" height="16"></canvas><div class="ao-say">"${esc(c.line)}"</div></div><div class="ao-pat"><span>${esc(c.name)}, ${L.who}</span><span class="ao-pips" title="Patience">${Array.from({ length: c.full }, (_, i) => `<i class="${i < c.patience ? 'on' : ''}"></i>`).join('')}</span></div>
     <div class="ao-seen"><h4>What you have seen</h4>${seen(s, c, V.looked, V.turned).map(t => `<p>${esc(t)}</p>`).join('')}</div><div class="ao-row"><span>They ask</span><b>${money(c.ask)}</b></div><div class="ao-row"><span>You offer</span><input type="range" class="haggle-slider" min="${lo}" max="${c.ask}" step="${step}" value="${V.bid}" aria-label="Your offer"><b class="ao-bid"></b></div></div>
     <div class="ao-foot"><button data-a="no">Not for me</button><span class="ao-cash">You have ${money(Math.floor(s.money))}</span><button data-a="pay">Pay ${money(c.ask)}</button><button class="primary" data-a="offer"></button></div></div>`;
-  const cv = body.querySelector('.ao-frame canvas'), img = realCanvas(s, c.key, c.fake), face = body.querySelector('.ao-face').getContext('2d'), show = lens => V.mode === 'turn' ? drawBack(cv, s, c) : drawFront(cv, img, lens), q = a => body.querySelector(`[data-a="${a}"]`);
-  face.fillStyle = '#8fb4d4'; face.fillRect(0, 0, 16, 16); face.drawImage(villagerSprite(n?.variant ?? 0, 'down', 0, festive()), 0, 1);
+  const cv = body.querySelector('.ao-frame canvas'), img = realCanvas(s, c.key, c.fake), show = lens => V.mode === 'turn' ? drawBack(cv, s, c) : drawFront(cv, img, lens), q = a => body.querySelector(`[data-a="${a}"]`);
+  faceOf(body, n);
   const mark = () => { q('close').classList.toggle('on', V.mode === 'close'); q('turn').classList.toggle('on', V.mode === 'turn'); cv.classList.toggle('glass', V.mode === 'close'); }, bid = () => { const b = body.querySelector('.ao-bid'), o = q('offer'); b.textContent = money(V.bid); o.textContent = `Offer ${money(V.bid)}`; o.disabled = V.bid > s.money; }; q('pay').disabled = c.ask > s.money; mark(); bid(); show(V.mode === 'close' ? { x: W * Z * 0.72, y: H * Z * 0.62 } : null);
   body.querySelector('.ao-side input').oninput = e => { V.bid = +e.target.value; bid(); };
   cv.onpointermove = cv.onpointerdown = e => { if (V.mode !== 'close') return; const r = cv.getBoundingClientRect(); show({ x: (e.clientX - r.left) / r.width * cv.width, y: (e.clientY - r.top) / r.height * cv.height }); };
   body.querySelector('.ao').onclick = e => { const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return; if (a === 'close' || a === 'turn') { V.mode = V.mode === a ? '' : a; if (a === 'close') V.looked = true; else V.turned = true; ui.game.sound.play('ui'); ui.artDo('stay'); ui.refresh(); }
     else if (a === 'up') { ui.artDo('stay'); ui.web = { tabs: [{ hist: ['artnut.com/' + X.A.id], at: 0, top: 0 }], on: 0 }; ui.openComputer(); } else ui.artDo(a, a === 'offer' ? V.bid : undefined); };
 }
+// Build 763: somebody who wants one of yours: what they offer, what you would take
+export function drawBuyer(ui, body) {
+  const s = ui.state, c = s.market.caller, o = picById(s, c.buy) || { paid: 0 }, L = LOOKS[c.look], n = s.market.npcs.find(q => q.id === c.npc), usual = worthToday(s, c.key), hi = Math.max(c.price ?? nice(usual * 1.6), c.offer + 1), step = stepOf(c.first), V = ui.artView?.key === c.key && ui.artView.npc === c.npc ? ui.artView : (ui.artView = { key: c.key, npc: c.npc, bid: null }); V.bid = Math.max(c.offer, Math.min(hi, V.bid ?? Math.round((c.offer + hi) / 2 / step) * step));
+  body.innerHTML = `<div class="ao"><div class="ao-pic"><div class="ao-frame"><canvas width="${W * Z}" height="${H * Z}"></canvas></div></div>
+    <div class="ao-side"><div class="ao-who"><canvas class="ao-face" width="16" height="16"></canvas><div class="ao-say">"${esc(c.line)}"</div></div><div class="ao-pat"><span>${esc(c.name)}, ${L.who}</span><span class="ao-pips" title="Patience">${Array.from({ length: c.full }, (_, i) => `<i class="${i < c.patience ? 'on' : ''}"></i>`).join('')}</span></div>
+    <div class="ao-seen"><h4>${esc(titleOf(s, c.key))}</h4><p>${esc(painter(parseKey(c.key).id).name)}</p><p>You paid ${money(o.paid)}</p><p>Usual price today ${money(usual)}</p><p>${c.price != null ? `Your price ${money(c.price)}` : 'Out for offers'}</p></div><div class="ao-row"><span>They offer</span><b>${money(c.offer)}</b></div><div class="ao-row"><span>You ask</span><input type="range" class="haggle-slider" min="${c.offer}" max="${hi}" step="${step}" value="${V.bid}" aria-label="What you ask"><b class="ao-bid"></b></div></div>
+    <div class="ao-foot"><button data-a="no">No deal</button><span class="ao-cash"></span><button data-a="ask"></button><button class="primary" data-a="accept">Accept ${money(c.offer)}</button></div></div>`;
+  drawFront(body.querySelector('.ao-frame canvas'), realCanvas(s, c.key, o.fake)); faceOf(body, n);
+  const bid = () => { body.querySelector('.ao-bid').textContent = money(V.bid); body.querySelector('[data-a="ask"]').textContent = `Ask ${money(V.bid)}`; }; bid(); body.querySelector('input').oninput = e => { V.bid = +e.target.value; bid(); };
+  body.querySelector('.ao-foot').onclick = e => { const a = e.target.closest('[data-a]')?.dataset.a; if (a) ui.artDo(a, a === 'ask' ? V.bid : undefined); };
+}
+const stepOf = v => v >= 10000 ? 100 : v >= 1000 ? 10 : v >= 200 ? 5 : 1;
+function faceOf(body, n) { const x = body.querySelector('.ao-face').getContext('2d'); x.fillStyle = '#8fb4d4'; x.fillRect(0, 0, 16, 16); x.drawImage(villagerSprite(n?.variant ?? 0, 'down', 0, festive()), 0, 1); }
+const outWord = o => o.known ? 'A known fake' : o.out ? o.out.price != null ? `Out at ${money(o.out.price)}` : 'Out for offers' : '';
 export function drawPictures(ui, body) {
-  const s = ui.state, L = yours(s).reverse(), per = 10, pages = Math.max(1, Math.ceil(L.length / per)), p = ui.artPage = Math.min(pages - 1, ui.artPage || 0); if (!L.length) { body.appendChild(ui.uiEmpty('No pictures yet. People bring them to your counter while the stall is open.')); return; }
-  ui.uiStats(body, [[L.length, L.length === 1 ? 'picture' : 'pictures'], [money(L.reduce((n, o) => n + o.paid, 0)), 'paid'], [money(L.reduce((n, o) => n + o.worth, 0)), 'usual price today']]);
+  const s = ui.state, L = yours(s).reverse(), one = ui.artSel != null && L.find(o => o.id === ui.artSel); if (one) return drawOne(ui, body, one);
+  const per = 10, pages = Math.max(1, Math.ceil(L.length / per)), p = ui.artPage = Math.min(pages - 1, ui.artPage || 0); if (!L.length) { body.appendChild(ui.uiEmpty('No pictures yet. People bring them to your counter while the stall is open.')); return; }
+  ui.uiStats(body, [[L.length, L.length === 1 ? 'picture' : 'pictures'], [`${L.filter(o => o.out).length} / ${CONFIG.art.deal.sell.out}`, 'out for sale'], [money(L.reduce((n, o) => n + o.paid, 0)), 'paid'], [money(L.filter(o => !o.known).reduce((n, o) => n + o.worth, 0)), 'usual price today']]);
   const g = document.createElement('div'); g.className = 'ao-mine'; body.appendChild(g);
-  for (const o of L.slice(p * per, p * per + per)) { const d = document.createElement('div'); d.className = 'ao-card'; d.innerHTML = `<canvas width="${W}" height="${H}"></canvas><b>${esc(o.name)}</b><span>${esc(o.by)}</span><span>Paid ${money(o.paid)}</span><span>Usually ${money(o.worth)}</span>`; d.querySelector('canvas').getContext('2d').drawImage(realCanvas(s, o.key, o.fake), 0, 0); g.appendChild(d); }
+  for (const o of L.slice(p * per, p * per + per)) { const d = document.createElement('button'); d.className = `ao-card${o.out ? ' out' : ''}`; d.innerHTML = `<canvas width="${W}" height="${H}"></canvas><b>${esc(o.name)}</b><span>${esc(o.by)}</span><span>Paid ${money(o.paid)}</span><span>${outWord(o) || `Usually ${money(o.worth)}`}</span>`; d.querySelector('canvas').getContext('2d').drawImage(realCanvas(s, o.key, o.fake), 0, 0); d.onclick = () => { ui.artSel = o.id; ui.artAsk = null; ui.artSure = false; ui.game.sound.play('ui'); ui.refresh(); }; g.appendChild(d); }
   if (pages > 1) { const r = document.createElement('div'); r.className = 'ao-pages'; for (const [t, d] of [['Back', -1], ['More', 1]]) { const b = document.createElement('button'); b.className = 'small'; b.textContent = t; b.disabled = p + d < 0 || p + d >= pages; b.onclick = () => { ui.artPage = p + d; ui.refresh(); }; r.appendChild(b); } r.children[0].after(Object.assign(document.createElement('span'), { textContent: `${p + 1} of ${pages}` })); body.appendChild(r); }
+}
+// one of yours: set a price or take offers, bring it in, look it up, or own up and sell it as a copy
+function drawOne(ui, body, o) {
+  const s = ui.state, id = parseKey(o.key).id, up = moved(s, id, 30), lo = Math.max(1, nice(o.worth * 0.4)), hi = nice(o.worth * 2) + 1, step = stepOf(o.worth), copy = money(copyPrice(s, o)); ui.artAsk = Math.max(lo, Math.min(hi, ui.artAsk ?? o.out?.price ?? o.worth));
+  body.innerHTML = `<div class="ao"><div class="ao-pic"><div class="ao-frame"><canvas width="${W * Z}" height="${H * Z}"></canvas></div></div>
+    <div class="ao-side"><div class="ao-seen"><h4>${esc(o.name)}</h4><p>${esc(o.by)}</p><p>You paid ${money(o.paid)}</p>${o.known ? '<p>Everyone knows it is a fake.</p>' : `<p>Usual price today ${money(o.worth)}</p><p>${esc(o.by.split(' ')[1])} prices: ${up >= 0 ? 'up' : 'down'} ${Math.abs(up * 100).toFixed(0)}% in 30 days</p><p>${outWord(o) || 'Not for sale'}</p>`}</div>
+    ${o.known ? '' : `<div class="ao-row"><span>Price</span><input type="range" class="haggle-slider" min="${lo}" max="${hi}" step="${step}" value="${ui.artAsk}" aria-label="Your price"><b class="ao-bid"></b></div><div class="ao-acts two"><button class="primary" data-a="out"></button><button data-a="offers">Offers only</button></div>`}<div class="ao-acts two"><button data-a="up">Look it up</button><button data-a="copy">${ui.artSure ? `Sure? ${copy}` : `Sell as a copy, ${copy}`}</button></div></div>
+    <div class="ao-foot"><button data-a="back">All pictures</button><span class="ao-cash"></span>${o.out ? '<button data-a="in">Take it in</button>' : ''}</div></div>`;
+  drawFront(body.querySelector('.ao-frame canvas'), realCanvas(s, o.key, o.fake)); const ask = () => { const b = body.querySelector('.ao-bid'); if (b) { b.textContent = money(ui.artAsk); body.querySelector('[data-a="out"]').textContent = `${o.out ? 'Change to' : 'Put it out at'} ${money(ui.artAsk)}`; } }; ask(); const sl = body.querySelector('input'); if (sl) sl.oninput = () => { ui.artAsk = +sl.value; ask(); };
+  body.querySelector('.ao').onclick = e => { const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return; if (a === 'back') { ui.artSel = null; return ui.refresh(); } if (a === 'up') { ui.web = { tabs: [{ hist: ['artnut.com/' + id], at: 0, top: 0 }], on: 0 }; return ui.openComputer(); } if (a === 'copy' && !o.known && !ui.artSure) { ui.artSure = true; return ui.refresh(); } ui.artSure = false; ui.artDo(a === 'offers' ? 'out' : a, a === 'out' ? ui.artAsk : undefined, o.id); };
 }

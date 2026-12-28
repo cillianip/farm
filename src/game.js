@@ -1,4 +1,6 @@
 // Browser glue: input, camera, the render loop and the world drawing. Rules live in sim.js.
+import { outNow, titleOf } from './dealer.js';   // Build 763
+import { realCanvas } from './render/offer.js';
 import { CONFIG } from './config.js';
 import { festive } from './festive.js';   // Build 622
 import * as S from './sim.js';
@@ -3315,7 +3317,7 @@ export class Game {
     if (barrowHere(s)) out.push(this.barrowHit(s, it));   // Build 331
     if (forkHere(s)) out.push(this.forkHit(s));   // Build 664
     for (const [k, p] of (s.market.parked || []).entries()) out.push({ kind: 'phorse', k, x: Math.round(p.x), y: Math.round(p.y), near: { x: p.x - 0.5, y: p.y - 0.5, w: 1, h: 1 }, rect: [Math.round((p.x - 1) * 16), Math.round(p.y * 16) - 28, 32, 30], label: `${S.horseRef(s, p.h)} waits here. Get on` });   // Build 666
-    { const c = s.market.caller, n = c && s.market.npcs.find(q => q.id === c.npc); if (n) out.push({ kind: 'artcaller', near: { x: 9, y: 4, w: 3, h: 3 }, rect: [Math.round(n.x * 16) - 8, Math.round(n.y * 16) - 29, 16, 32], label: `${c.name} has a picture to sell  (E: look at it)` }); }   // Build 761
+    { const c = s.market.caller, n = c && s.market.npcs.find(q => q.id === c.npc); if (n) out.push({ kind: 'artcaller', near: { x: 9, y: 4, w: 3, h: 3 }, rect: [Math.round(n.x * 16) - 8, Math.round(n.y * 16) - 29, 16, 32], label: c.buy ? `${c.name} wants to buy a picture  (E: hear the offer)` : `${c.name} has a picture to sell  (E: look at it)` }); }   // Build 761
     for (const st of Object.values(MARKET.stalls)) {
       const near = { x: st.x, y: st.y, w: st.w, h: 2 };
       if (st.key === 'yours') out.push({ kind: 'stall', x: st.x, y: st.y, near: { x: st.x, y: st.y - 1, w: st.w, h: 3 }, rect: [st.x * 16, st.y * 16 - 2, st.w * 16, 16], label: M.sellable(it) ? 'Price it and put it out' : `Your stall · ${M.counterCount(s)} on the counter  (E: open)` });
@@ -3610,7 +3612,8 @@ export class Game {
       const sx = st.x * T - cx;
       if (st.key === 'yours') {
         // Build 127: the awning on its posts behind you, the counter in front; nothing behind the stall but the square
-        drawables.push({ y: st.y - 0.7, draw: () => ctx.drawImage(yourStallBackSprite(xm), sx, st.y * T - cy - 24 * u, 48 * u, 26 * u) });
+        drawables.push({ y: st.y - 0.7, draw: () => { ctx.drawImage(yourStallBackSprite(xm), sx, st.y * T - cy - 24 * u, 48 * u, 26 * u);
+          outNow(s).forEach((o, i) => { const px = sx + (5 + i * 13) * u, py = st.y * T - cy - 13 * u; ctx.fillStyle = '#3b2314'; ctx.fillRect(px - 2, py - 2, 12 * u + 4, 9 * u + 4); ctx.fillStyle = '#b98a2e'; ctx.fillRect(px, py, 12 * u, 9 * u); ctx.drawImage(realCanvas(s, o.key, o.fake), px + 2, py + 2, 12 * u - 4, 9 * u - 4); }); } });   // Build 763: the pictures you have out hang under the awning
         drawables.push({ y: st.y + 0.9, draw: () => {
           ctx.drawImage(yourStallFrontSprite(!!m.open), sx, st.y * T - cy, 48 * u, 14 * u);
           let k = 0; for (const it of m.counter.slots) { if (!it || k >= 6) continue; const sp = s.species[it.species], im = it.kind === 'fert' ? fertIcon(fertLook(it.fert)) : !sp ? null : it.kind === 'seed' ? seedIcon(Math.round(sp.genome.hue1), sp.genome.sat1, sp.genome.light1) : it.kind === 'product' ? driedSprite(sp, true) : produceSprite(sp, true, !!it.u); if (!im) continue; ctx.drawImage(im, sx + (2 + k * 7.5) * u, st.y * T - cy - 6 * u, 8 * u, 8 * u); k++; }
@@ -3651,6 +3654,7 @@ export class Game {
     if (s.icecream?.ups?.sign) { const gx = 25.6, gy = 11.9; drawables.push({ y: gy, draw: () => ctx.drawImage(iceSignSprite(), Math.round(gx * T - cx), Math.round(gy * T - cy - 26 * u), 20 * u, 26 * u) }); }   // Build 458: the painted sign by the lane
     { const Hs = MARKET.homeSign; drawables.push({ y: Hs.y + 1, draw: () => ctx.drawImage(roadSignSprite('FARM'), Hs.x * T - cx - 10 * u, (Hs.y + 1) * T - cy - 24 * u, 36 * u, 24 * u) }); }
     { const Ex = MARKET.exchange, ups = EX.COMPANIES.slice(0, 3).map(c => EX.change(s, c.id) >= 0 ? 1 : 0), open = /^hall/.test(this.stairs?.dir || ''); drawables.push({ y: Ex.y + Ex.h, draw: () => { const ex = Ex.x * T - cx, ey = (Ex.y + Ex.h) * T - cy - 72 * u; ctx.drawImage(exchangeFrontSprite(open, ups), ex, ey, 76 * u, 72 * u); [8, 22, 48, 62].forEach((wx, k) => glassSweep(ctx, ex + (wx - 1) * u, ey + 27 * u, 9, 12, u, now, 8100, 380, 3000 - k * 260)); } }); }   // Build 222: the Exchange's front (704: the light runs along its windows, one after another)
+    if (m.artSold && m.artSold.n !== this.artSoldN) { const q = m.artSold; if (this.artSoldN !== undefined && q.n > this.artSoldN) { this.ui.toast(`Sold: ${titleOf(s, q.key)}, to ${q.who} for ${formatMoney(q.price)}. ${q.people} more ${q.people === 1 ? 'person knows' : 'people know'} your farm.`); this.sound.play('coins'); } this.artSoldN = q.n; } else if (!m.artSold) this.artSoldN = 0;   // Build 763: one bought at your price
     for (const n of m.npcs) {
       const sat = M.sitting(n), frame = n.phase === 'do' || n.phase === 'buy' ? 0 : Math.floor((now / 110 + n.id * 3) % 4), nx = Math.round(n.x * T - T / 2) - cx, ny = Math.round(n.y * T) - cy - PLAYER_H * u + 3 * u;
       drawables.push({ y: n.y, draw: () => {
