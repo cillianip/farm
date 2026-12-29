@@ -13,7 +13,7 @@ import { serialize, deserialize } from './save.js';
 import { CONFIG } from './config.js';
 import * as CRs from './course.js';   // Build 484
 import { crowdFill } from './races.js';   // Build 532: the stand's crowd of the day
-import { PLAYER_START } from './world.js';
+import { PLAYER_START, tileAt } from './world.js';
 import { makeInventory } from './items.js';
 import { drainNeeds } from './sim.js';
 import * as S from './sim.js';

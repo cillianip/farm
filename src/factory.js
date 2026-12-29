@@ -31,6 +31,13 @@ export function fromStores(state, x, y, kind, n, ok = () => true) {
   for (const ch of storesFor(state, x, y)) for (let i = 0; i < ch.slots.length && got < n; i++) { const it = ch.slots[i]; if (it?.kind !== kind || !ok(it)) continue; const k = Math.min(n - got, it.qty); removeFromSlot(ch, i, k); got += k; }
   return got;
 }
+// Build 794 (Cillian: 'the chest is eating my jars'): which kitchen machines help themselves from this chest, and what each has of it now
+const BOXES = { jars: 'jars', bags: 'bread bags', tubs: 'tubs', pieboxes: 'pie boxes', papers: 'butter paper', sugarBox: 'sugar', saltBox: 'salt', salt: 'salt', yeast: 'yeast' };
+export function takersOf(state, chest) {
+  const c = state.world.tiles.findIndex(t => t.obj === chest); if (c < 0) return []; const w = state.world.w, out = [];
+  for (const kind of ['packer', 'kettle', 'stockpot', 'mixer', 'vat', 'piefill']) for (const { x, y, t } of objTiles(state, kind)) if (storesFor(state, x, y).includes(chest)) out.push({ kind, has: Object.entries(BOXES).filter(([k]) => t.obj[k] > 0 && !(k === 'salt' && kind !== 'mixer')).map(([k, word]) => `${Math.floor(t.obj[k])} ${word}`) });
+  return out;
+}
 function stock(state, x, y, o, key, kind, cap, ok) { if ((o[key] || 0) >= cap / 2 || (o.looked?.[key] ?? -99) > state.minutes - 5) return; o.looked = { ...(o.looked || {}), [key]: state.minutes }; o[key] = (o[key] || 0) + fromStores(state, x, y, kind, cap - (o[key] || 0), ok); }
 // taking goods of one kind off a belt into a box on the machine
 function boxTake(o, key, kind, cap, load, ok = () => true) { let moved = 0; for (let i = 0; i < load.length;) { const it = load[i], room = cap - (o[key] || 0); if (it.g?.kind !== kind || !ok(it.g) || room <= 0) { i++; continue; } const k = Math.min(room, it.qty); o[key] = (o[key] || 0) + k; it.qty -= k; moved += k; if (!it.qty) load.splice(i, 1); else i++; } return moved; }

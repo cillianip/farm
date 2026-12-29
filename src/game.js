@@ -8,7 +8,7 @@ import { drawEasel, easelIcon, EASEL_W, EASEL_H } from './render/easel.js';   //
 import { CONFIG } from './config.js';
 import { festive } from './festive.js';   // Build 622
 import * as S from './sim.js';
-import { tileAt, isBlockedAt, BUILDINGS, chunkOrigin, CHUNK, buyableChunks, isTree, buildingAt, MOVABLE, chunkOfTile , inBay, TRUCK_SPOT, isTruckTile , isCleared, PLAYER_START, viewBounds } from './world.js';
+import { tileAt, isBlockedAt, BUILDINGS, chunkOrigin, CHUNK, buyableChunks, isTree, buildingAt, MOVABLE, chunkOfTile , inBay, TRUCK_SPOT, isTruckTile , isCleared, PLAYER_START, viewBounds, isOwnedFarmland } from './world.js';
 import * as RD from './road.js';   // Build 374
 import { drawRoad, nightAlpha } from './render/road.js';
 import { MEADOW as MEADOW_R } from './world.js';   // Build 722
@@ -1090,7 +1090,7 @@ export class Game {
       case 'courseDesk': { this.enterCourse(); return true; }   // Build 484: the office
       case 'bookie': { if (this.coop?.visiting) { this.coop.input('open', { m: 'openBookie' }); return true; } this.ui.openBookie(); return true; }   // Build 485
       case 'snacks': { if (this.coop?.visiting) { this.coop.input('open', { m: 'openSnacks' }); return true; } this.ui.openSnacks(); return true; }
-      case 'stand': { if (this.coop?.visiting) { this.coop.input('sit', { x: this.mouse.tx + 0.5, y: this.mouse.ty }); return true; } const r = CR.sitAt(s, (this.mouse.x + this.cam.x) / T, (this.mouse.y + this.cam.y) / T, this.coop?.seatsTaken?.() || new Set(), CR.crowdSeats(S.dayOf(s), RA.crowdFill(s))); if (r.msg) this.ui.toastRes(r); if (r.ok) this.sound.play('drop'); return true; }   // Build 530: the seat you clicked (it sat you in the nearest free one, a jump)
+      case 'stand': { if (this.coop?.visiting) { this.coop.input('sit', { x: this.mouse.tx + 0.5, y: this.mouse.ty }); return true; } const r = CR.sitAt(s, (this.mouse.x + this.cam.x) / T, (this.mouse.y + this.cam.y) / T, this.coop?.seatsTaken?.() || new Set(), CR.crowdSeats(S.dayOf(s), RA.crowdFill(s))); if (r.msg) this.ui.toastRes(r); if (r.ok) { this.sound.play('drop'); this.guest?.link.send({ t: 'sat', x: s.player.x, y: s.player.y, sit: s.player.sit }); /* 794: a friend's click is done here, and their screen was never told: seated for us, standing for them, no race to watch */ } return true; }   // Build 530: the seat you clicked (it sat you in the nearest free one, a jump)
       case 'paddockGate': { this.toPost(); return true; }
       case 'butcher': { this.ui.openButcher(); return true; }
       case 'fishLots': case 'auctioneer': { if (o.kind === 'fishLots' && s.carrying === 'thing' && s.carriedThing?.kind === 'tub' && s.carriedThing.fish?.length && FMK.myLots(s).length < FMK.FISHMKT.palletX.length) { const r = S.layOutLots(s); if (r.msg) this.ui.toastRes(r); if (!r.ok) return true; this.sound.play('drop'); this.save(); } this.ui.openFishAuction(); return true; }   // Build 730

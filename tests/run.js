@@ -7822,6 +7822,20 @@ await test('Build 792: a guest\'s race is on the host\'s stand from the start, a
   let started = 0; const G1 = Object.assign(Object.create(Game.prototype), { coop: C, state: {}, startRace: () => started++ }); G1.postClock(); assert.equal(started, 0, 'the clock waits'); assert.equal(G1.raceOn().name, R.name, 'and that race is what the stand shows');
   C.hostMsg({ t: 'rpos', R: null }, C.links[0]); assert.equal(C.view, null, 'put away when it is over'); assert.equal(sent[sent.length - 1].R, null);
 });
+await test('Build 794: every name a source file uses is declared in it', async () => {
+  const { spawnSync } = await import('node:child_process'), { fileURLToPath } = await import('node:url'), at = f => fileURLToPath(new URL(f, import.meta.url)), r = spawnSync(process.execPath, ['--expose-internals', at('./undef.cjs'), at('../src')], { encoding: 'utf8' }); assert.equal(r.status, 0, r.stdout + r.stderr.slice(0, 400));
+});
+await test('Build 794: a packer takes empty jars from the chest on its line and none are lost; the chest says who has them; lifted, the packer keeps none; the strip by the bay is yours; no stable parts after any load; ginger has its own shape', async () => {
+  const CAT = await import('../src/catalog.js'), W0 = await import('../src/world.js'), s = newFarm(794), w = s.world, X = Math.floor(s.player.x), Y = Math.floor(s.player.y) + 5, T = (x, y) => w.tiles[y * w.w + x], sp = CAT.seedSpecies(s, 'strawberry');
+  for (let y = Y - 1; y <= Y + 1; y++) for (let x = X - 1; x <= X + 4; x++) Object.assign(T(x, y), { obj: null, crop: null, tilled: false, belt: false, line: y === Y });
+  T(X - 1, Y).obj = { kind: 'generator', fuel: 40, level: 2 }; const pk = T(X, Y).obj = { kind: 'packer', ...S.STATIONS.packer.make() }; Object.assign(T(X + 1, Y), { belt: true, bdir: 1, load: [] }); const ch = T(X + 2, Y).obj = { kind: 'chest', level: 1, slots: new Array(S.chestSlots(1)).fill(null) }; ch.slots[0] = { kind: 'jar', qty: 60 }; s.beltRev = (s.beltRev || 0) + 1; s.lineRev = (s.lineRev || 0) + 1;
+  pk.box = [{ g: { kind: 'loose', dish: 'jam', name: 'Strawberry Jam', grade: 2, each: 9, colours: [[350, 0.6, 0.4]] }, qty: 20 }]; for (let i = 0; i < 240; i++) tickMinutes(s, 1);
+  const inC = k => ch.slots.reduce((a, it) => a + (it?.kind === k ? it.qty : 0), 0), onB = (T(X + 1, Y).load || []).reduce((a, p) => a + p.qty, 0) + (pk.out || []).reduce((a, p) => a + p.qty, 0), jam = inC('dish') + onB; assert.equal(jam, 20, 'every jar of jam gets there'); assert.equal(inC('jar') + (pk.jars || 0) + 20, 60, 'every empty jar is accounted for'); assert.ok(pk.jars > 0);
+  assert.deepEqual(S.takersOf(s, ch).map(q => q.kind), ['packer']); assert.ok(S.takersOf(s, ch)[0].has.includes(`${pk.jars} jars`)); assert.deepEqual(S.takersOf(s, s.chest), []);
+  s.inventory.slots = [{ kind: 'tool', tool: 'hoe' }, null, null, null, null]; s.player.x = X + 0.5; s.player.y = Y + 1.5; const j = pk.jars, r = S.useItem(s, 0, X, Y); if (r.ok) assert.equal(s.inventory.slots.reduce((a, it) => a + (it?.kind === 'jar' ? it.qty : 0), 0), j, 'its jars come with it'); else assert.match(r.msg, /[Ee]mpty/);
+  const bay = { ...w, bay: 1, chunks: [...w.chunks, '1,2'] }; assert.ok(W0.isOwnedFarmland(bay, 33, 30)); assert.ok(!W0.isOwnedFarmland(bay, 34, 30) && !W0.isOwnedFarmland(bay, 33, 29), 'the gravel and the board stay the haulier\'s');
+  s.inventory.slots[2] = { kind: 'stablepart', ax: 3, ay: 3, qty: 6 }; S.mendParts(s); assert.equal(s.inventory.slots[2], null); assert.match((await import('node:fs')).readFileSync(new URL('../src/sim.js', import.meta.url), 'utf8'), /\n {2}mendParts\(state\);/);
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

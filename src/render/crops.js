@@ -398,6 +398,14 @@ export function drawProduce(P, g, cx, cy, s, C, seed = 0, clipY = 16, icon = fal
     }
     case 'lumpy': {            // potato: an oval with bumps and a few dark eyes
       if (fam === 'tree') { citrus(true); break; }   // Build 340: on a tree it is a lemon
+      if (fam === 'root' && g.heat >= 0.1) {   // Build 794 (Cillian: ginger didn't look like ginger): warm in the mouth, so a rhizome: a fat knuckled body lying down, stubby fingers up and down off it, rings round each, one end snapped off pale
+        const k = Math.max(2, (w + h) / 2) / 6, sg = [[-5.6, 2.4, 4.2, -0.2, 1.7], [-3.4, 1.6, -5, -3, 1.15], [0.4, 0.8, 1, -5.4, 1.3], [4.2, -0.2, 6.4, -4, 1.1], [-1, 1.8, -2.4, 5.8, 1.15], [3, 0.6, 5.6, 4, 1.15]].map(q => q.map(v => v * k));
+        const near = (x, y, [ax, ay, bx, by, rr]) => { const dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy))); return [Math.hypot(x - ax - dx * t, y - ay - dy * t) - Math.max(0.5, rr), t]; }, inG = (x, y) => sg.some(q => near(x, y, q)[0] <= 0);
+        const R2 = Math.ceil(9 * k); for (let y = -R2; y <= R2; y++) for (let x = -R2; x <= R2; x++) { if (!inG(x, y)) continue; const low = !inG(x, y + 1), right = !inG(x + 1, y), top1 = !inG(x, y - 1); let i = 0, best = 9; sg.forEach((q, j) => { const d = near(x, y, q)[0]; if (d < best) { best = d; i = j; } });
+          const t = near(x, y, sg[i])[1], ring = k > 0.5 && (i ? Math.abs(t - 0.5) < 0.1 : Math.abs(t - 0.3) < 0.05 || Math.abs(t - 0.72) < 0.05); put(cx + x, cy + y, low || right ? C.dark : ring ? C.shade : top1 ? C.light : C.main); }
+        if (k > 0.5) { const [ex, ey] = [Math.round(sg[3][2]), Math.round(sg[3][3])]; for (const [a, b] of [[0, 0], [0, -1], [-1, 0], [-1, -1]]) if (inG(ex + a, ey + b)) put(cx + ex + a, cy + ey + b, 'hsl(48,75%,78%)'); }
+        break;
+      }
       // Build 338: the bumps sit just inside the edge and stay small, so even a little potato in the hand reads round, not cut
       const rh = Math.max(1, h * 0.7), bumps = Array.from({ length: 4 }, () => { const a = r() * Math.PI * 2; return [Math.cos(a) * w * 0.7, Math.sin(a) * rh * 0.7, w < 4 ? 0 : 0.8 + r() * (0.4 + g.bumpiness)]; });
       fillShape((x, y) => ell(x, y, w + 0.3, rh * 1.15 + 0.3) || bumps.some(([bx, by, br]) => (x - bx) ** 2 + (y - by) ** 2 <= br * br));

@@ -113,7 +113,7 @@ export const ownsChunk = (world, cx, cy) => world.chunks.includes(chunkKey(cx, c
 export function isOwnedFarmland(world, x, y) {
   const t = tileAt(world, x, y);
   if (!t || t.t !== 'grass') return false;
-  if (inBayGround(x, y)) return false;   // the haulier's ground: crates and machines, never beds
+  if (inBayGround(x, y) && x >= BAY.x0) return false;   // the haulier's ground: crates and machines, never beds (Build 794, Cillian: its strip of grass on the left lies in a plot you buy, so that is yours to dig)
   const { cx, cy } = chunkOfTile(x, y);
   return ownsChunk(world, cx, cy);
 }
