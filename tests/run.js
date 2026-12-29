@@ -5890,7 +5890,7 @@ await test('Build 718: pond water: a fed pipe against a pond fills it, the float
 await test('Build 717: fish, build one: the Fish group at $5M sold, the water meadow, Pond plan marks a connected shape, paid by the tile, dug and lined overnight', async () => {
   const s = newFarm(11), W = await import('../src/world.js'), CT = await import('../src/catalog.js'), w = s.world, FC = CONFIG.fish;
   assert.equal(FC.gate, 5000000, 'Cillian: $5M'); s.lifetime = 100000; assert.ok(!S.fishOpen(s));
-  const shut = CT.catalog(s).find(i => i.id === 'meadow'); assert.ok(shut && /Opens once the farm has sold \$5\.00M/.test(shut.blocked), 'shown, shut');
+  assert.ok(!CT.catalog(s).some(i => i.group === 'Fish'), 'not shown before it opens (787)');
   s.lifetime = FC.gate; s.money = FC.meadowPrice + 1000000; assert.ok(S.fishOpen(s)); assert.ok(!CT.catalog(s).find(i => i.id === 'meadow').blocked);
   const m0 = s.money, pp = CT.placeOrder(s, 'pondplan'); assert.ok(pp.ok && pp.pondPlan && s.money === m0, 'the plan is a mode, nothing paid');
   assert.ok(CT.placeOrder(s, 'meadow').ok); assert.equal(s.money, m0 - FC.meadowPrice); const mx = W.MEADOW.x0 + 3, my = W.MEADOW.y0 + 3;
@@ -6694,6 +6694,14 @@ await test('Build 618: a drying crop back off the rack; Feeder II pictured; the 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), g = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8');
   assert.ok(ui.includes("item.id === 'feeder' || item.id === 'feeder2' ? feederIcon(item.id === 'feeder2' ? 1 : 0) :"), 'Feeder II pictured'); assert.ok(ui.includes('S.takeTray(s, rack, k)') && ui.includes('Click the tray to take the crop back, undried.'), 'the panel takes a tray back');
   assert.ok(g.includes("const cd = this.stairs && /^course/.test(this.stairs.dir);") && g.includes('ctx.rect(sx0 + 44 * u1, sy0 + 36 * u1, 24 * u1, 44 * u1);') && g.includes("'Drying: take it back'"), 'the stand\'s way in clips the walk-in; the rack\'s label');
+});
+await test('Build 787: a farm saved on the market road keeps its barrow; fish things wait for the gate', async () => {
+  const M = await import('../src/market.js'), { catalog } = await import('../src/catalog.js'), SV = await import('../src/save.js'), s = newFarm(2);
+  s.barrow = S.makeBarrow(30, 24); s.barrow.held = true; s.barrow.slots.slots[0] = { kind: 'fuel', qty: 3 }; assert.ok(M.depart(s, 'market').ok); assert.ok(s.barrow.going, 'on the road');
+  const b = SV.openSave(SV.serialize(s)).state.barrow; assert.ok(!('going' in b), 'opened, it is not on the road'); assert.ok(b.held && b.at !== 'market' && b.slots.slots[0].qty === 3, 'in your hands at home, its load with it');
+  const g = (await import('node:fs')).readFileSync(new URL('../src/game.js', import.meta.url), 'utf8'); assert.ok(g.includes('toTitle() { if (!this.coop?.visiting) this.dropTrip();'), 'the title ends the walk');
+  s.lifetime = CONFIG.fish.gate - 1; assert.ok(!catalog(s).some(i => i.group === 'Fish'), 'hidden'); s.lifetime = CONFIG.fish.gate; assert.ok(catalog(s).filter(i => i.group === 'Fish').length > 4, 'there once it opens'); assert.ok(catalog(s).filter(i => i.group === 'Fish').every(i => i.id === 'meadow' ? !i.blocked : true));
+  s.lifetime = 0; s.world.meadow = true; assert.ok(catalog(s).some(i => i.group === 'Fish'), 'a farm that has the meadow keeps it');
 });
 await test('Build 786: a dry tank lets the line\'s water past; a split feeds the branch behind a tank; four tanks make a big one; Cups leave the stable for a tile', async () => {
   const strip = (w, pts) => { for (const [x, y] of pts) { const t = W.tileAt(w, x, y); Object.assign(t, { t: 'grass', obj: null, crop: null, tilled: false, belt: false, track: false, pipe: true }); } };

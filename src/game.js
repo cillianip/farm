@@ -255,7 +255,9 @@ export class Game {
     this.ui.toast('WASD walks · click uses what you hold · E opens what you stand by · hold T to emote · Esc for settings. Seeds: the market, down the track by the MARKET sign.');
   }
 
-  toTitle() { this.save(); this.ui.closePanel(); this.title = { hasSave: true }; this.ui.showTitle(); }
+  // Build 787: a walk to or from the market not finished when you go to the title is off: you and what you push stay where you set off, and the next farm opened doesn't go on with it
+  dropTrip() { const s = this.state; if (this.trip && !this.trip.moved) for (const v of [s.barrow, s.forklift]) if (v) delete v.going; this.trip = null; this.travelling = false; }
+  toTitle() { if (!this.coop?.visiting) this.dropTrip(); this.action = null; this.press = null; this.save(); this.ui.closePanel(); this.title = { hasSave: true }; this.ui.showTitle(); }
   save() { if (this.demo || this.title || this.coop?.visiting) return; if (this.guest) { this.saveAfter = true; return; } saveLocal(this.state); this.lastSave = performance.now(); }   // Build 291: not while a guest's things are swapped in: once they are back
   exportSave() { return serialize(this.state); }
   importSave(text, slot = activeSlot()) { const { state } = openSave(text); if (slotRaw(slot)) setAside('replaced', slot); if (slot !== activeSlot()) { this.save(); setActiveSlot(slot); } this.state = state; if (!this.demo) saveLocal(state); if (this.title) { this.title.hasSave = true; this.ui.showTitle(); } this.ui.refresh(); }   // upgraded like a stored save (Build 313: into a slot; what was there goes to the backup)

@@ -338,7 +338,9 @@ export function migrate(state) {
   if ((state.build || 0) < 440) { const H = {}; for (const g of Object.values(WILD_BASES)) if (g.habit) H[makeSpecies(g).id] = g.habit; for (const sp of Object.values(state.species || {})) if (H[sp.id] && !(sp.genome?.habit > 0)) sp.genome.habit = H[sp.id]; }   // Build 440: the wild barley, oats, rice and spinach a farm already has get their look
   if ((state.build || 0) < 427 && (state.lifetime || 0) >= CONFIG.kitchen.oldGate) state.kitchenEarly = true;   // Build 427: the kitchen opens at $30K now; a farm it had already shown itself to keeps it
   if (state.shop?.open) retireBins(state);   // Build 426: no bulk bins with the online shop
-  if (state.forklift) delete state.forklift.by; if (state.barrow) delete state.barrow.by;   // Build 287: a co-op friend's turn on the wheels ends with the game they were in
+  if (state.forklift) delete state.forklift.by; if (state.barrow) delete state.barrow.by;
+  for (const v of [state.barrow, state.forklift]) if (v) delete v.going;   // Build 787: a farm saved on the road opens where it set off, so nothing is on the road (Cillian: the barrow was never seen again)
+    // Build 287: a co-op friend's turn on the wheels ends with the game they were in
   { let back = 0, cans = 0;   // Build 383: the fuel tank is gone: each one bought back, its fuel poured into cans in the porch chest
     const isTank = it => it?.kind === 'fueltank';
     for (const t of state.world.tiles) if (t.obj?.kind === 'fueltank') { back += CONFIG.power.fueltank.price; cans += Math.floor(t.obj.fuel || 0); t.obj = null; }
