@@ -757,7 +757,10 @@ export class UI {
         const bank = units.filter(money); if (bank.length) { body.appendChild(el('div', 'pc-sec', 'Bank')); for (const u of bank) drawRow(u, body); }
       } else for (const gname of groups) {
         const list = units.filter(u => u.gname === gname), have = haves.get(gname) || []; if (!list.length && !have.length) continue;
-        body.appendChild(el('div', 'pc-sec', subs[gname] ? `${gname} <span class="muted">· ${subs[gname]}</span>` : gname));
+        if (groups.length > 1) {   // Build 788 (Cillian: too long): each kind folds to its name; click to open or shut it
+          const F = this.catOpen = this.catOpen || {}, k = which + gname, n = list.filter(u => u.fam.some(f => f.afford && !f.blocked)).length, h = el('button', 'cat-fold' + (F[k] ? ' on' : ''), `<i>${F[k] ? '-' : '+'}</i><b>${gname}</b><span>${list.length ? `${n} of ${list.length} you can ${gname === 'Bank' ? 'take' : 'buy'} now` : 'you have it all'}</span>`);
+          h.onclick = () => { F[k] = !F[k]; this.game.sound.play('ui'); this.refresh(); }; body.appendChild(h); if (!F[k]) continue; if (subs[gname]) body.appendChild(el('div', 'pc-note', subs[gname][0].toUpperCase() + subs[gname].slice(1) + '.'));
+        } else body.appendChild(el('div', 'pc-sec', gname));
         for (const u of gname === 'Bank' ? list : [...list].sort((x, y) => cost(x) - cost(y))) drawRow(u, body);
         if (have.length) body.appendChild(el('div', 'pc-note', `You have ${have.map(esc).join(' · ')}`));
       }

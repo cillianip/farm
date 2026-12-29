@@ -6499,7 +6499,7 @@ await test('Build 639: the tree bigger; a steady head watering; the result order
   const fs = await import('node:fs'), game = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8'), sp = fs.readFileSync(new URL('../src/render/sprites.js', import.meta.url), 'utf8'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), ra = fs.readFileSync(new URL('../src/races.js', import.meta.url), 'utf8'), mk = fs.readFileSync(new URL('../src/market.js', import.meta.url), 'utf8');
   assert.ok(game.includes('sx - 4 * CONFIG.scale, sy + T - 54 * CONFIG.scale, 24 * CONFIG.scale, 54 * CONFIG.scale); if (t.obj.off) offDot(sx, sy);'), 'the tree at 24 by 54'); assert.ok(sp.includes("4 + bob + (pose === 'bow1' || pose === 'facepalm' || pose === 'hoe1' ? 1 : 0),"), 'water1 no longer dips the head');
   assert.ok(ra.includes("order: R.order.slice(0, 6).map(o => ({ name: o.name, you: !!o.you }))") && ui.includes("const res = Rs.results.find(q => q.day === S.dayOf(s) && q.id === r.id); if (res?.order?.length)"), 'the order kept and shown');
-  assert.ok(game.includes("The van takes crates, not loose food"), 'the van speaks'); assert.ok(!mk.includes('if (dest === \'farm\') { const B = state.barrow') && mk.includes('const B = state.barrow, bring = !!B?.going && (!!B.held || !!B.doorDrop);'), 'no forced return (708: only what you held, or a door took from you)');
+  assert.ok(game.includes("The van takes crates, not loose food"), 'the van speaks'); assert.ok(!mk.includes('if (dest === \'farm\') { const B = state.barrow') && mk.includes('bring = mineB && (!!B.held || (!!B.doorDrop && !B.busy && B.by == null));'), 'no forced return (708: only what you held, or a door took from you)');
 });
 await test('Build 638: brighter tree lights and glow; eating slows you; the bottle\'s bar over you', async () => {
   const fs = await import('node:fs'), sp = fs.readFileSync(new URL('../src/render/sprites.js', import.meta.url), 'utf8'), game = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8');
@@ -6694,6 +6694,23 @@ await test('Build 618: a drying crop back off the rack; Feeder II pictured; the 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), g = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8');
   assert.ok(ui.includes("item.id === 'feeder' || item.id === 'feeder2' ? feederIcon(item.id === 'feeder2' ? 1 : 0) :"), 'Feeder II pictured'); assert.ok(ui.includes('S.takeTray(s, rack, k)') && ui.includes('Click the tray to take the crop back, undried.'), 'the panel takes a tray back');
   assert.ok(g.includes("const cd = this.stairs && /^course/.test(this.stairs.dir);") && g.includes('ctx.rect(sx0 + 44 * u1, sy0 + 36 * u1, 24 * u1, 44 * u1);') && g.includes("'Drying: take it back'"), 'the stand\'s way in clips the walk-in; the rack\'s label');
+});
+await test('Build 788: the barrow comes with whoever took it, whoever arrives first; hiccups from gulping; friends on the road are not drawn here; the catalogue folds', async () => {
+  const M = await import('../src/market.js'), F = await import('../src/food.js'), fs = await import('node:fs'), s = newFarm(5); M.ensureMarket(s); s.minutes = 600;
+  // a friend (as the host runs them) sets off with the barrow, the host sets off empty-handed and is there first
+  const B = s.barrow = S.makeBarrow(30, 24); const asFriend = fn => { const p = s.player, at = s.market.at; s.player = { x: 30, y: 24, dir: 'up' }; s.market.at = friendAt; s.actor = 'Bo'; B.held = true; fn(); B.held = false; friendAt = s.market.at; delete s.actor; s.market.at = at; s.player = p; }; let friendAt = false;
+  asFriend(() => assert.ok(M.depart(s, 'market').ok)); assert.ok(M.depart(s, 'market').ok); M.arrive(s, 'market', false); assert.ok(B.going, 'the friend is still on the road with it'); assert.ok(!B.at);
+  asFriend(() => M.arrive(s, 'market', true)); assert.equal(B.at, 'market'); assert.ok(!B.going);
+  asFriend(() => assert.ok(M.depart(s, 'farm').ok)); assert.ok(M.depart(s, 'farm').ok); M.arrive(s, 'farm', true); assert.equal(B.at, 'market', 'not home before they are'); asFriend(() => M.arrive(s, 'farm', false)); assert.ok(!B.at && !B.going, 'home with them');
+  // the forklift the same
+  s.forklift = { x: 30, y: 24, crates: [], mounted: true }; M.depart(s, 'market'); s.forklift.mounted = false; M.arrive(s, 'market', false); assert.ok(s.forklift.going, 'its driver is still on the road'); 
+  // one a door took from the host still comes home with the host
+  delete B.going; B.at = 'market'; B.held = false; B.doorDrop = true; assert.ok(M.depart(s, 'farm').ok); M.arrive(s, 'farm', false); assert.ok(!B.at && !B.doorDrop);
+  // hiccups: the second straight after the first half the time, the third always, never when you take your time
+  const eat = (gaps, roll) => { const q = newFarm(5); q.minutes = 600; for (const g of gaps) { q.minutes += g; F.quirksOf(q, { gain: 10 }, () => roll); } return F.fx(q, 'hiccup') > 0; };
+  assert.ok(eat([0, 4], 0.2)); assert.ok(!eat([0, 4], 0.8)); assert.ok(eat([0, 4, 4], 0.8)); assert.ok(!eat([0, 20], 0)); assert.ok(!eat([0, 50, 50, 50], 0));
+  const game = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
+  assert.ok(game.includes("if (P.place === 'road') continue;")); assert.ok(/this\.movePlayer\(dt\); this\.quirkTick\(/.test(game), 'a friend\'s hiccups run'); assert.ok(ui.includes("'cat-fold'"));
 });
 await test('Build 787: a farm saved on the market road keeps its barrow; fish things wait for the gate', async () => {
   const M = await import('../src/market.js'), { catalog } = await import('../src/catalog.js'), SV = await import('../src/save.js'), s = newFarm(2);

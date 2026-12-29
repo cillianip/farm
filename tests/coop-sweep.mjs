@@ -178,8 +178,8 @@ await step('art: a guest looks at a picture and buys it', async () => {
 await step('art: a guest puts a picture out for sale', async () => {
   await hs(`const C = window.farm.coop.ctxs[0]; window.__artRoom = { ...C.place }; C.place = { ...C.place, at: true, room: 'square' }; C.link.send({ t: 'place', place: C.place, x: C.player.x, y: C.player.y, dir: C.player.dir }); window.farm.asGuest(C, () => C.ui.openPictures()); return 1;`); await sleep(900);
   const r = JSON.parse(await gs(`const g = window.farm, wait = ms => new Promise(r => setTimeout(r, ms)), P = g.ui.openPanel, w = { key: P?.key, remote: !!P?.remote, cards: document.querySelectorAll('.ao-card').length }; document.querySelector('.ao-card')?.click(); await wait(300); document.querySelector('[data-a="offers"]')?.click(); return JSON.stringify(w);`)); await sleep(1500);
-  const out = JSON.parse(await hs(`const C = window.farm.coop.ctxs[0]; C.place = window.__artRoom; C.link.send({ t: 'place', place: C.place, x: C.player.x, y: C.player.y, dir: C.player.dir }); return JSON.stringify(window.farm.state.art.own.map(o => o.out || null));`)), says = await gs(`const t = document.querySelector('.ao-seen')?.textContent || ''; window.farm.ui.closePanel(); return t;`);
-  check('art: put out by the guest, and their screen says so', r.key === 'pictures' && !r.remote && r.cards >= 1 && out.some(o => o && o.price === null) && /Out for offers/.test(says), JSON.stringify([r, out, says]));
+  const out = JSON.parse(await hs(`const C = window.farm.coop.ctxs[0]; C.place = window.__artRoom; C.link.send({ t: 'place', place: C.place, x: C.player.x, y: C.player.y, dir: C.player.dir }); return JSON.stringify(window.farm.state.art.own.map(o => o.out || null));`)), says = await gs(`const U = window.farm.ui, shut = !U.openPanel; U.openPictures(); await new Promise(q => setTimeout(q, 200)); const t = [...document.querySelectorAll('.ao-card')].map(e => e.textContent).join(' '); U.closePanel(); return (shut ? 'shut. ' : 'STILL OPEN ') + t;`);
+  check('art: put out by the guest, and their screen says so', r.key === 'pictures' && !r.remote && r.cards >= 1 && out.some(o => o && o.price === null) && /^shut.*Out for offers/s.test(says), JSON.stringify([r, out, says]));
 });
 await step('door: a locked fish market turns a guest away at once', async () => {
   const r = JSON.parse(await gs(`const g = window.farm; document.querySelectorAll('#toasts .toast').forEach(e => e.remove()); g.useStairs('fishIn'); await new Promise(r => setTimeout(r, 300)); return JSON.stringify({ stairs: !!g.stairs, toasts: [...document.querySelectorAll('#toasts .toast')].map(e => e.textContent) });`));
@@ -202,6 +202,33 @@ await step('machine fault: a guest mends it', async () => {
   await gs(`const g = window.farm; g.ui.closePanel(); g.ui.faultDo(${q[0]}, ${q[1]}); return 1;`); await sleep(1500);
   const after = JSON.parse(await hs(`const s = window.farm.state; const n = !!s.fault; s.world.tiles[${q[1]} * s.world.w + ${q[0]}].pipe = false; s.pipeRev++; return JSON.stringify([n]);`)), g2 = await gs(`return !!window.farm.state.fault;`);
   check('machine fault: guest sees, opens and mends it', open[0] === 'pipe' && open[1] === q[0] && open[2] === q[1] && open[3] === 'fault' && open[4] && hostKey !== 'fault' && !after[0] && !g2, JSON.stringify([open, hostKey, after, g2]));
+});
+// Build 788: a friend hiccups on their own screen, and the host's screen says so
+await step('hiccups: a guest really hiccups', async () => {
+  await hs(`window.__hf = 0; const g = window.farm, a = g.addFloat; if (!g.__af) { g.__af = a; g.addFloat = function (t, ...r) { if (t === 'hic!') window.__hf++; return g.__af.call(g, t, ...r); }; } const s = g.state; ${C}.own.effects = { hiccup: { from: s.minutes, until: s.minutes + 60, power: 1 } }; g.coop.dirty = true; return 1;`);
+  const r = JSON.parse(await gs(`const g = window.farm; g.ui.closePanel(); let hics = 0, stops = 0, last = g.hicAt; const t0 = performance.now(); while (performance.now() - t0 < 6000) { await new Promise(q => setTimeout(q, 16)); if (g.hicAt !== last) { hics++; last = g.hicAt; } if (g.hicStop > performance.now()) stops++; } return JSON.stringify([hics, stops]);`)); await sleep(400);
+  const n = await hs(`delete ${C}.own.effects.hiccup; window.farm.coop.dirty = true; return window.__hf;`); check('hiccups: a guest really hiccups', r[0] >= 3 && r[1] > 20 && +n >= 3, JSON.stringify([r, n]));
+});
+// Build 788: the guest pushes the barrow to the market, the host walks beside them and is there first; the pawnshop shuts once a thing is listed
+await step('market road: the barrow comes with the guest', async () => {
+  for (const B of [H, G]) await B.run(`const K = (await import('/src/config.js')).CONFIG.market; window.__tm = K.travelMinutes; K.travelMinutes = 8; window.farm.ui.closePanel(); return 1;`);
+  const r0 = await hs(`const S = await import('/src/sim.js'), g = window.farm, s = g.state, C = ${C}; s.minutes = Math.floor(s.minutes / 1440) * 1440 + 600; delete s.weather; const was = s.barrow; s.barrow = S.makeBarrow(30, 24); C.own.carrying = null; let r; g.asGuest(C, () => { s.player.x = 30.5; s.player.y = 25; r = S.grabBarrow(s); if (r.ok) g.travelTo('market'); }); g.travelTo('market'); return JSON.stringify([r, !!C.trip, !!g.trip]);`);
+  await sleep(1500); const road = await hs(`return JSON.stringify(window.farm.coop.others().map(P => [P.place, !!P.bar]));`);
+  await hs(`window.__ghost = 0; const g = window.farm, d = g.drawAs; g.drawAs = function (ctx, s, P, ...r) { if (P.place === 'road') window.__ghost++; return d.call(g, ctx, s, P, ...r); }; return 1;`);
+  for (let k = 0; k < 80; k++) { await sleep(150); if (await hs(`return !window.farm.trip && !${C}.trip;`)) break; } await sleep(900);
+  const b = JSON.parse(await hs(`const b = window.farm.state.barrow, p = ${C}.player; return JSON.stringify([b.at || 'farm', b.by, !!b.going, Math.hypot(b.x - p.x, b.y - p.y) < 2.5, window.__ghost]);`)), gb = await gs(`return window.farm.state.barrow?.at || 'farm';`);
+  check('market road: the barrow comes with the guest', b[0] === 'market' && b[1] === 1 && !b[2] && b[3] && b[4] === 0 && gb === 'market' && road === '[["road",true]]', JSON.stringify([r0, road, b, gb]));
+});
+await step('pawnshop: listing a thing closes it', async () => {
+  await hs(`const D = await import('/src/dealer.js'), s = window.farm.state; D.mine(s).push({ id: 9001, key: 'g:train:2:0:0', fake: null, paid: 70 }); window.farm.coop.dirty = true; window.farm.asGuest(${C}, () => window.farm.ui.openPictures()); return 1;`); await sleep(1200);
+  const a = await gs(`const c = document.querySelector('.ao-card'); if (!c) return 'no card'; c.click(); await new Promise(q => setTimeout(q, 200)); const b = document.querySelector('[data-a="out"]'); if (!b) return 'no button'; b.click(); return 'ok';`); await sleep(1500);
+  const open = await gs(`return JSON.stringify([window.farm.ui.openPanel?.key || '', document.getElementById('panel').classList.contains('hidden') || !document.getElementById('panel').classList.contains('open')]);`), out = await hs(`return !!window.farm.state.art.own.find(o => o.id === 9001)?.out;`);
+  check('pawnshop: listing a thing closes it', a === 'ok' && out === true && open === '["",true]', JSON.stringify([a, open, out]));
+});
+await step('market road: and home again', async () => {
+  await hs(`const g = window.farm; g.asGuest(${C}, () => g.travelTo('farm')); g.travelTo('farm'); return 1;`); for (let k = 0; k < 80; k++) { await sleep(150); if (await hs(`return !window.farm.trip && !${C}.trip;`)) break; } await sleep(900);
+  const b = await hs(`const S = await import('/src/sim.js'), g = window.farm, b = g.state.barrow, r = JSON.stringify([b.at || 'farm', b.by, !!b.going]); g.asGuest(${C}, () => { g.state.barrow.held = false; }); g.coop.dirty = true; return r;`); for (const B of [H, G]) await B.run(`(await import('/src/config.js')).CONFIG.market.travelMinutes = window.__tm; return 1;`);
+  check('market road: and home again', b === '["farm",1,false]', b);
 });
 // last: a pond opens the fish market, which the door step above needs shut
 await step('big tank and the Cup', async () => {   // Build 786: a guest opens the big tank, drinks from it, and sets a Cup down

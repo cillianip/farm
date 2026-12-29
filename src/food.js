@@ -85,8 +85,8 @@ export function goodOf(state, kind, grade) {
 export const dishFood = it => Math.round((F().dish[it.dish] || 0) * F().fill[Math.max(0, Math.min(F().fill.length - 1, it.grade || 0))]);
 export const isEatenDish = it => it?.kind === 'dish' && !!F().dish[it.dish];
 // Build 431: the funny ones from eating, and how you ate: raw garlic, raw onion, something very sour, something frozen;
-// three big meals close together (a food coma), three things in a quarter of an hour (hiccups). Words for the float
-export function quirksOf(state, { name = '', tart = 0, frozen = false, gain = 0 } = {}) {
+// three big meals close together (a food coma), eating too fast (hiccups). Words for the float
+export function quirksOf(state, { name = '', tart = 0, frozen = false, gain = 0 } = {}, roll = Math.random) {
   const Q = F().quirks, out = [], now = state.minutes, log = state.meals = (state.meals || []).filter(m => now - m.at < Q.comaWithin);
   log.push({ at: now, big: gain >= Q.big });
   if (/garlic/i.test(name)) { addEffect(state, 'garlic', Q.garlic, 1); out.push('Garlic breath!'); }
@@ -94,6 +94,7 @@ export function quirksOf(state, { name = '', tart = 0, frozen = false, gain = 0 
   if (tart >= Q.pucker.at) { addEffect(state, 'pucker', Q.pucker.mins, 1); out.push('Sour face!'); }
   if (frozen) { addEffect(state, 'freeze', Q.freeze, 1); out.push('BRAIN FREEZE!'); }
   if (log.filter(m => m.big).length >= 3 && !(fx(state, 'coma') > 0)) { addEffect(state, 'coma', Q.coma, 1); out.push('Food coma...'); }
-  if (log.filter(m => now - m.at < Q.hiccupWithin).length >= 3 && !(fx(state, 'hiccup') > 0)) { addEffect(state, 'hiccup', Q.hiccup, 1); out.push('Hic!'); }
+  // Build 788 (Cillian: they did nothing): three at once almost never happened, as you are full after two; now the second straight after the first does it half the time, the third always
+  if (!(fx(state, 'hiccup') > 0) && (log.filter(m => now - m.at < Q.hiccupWithin).length >= 3 || (log.filter(m => now - m.at < Q.gulpWithin).length >= 2 && roll() < Q.gulpChance))) { addEffect(state, 'hiccup', Q.hiccup, 1); out.push('Hic!'); }
   return out;
 }

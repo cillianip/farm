@@ -255,6 +255,7 @@ export class Coop {
       else if (m.k === 'right') { g.aimHit(); g.rightClick(); }
       else if (m.k === 'e') { g.aimHit(); g.interactKey(); }
       else if (m.k === 'drop') g.dropKey(m.all !== false);   // Build 318: Q   // Build 285: E opens what they stand by
+      else if (m.k === 'hic') { const a = g.action; if (a && m.fresh) { a.t = 0; if (a.period) a.nextSound = a.period; } g.addFloat('hic!', C.player.x, C.player.y - 1.6, '#fff4d6'); g.sound.play('hic'); }   // Build 788
       else if (m.k === 'stairs' && typeof m.dir === 'string') g.guestStairs(m.dir);
       else if (m.k === 'pond' && Array.isArray(m.tiles)) { const r = S.pondDig(g.state, m.tiles.slice(0, 400)); g.ui.toastRes(r); if (r.ok) { const i = m.tiles[0] | 0, w = g.state.world.w; g.addFloat(r.float, i % w + 0.5, Math.floor(i / w), '#f6c453'); this.dirty = true; } }   // Build 756: a guest's pond, marked on their screen
       else if (m.k === 'land') g.landMode = false;   // Build 291: Esc: the deed kept for later   // Build 289: through a door at the market
@@ -276,7 +277,7 @@ export class Coop {
   // Build 753: garlic breath reaches friends: one within 1.6 tiles of a garlicky farmer (on the farm) says phew and steps back, every 3 s at most
   garlicTick() {
     if (this.role !== 'host' || this.phase !== 'play' || !this.guests.length) return; const g = this.game, s = g.state, now = performance.now(), cd = this.phewAt || (this.phewAt = new Map());
-    const ppl = [{ slot: 0, p: s.player, fx: S.fx(s, 'garlic') > 0, at: this.placeOf(s) }, ...this.guests.filter(l => l.C).map(l => ({ slot: l.slot, p: l.C.player, fx: (l.C.own.effects?.garlic?.until || 0) > s.minutes, at: this.placeOfC(l.C), l }))];
+    const ppl = [{ slot: 0, p: s.player, fx: S.fx(s, 'garlic') > 0, at: this.myPlace() }, ...this.guests.filter(l => l.C).map(l => ({ slot: l.slot, p: l.C.player, fx: (l.C.own.effects?.garlic?.until || 0) > s.minutes, at: this.placeOfC(l.C), l }))];
     for (const A of ppl) { if (!A.fx || A.at !== 'farm') continue; for (const B of ppl) { if (B === A || B.fx || B.at !== 'farm') continue; const dx = B.p.x - A.p.x, dy = B.p.y - A.p.y, d = Math.hypot(dx, dy); if (d > 1.6 || d < 0.01 || (cd.get(B.slot) || 0) > now) continue;
       cd.set(B.slot, now + 3000); const kx = dx / d * 0.7, ky = dy / d * 0.7; if (B.slot === 0) g.nudgeMe(kx, ky); else { B.l.send({ t: 'nudge', dx: kx, dy: ky }); g.addFloat('Phew!', B.p.x, B.p.y - 1.5, '#b8d870'); } } }
   }
@@ -287,7 +288,7 @@ export class Coop {
     if (dm > 0 && dm < 240 && !g.state.market?.at) { const C0 = this.ctxs.find(C => !C.trip && C.place?.at); if (C0) g.asGuest(C0, () => M.marketTick(g.state, dm)); }   // Build 289: the market goes on while a friend is there
     for (const C of this.ctxs) {   // Build 289: a guest's walk ends: there, and their screen told
       if (C.trip && now >= C.trip.until) { const dest = C.trip.dest, shared = (!!g.state.market?.at && !g.trip) || this.ctxs.some(D => D !== C && !D.trip && D.place?.at); C.trip = null; g.asGuest(C, () => M.arrive(g.state, dest, shared)); if (dest === 'market') this.spread(C.player, C.slot); C.link.send({ t: 'place', place: C.place, x: C.player.x, y: C.player.y, dir: C.player.dir }); C.placeSent = now; this.dirty = true; this.sendFarm(true); }   /* Build 751: the farm at once (the barrow they brought was missing till the next copy: Cillian) */
-      const pl = this.placeOfC(C); if (C.lastPlace && pl !== C.lastPlace && !(pl === 'road' && this.inRun(C.slot))) { const mine = this.myPlace(); if (pl === 'road') this.ui.toast(`${C.name} set off down the track`); else if (pl === mine) this.ui.toast(`${C.name} is here`); } C.lastPlace = pl;
+      const pl = this.placeOfC(C); if (C.lastPlace && pl !== C.lastPlace && !(pl === 'road' && this.inRun(C.slot))) { const mine = this.myPlace(); if (pl === 'road') this.ui.toast(`${C.name} set off down the track`); else if (pl === mine) this.ui.toast(`${C.name} is here`); } /* Build 788: somewhere new: their figure goes there now, not when their screen next says so */ if (pl !== C.lastPlace && pl !== 'road') { const P = this.peers.get(C.slot); if (P) { P.x = P.tx = C.player.x; P.y = P.ty = C.player.y; } } C.lastPlace = pl;
     }
     for (const C of this.ctxs) { const a0 = C.g.action, p0 = C.g.press; C.g.mouse = g.guestMouse(C.wx, C.wy); g.asGuest(C, () => g.guestTick(dt)); if (C.later?.length && !C.g.action) { const L = C.later; C.later = []; for (const m of L) this.guestInput(C, m); } this.touched(C, a0 !== C.g.action || p0 !== C.g.press);
       if (C.rui?.openPanel && now - (C.panelAt || 0) > 700) { C.panelAt = now; this.panelRefresh(C); }   // Build 285: an open panel keeps up with the farm
@@ -449,7 +450,7 @@ export class Coop {
     if (m.t === 'needfull') { l.needFull = true; this.dirty = true; return; }   // Build 746: a guest's copy went astray: the whole farm next
     if (m.t === 'rpos' && m.R) { const C = l.C; this.view = { R: m.R, at: performance.now() }; for (const q of this.links) if (q !== l) q.send({ t: 'rpos', R: m.R }); if (C) this.dirty = true; return; }   // Build 484: a guest's race, for every stand
     if (m.t === 'rsettle') { const C = l.C; if (C && m.R) this.game.asGuest(C, () => { const res = this.game.settleRaceFor(m.R); if (res) l.send({ t: 'rres', res }); }); this.dirty = true; return; }   // Build 480: a guest's race run on their screen: the host settles it as them
-    if (m.t === 'me' && l.name) { const P = this.peers.get(l.slot); if (P) { P.tx = m.x; P.ty = m.y; P.dir = m.dir || P.dir; P.moving = !!m.moving; P.emo = m.emo || null; if (!P.seen) { P.seen = true; P.x = m.x; P.y = m.y; } }
+    if (m.t === 'me' && l.name) { const P = this.peers.get(l.slot), late = !!l.C && (!!l.C.trip || performance.now() - (l.C.placeSent || 0) <= 900); if (P) { if (!late) { P.tx = m.x; P.ty = m.y; } P.dir = m.dir || P.dir; P.moving = !!m.moving; P.emo = m.emo || null; if (!P.seen) { P.seen = true; P.x = m.x; P.y = m.y; } }
       const C = l.C; if (C && !C.trip && performance.now() - (C.placeSent || 0) > 900) { C.player.x = m.x; C.player.y = m.y; C.player.dir = m.dir || C.player.dir; C.player.sit = m.sit || null; C.g.moving = !!m.moving; this.carryWheels(C); if (m.wx != null) { C.wx = m.wx; C.wy = m.wy; } if (!((C.pressN || 0) > (m.pn ?? Infinity))) C.g.mouseHeld = !!m.held && C.g.mouseHeld;   /* 766: not by a word sent before the press */ const n = C.own.inventory?.slots?.length || 1; if (m.sel != null && !((C.pressN || 0) > (m.pn ?? Infinity))) C.g.selected = Math.max(0, Math.min(n - 1, m.sel | 0));   /* 772: nor the pocket of a word sent before the press: it stopped the stroke */ } return; }   // Build 405: even mid-action: picking another pocket stops it, as the host's own does
     if (m.t === 'in' && m.k === 'cz' && l.C) { this.czDo(l.C, m); return; }
     if (m.t === 'in' && l.C) { this.guestInput(l.C, m); return; }
@@ -551,7 +552,7 @@ export class Coop {
     this.links = this.links.filter(x => x !== l); if (this.pending === l) this.pending = null;
     if (l.tried && !l.name && !l.old) this.say('host', 'fail', l.online ? NO_LINK_NET : NO_LINK);   // the reply was pasted (or fetched, 659) but the link never opened
     l.C?.skel?.remove();
-    if (l.name) { this.peers.delete(l.slot); if (this.status?.who === 'host') this.say('host', 'fail', `${l.name} ${l.bye ? 'left' : 'dropped out'}. Make a new code to bring them back.`); this.ui.toast(this.phase === 'play' && !l.bye ? `${l.name} dropped out. Their things wait for them: open Co-op and make a new code to bring them back` : `${l.name} left`); this.sendLobby(); const s = this.game.state; if (s.forklift?.by === l.slot) s.forklift.by = null; if (s.barrow?.by === l.slot) s.barrow.by = null; }
+    if (l.name) { this.peers.delete(l.slot); if (this.status?.who === 'host') this.say('host', 'fail', `${l.name} ${l.bye ? 'left' : 'dropped out'}. Make a new code to bring them back.`); this.ui.toast(this.phase === 'play' && !l.bye ? `${l.name} dropped out. Their things wait for them: open Co-op and make a new code to bring them back` : `${l.name} left`); this.sendLobby(); const s = this.game.state; for (const W of [s.forklift, s.barrow]) if (W?.by === l.slot) { W.by = null; delete W.going; } }
     if (this.run && l.slot != null && this.inRun(l.slot)) { if (l.slot === this.run.driver) this.runOver(`${l.name} dropped out: the run is over, everyone home`); else this.run.riders = this.run.riders.filter(k => k !== l.slot); }   // Build 381
     for (const s of (this.cutVotes || new Map()).values()) s.delete(l.slot); this.cutCheck();   // Build 387: one gone no longer holds a cutscene up
     if (this.beds && !this.checkBeds()) this.sendBeds();   // Build 286: the one still up went home
