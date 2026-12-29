@@ -7,7 +7,7 @@ import { WH_RACKS, WH_DOCKS, isStoreRow } from './world.js';   // Build 421: the
 import { inVanYard, inBayGround, createWorld, tileAt, isOwnedFarmland, YARD, chunkKey, chunkOrigin, buyableChunks, chunkInRange, ownsChunk, PLAYER_START, BUILDINGS, MOVABLE, isCleared , inBay, baySpots, BAY, TRUCK_SPOT, isTruckTile, truckSpot, truckSpot2, LANE2, truckSpotB, LANE_Y, inPad2, PAD2 } from './world.js';
 import { asPile, makeInventory, addItem, removeFromSlot, removeByKey, itemKey, growInventory, countItem, hasRoom, itemName, isFood, stackMax, roomFor } from './items.js';
 import { hasCorm, warmthGrowth, starterSpecies, makeSpecies, genRarity, cross, RARE_TRAITS, GENES, FAMILIES, ARCHETYPES, SURFACES, PATTERNS, COLOUR_NAMES, colourWord, shownSurface, STARTER_KEYS, variantWord, baseName, wildSpecies, blendName, growRealMinutes, WILD_BASES, WILD_NAMES } from './genetics.js';
-import { salePrice, breedCost, seedBookBonus, formatMoney, dryHours, SELLABLE, listPrice, secondHand, earn, tally } from './economy.js';
+import { salePrice, breedCost, seedBookBonus, formatMoney, dryHours, SELLABLE, listPrice, secondHand, earn, tally, tallyStars } from './economy.js';
 import { makeCompost } from './fertiliser.js';
 import { deliverOrders, collectParcels, parcelMine } from './catalog.js';
 import * as M from './market.js';
@@ -612,6 +612,13 @@ export function ripeHoursLeft(state, crop) { if (!crop || crop.growth < 100 || c
 export function ripeness(state, crop) {
   if (!crop || crop.growth < 100 || crop.ripeAt == null) return 0; const sp = speciesOfCrop(state, crop);
   return ripensOf(state, sp) ? Math.min(1, (state.minutes - crop.ripeAt) / Math.max(1, sp.genome.ripeHours * 60 * CONFIG.crop.ripenShare)) : 1;
+}
+// Build 797 (Cillian: it went overripe in the night, with the pickers asleep): what was still good at bedtime and went over before
+// you woke is held at its best a few hours into the morning, long enough for any picker to get round its beds
+export function nightKeeps(state, bed) {
+  let n = 0; for (const t of state.world.tiles) { const c = t.crop; if (!c || c.dead || c.growth < 100 || c.ripeAt == null) continue; const g = speciesOfCrop(state, c)?.genome; if (!g) continue;
+    const keep = g.ripeHours * 60, end = c.ripeAt + keep, till = state.minutes + Math.min(CONFIG.crop.sleepGrace * 60, keep * (1 - CONFIG.crop.ripenShare)); if (end > bed && end < till) { c.ripeAt = till - keep; n++; } }
+  return n;
 }
 export const atPeak = (state, crop) => !!crop && !crop.dead && ripensOf(state, speciesOfCrop(state, crop)) && ripeness(state, crop) >= 1 && rotFactor(state, crop) >= 1;
 export function rotFactor(state, crop) {
@@ -1522,12 +1529,12 @@ export function harvest(state, t, x, y) {
   const B = state.barrow?.held ? state.barrow.slots : null, fitP = roomFor(state.inventory, produce), fitB = B ? roomFor(B, produce) : 0;
   if (bedsOf(c) > 1 && fitP + fitB > 0 && fitP + fitB < count) {   // Build 771 (Cillian: could not harvest a tree): 32 cherries and room for 24: take what fits, the rest stays on the tree
     if (fitP) addItem(state.inventory, { ...produce, qty: fitP }); if (fitB) addItem(B, { ...produce, qty: fitB });
-    const got = fitP + fitB, rest = count - got; c.left = { ...produce, qty: rest, of: Math.max(rest, c.left?.of || count) }; tally(state, sp.id, 'harvested', got); takeCO2(state, sp, got);
+    const got = fitP + fitB, rest = count - got; c.left = { ...produce, qty: rest, of: Math.max(rest, c.left?.of || count) }; tally(state, sp.id, 'harvested', got); tallyStars(state, produce.q, got); takeCO2(state, sp, got);
     return { ok: true, msg: `${rest} still on the tree: make room and pick again`, float: `+${got} ${sp.name}${fitB ? ' (' + fitB + ' in the barrow)' : ''}`, species: sp.id, count: got };
   }
   if (count && fitP + fitB < count) { state.energy += CONFIG.energy.harvest * workMul(state); return fail(fitP + fitB ? `Pockets full: room for ${fitP + fitB} of the ${count}` : `Pockets full: no pocket for ${sp.name}${produce.q ? ' of that grade' : ''}. Each kind and grade takes its own`); }
   const toP = Math.min(count, fitP), leftP = count - toP; if (toP) addItem(state.inventory, { ...produce, qty: toP }); if (leftP) addItem(B, { ...produce, qty: leftP });
-  state.stats.harvests++; tally(state, sp.id, 'harvested', count); takeCO2(state, sp, count);
+  state.stats.harvests++; tally(state, sp.id, 'harvested', count); tallyStars(state, produce.q, count); takeCO2(state, sp, count);
   c.harvests++;
   clearReaped(t, sp.genome, (sp.genome.regrow || hasCorm(sp.genome)) && makesWay(state, x, y, sp.id), state, x, y);   // Build 253
   let corm = false; if (hasCorm(sp.genome) && hashString(`corm${x},${y},${state.minutes}`) % 1000 < CONFIG.genetics.corm.drop * 1000) { corm = !addItem(state.inventory, { kind: 'seed', species: sp.id, qty: 1 }) || !addItem(state.chest, { kind: 'seed', species: sp.id, qty: 1 }); }   // Build 463: now and then a corm to plant (to the porch chest if your pockets are full)
@@ -2778,7 +2785,7 @@ export function pickerTick(state, dtMinutes = 0) {
           const bt = tileAt(w, j.x, j.y), c = bt?.crop; reserved.delete(j.y * w.w + j.x);
           const g = c && !c.dead && c.growth >= 100 && state.species[c.speciesId]?.genome;
           if (!g) { o.job = null; continue; }   // gone by the time the boom got there
-          const produce = harvestYield(state, bt, j.x, j.y); state.stats.harvests++; tally(state, produce.species, 'harvested', produce.qty); takeCO2(state, state.species[produce.species], produce.qty); c.harvests++; clearReaped(bt, g, g.regrow && makesWay(state, j.x, j.y, produce.species), state, j.x, j.y);
+          const produce = harvestYield(state, bt, j.x, j.y); state.stats.harvests++; tally(state, produce.species, 'harvested', produce.qty); tallyStars(state, produce.q, produce.qty); state.stats.picked = (state.stats.picked || 0) + produce.qty; takeCO2(state, state.species[produce.species], produce.qty); c.harvests++; clearReaped(bt, g, g.regrow && makesWay(state, j.x, j.y, produce.species), state, j.x, j.y);
           j.taken = produce; if (SFX.length < 40) SFX.push({ type: 'snip', x: j.x, y: j.y });
         }
         if (now < j.done) break;
@@ -3274,7 +3281,7 @@ export function sleep(state, opts = {}) {
   const m0 = state.minutes; if (hourOf(state) < CONFIG.time.wakeHour) state.minutes = Math.floor(m0 / MIN_PER_DAY) * MIN_PER_DAY - 1;   /* Build 701: past midnight it is still the evening that ends: run that day's races, not the morning's (Cillian: it said who won before they ran) */
   const raceLines = raceNight(state); state.minutes = m0; const goneBefore = (state.races?.gone || []).length, champsBefore = (state.races?.champions || []).length;   // Build 495: the day's meeting is run at nightfall, before the clock rolls (486 ran it at dawn of the next day, so no race was ever caught live)
   for (let left = wakeAt - state.minutes; left > 0;) { const step = Math.min(30, left); state.minutes += step; tick(state, step, { asleep: true }); left -= step; }
-  state.minutes = wakeAt;
+  state.minutes = wakeAt; nightKeeps(state, m0);
   { const told = state.told || (state.told = {}), IC = CONFIG.kitchen.icecream;   // Build 462: say when ice cream opens, and when the store can be built
     if (!told.icecream && (state.lifetime || 0) >= IC.gate && kitchenOpen(state)) { told.icecream = true; note('town', 'Ice cream opens: an ice cream machine and an ice cream truck are in the kitchen catalogue, at the Kitchen supplies sign.'); }
     if (!told.icestore && (state.icecream?.sold || 0) >= IC.store.unlockTubs && !state.icecream?.store) { told.icestore = true; note('town', `Your ice cream truck has sold ${IC.store.unlockTubs} tubs: a store of your own can be built past the butcher's. Build it from the truck's panel.`); } }

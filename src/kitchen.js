@@ -10,7 +10,7 @@ import { tileAt } from './world.js';
 import { addItem, removeFromSlot, hasRoom, madeKey } from './items.js';
 import { freshness, isFrozen, isPoor, isSpoiled } from './cold.js';
 import { sugAdd, sugarHeat, sugarLift, sugarRaw, sugarCooked, sugarLead, grabSugar, giveSugar } from './sugar.js';   /* 796 */
-import { noteVan, rungBlock, masteryMult, masteryTier } from './ladder.js';   /* 612: mastery */
+import { noteVan, rungBlock, masteryMult, masteryTier, dishType } from './ladder.js';   /* 612: mastery */
 import { saltScore } from './bakery.js';
 import { salePrice, formatMoney, earn } from './economy.js';
 import { dayOf, objTiles, machinePowered, demandFactor } from './sim.js';
@@ -219,7 +219,7 @@ export function cookScore(done) {
 }
 export const GRADES = [{ word: 'Poor', mult: 0.8 }, { word: 'Fair', mult: 1.5 }, { word: 'Good', mult: 2 }, { word: 'Fine', mult: 3 }, { word: 'Excellent', mult: 5 }, { word: 'Masterpiece', mult: 8 }];
 export const gradeOfScore = s => s >= 0.9 ? 3 : s >= 0.75 ? 2 : s >= 0.55 ? 1 : 0;
-// Build 301: the grade for a score, in every dish. Excellent (from K().excellent.score) needs starred crops as well, a star
+// Build 301: the grade for a score, in every dish. Excellent (from K().excellent.score) needs starred crops as well (Build 797: on three in four), a star
 // or more on average: plain crops, however well made, top out at Fine
 export const gradeFor = (score, stars) => score >= K().excellent.score && stars >= K().excellent.stars - 1e-9 ? 4 : gradeOfScore(score);
 export const excellentNote = J => J.score >= K().excellent.score && J.grade < 4 ? ' Starred crops would make it Excellent.' : '';   // Fine at most from a score alone: Excellent also needs starred crops (gradeFor); Masterpiece waits for complex dishes
@@ -290,7 +290,10 @@ export const choppedItem = (state, species, q, qty, made = state.minutes, size =
 export const ingItem = (state, p) => p.egg ? { ...eggItemOf(p), qty: p.qty } : p.butter ? { ...butterItemOf(p), qty: p.qty } : p.milk ? { ...milkItemOf(p), qty: p.qty } : p.meat ? { ...meatItemOf(p), qty: p.qty } : p.cut ? choppedItem(state, p.species, p.q, p.qty, p.made, p.size) : { kind: 'crop', species: p.species, q: p.q || 0, qty: p.qty };
 // Build 262: how finely a pile is cut: 0 whole, 1 chunks, 2 diced, 3 fine; and piles only join at the same size and softness
 export const sizeOf = p => p?.cut || p?.kind === 'chopped' ? (p.size || 1) : 0;
-export function addPile(list, p) { const h = list.find(b => b.species === p.species && (b.q || 0) === (p.q || 0) && (b.meat || '') === (p.meat || '') && !b.milk === !p.milk && !b.butter === !p.butter && !b.egg === !p.egg && (b.level ?? 1) === (p.level ?? 1) && (b.f ?? 1) === (p.f ?? 1) && !b.cut === !p.cut && sizeOf(b) === sizeOf(p) && (b.soft || 0) === (p.soft || 0) && !b.blend === !p.blend); if (h) { if (p.cut || p.meat || p.milk || p.butter) h.made = Math.min(h.made ?? p.made, p.made ?? h.made); h.qty += p.qty; } else list.push({ ...p }); }
+// Build 797 (Cillian: fresh chopped fruit joined the mouldy): with the clock given, food that goes off joins only its own day's, as in
+// your pockets, and never what has already gone off
+const goneOff = (p, now) => p.made != null && isSpoiled({ kind: p.meat ? 'meat' : p.milk ? 'milk' : p.butter ? 'butter' : 'chopped', product: p.meat, made: p.made }, now);
+export function addPile(list, p, now = null) { const h = list.find(b => b.species === p.species && (b.q || 0) === (p.q || 0) && (b.meat || '') === (p.meat || '') && !b.milk === !p.milk && !b.butter === !p.butter && !b.egg === !p.egg && (b.level ?? 1) === (p.level ?? 1) && (b.f ?? 1) === (p.f ?? 1) && !b.cut === !p.cut && sizeOf(b) === sizeOf(p) && (b.soft || 0) === (p.soft || 0) && !b.blend === !p.blend && (now == null || madeKey(b) === madeKey(p) && goneOff(b, now) === goneOff(p, now))); if (h) { if (p.made != null && h.made != null) h.made = now == null ? Math.min(h.made, p.made) : (h.made * h.qty + p.made * p.qty) / (h.qty + p.qty); else if (p.made != null) h.made = p.made; h.qty += p.qty; } else list.push({ ...p }); }
 export const cutShare = list => { const n = (list || []).reduce((a, p) => a + p.qty, 0); return n ? list.reduce((a, p) => a + (p.cut ? p.qty : 0), 0) / n : 0; };
 export const cutQuick = list => 1 + K().chop.quick * cutShare(list);
 export const potCount = o => (o?.pot || []).reduce((a, it) => a + it.qty, 0);
@@ -300,7 +303,7 @@ export function addToPot(state, x, y, slotIndex, n = 1) {
   if (o.ready || o.burnt) return fail(o.burnt ? 'Scrape the burnt pot out first' : 'Jar what is in the pot first');
   { const no = meatRefusal(it, true); if (no) return fail(no); } if (!isIngredient(it)) return fail('Only crops go in the pot, whole or chopped, or meat cut at the butcher'); if (isSpoiled(it, state.minutes)) return fail('It has gone off: that is for the compost');
   const room = K().pot - potCount(o); if (room <= 0) return fail(`The pot holds ${K().pot}`);
-  const take = Math.min(n, it.qty, room); addPile(o.pot = o.pot || [], ingPile(it, take));
+  const take = Math.min(n, it.qty, room); addPile(o.pot = o.pot || [], ingPile(it, take), state.minutes);
   removeFromSlot(state.inventory, slotIndex, take); o.dish = o.dish || 'jam';
   return { ok: true, msg: '', float: `+${take}` };
 }
@@ -347,6 +350,7 @@ export function noteDish(state, J, n, colours, from, mix = null, tops = null, au
 // makes one thing over and over, so it has a single line for each name. The last few of each: jam, soup, pie, bread
 const familyOf = dish => ['jam', 'soup', 'pie'].includes(dish) ? dish : 'bread', mixKey = b => b.name + JSON.stringify(b.mix);
 export function noteBatch(state, J, n, mix, look, auto = false, dish = J.dish) {
+  if (n > 0) { const st = state.stats, M = st.made || (st.made = {}), k = dishType(dish), g = M[k] || (M[k] = [0, 0, 0, 0, 0]), each = r2((J.each || 0) * masteryMult(state, dish)); g[Math.min(4, J.grade || 0)] += n; if (!(st.bestDish?.each >= each)) st.bestDish = { name: J.name, grade: J.grade, each }; }   // Build 797: for Statistics
   if (!mix || !(n > 0)) return; const k = ensureKitchen(state), L = k.recent || (k.recent = []), b = { name: J.name, dish, mix, best: J.grade, score: J.score, each: J.each, note: J.note, made: n, last: Math.round(state.minutes), ...look, ...(auto ? { auto: 1 } : {}) };
   const i = L.findIndex(o => o.dish === dish && !!o.auto === auto && (auto ? o.name === b.name : mixKey(o) === mixKey(b))); if (i >= 0) { b.made += L[i].made; b.id = L[i].id; L.splice(i, 1); } else b.id = k.batchNo = (k.batchNo || 0) + 1;
   L.unshift(b); let c = 0; k.recent = L.filter(o => familyOf(o.dish) !== familyOf(dish) || c++ < K().book.recent);

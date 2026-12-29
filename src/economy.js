@@ -79,6 +79,8 @@ export function earn(state, source, amount) {
   if (!(amount > 0)) return; const st = state.stats, inc = st.income || (st.income = { truck: 0, stall: 0 });
   state.lifetime = r2e((state.lifetime || 0) + amount); st.earned = r2e((st.earned || 0) + amount); inc[source] = r2e((inc[source] || 0) + amount);
 }
+// Build 797: what was picked, by its stars
+export function tallyStars(state, q, n) { if (n > 0) { const a = state.stats.stars || (state.stats.stars = [0, 0, 0, 0, 0]); a[Math.min(4, q || 0)] += n; } }
 export function tally(state, species, field, n = 1) {
   if (!species || !(n > 0)) return; const C = state.stats.crops || (state.stats.crops = {});
   const e = C[species] || (C[species] = { planted: 0, harvested: 0, sold: 0 }); e[field] = (e[field] || 0) + n;

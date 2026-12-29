@@ -84,7 +84,7 @@ export function fillPie(state, x, y, slotIndex, n = 1) {
   if (it?.kind === 'dish' && it.dish === 'jam') { if (room < P().jarUnits) return fail('No room for a jar\'s worth'); const { qty, ...jar } = it, h = pie.jam.find(j => j.name === jar.name && j.grade === jar.grade && j.each === jar.each); if (h) h.qty++; else pie.jam.push({ ...jar, qty: 1 }); removeFromSlot(state.inventory, slotIndex, 1); addItem(state.inventory, { kind: 'jar', qty: 1 }); pie.hue = hueOf(state, pie); return { ok: true, msg: '', float: '+jam' }; }   // the empty jar back
   if (it?.kind === 'sugar') { if ((pie.sugar || 0) >= P().sugarMax) return fail('Plenty of sugar in it'); const k = Math.min(n, it.qty, P().sugarMax - (pie.sugar || 0)); pie.sugar = (pie.sugar || 0) + k; sugAdd(pie, 'sugs', it, k); removeFromSlot(state.inventory, slotIndex, k); return { ok: true, msg: '', float: `+${k} sugar` }; }   // Build 295
   { const no = it?.kind === 'milk' ? 'Milk goes in soup and bread' : meatRefusal(it, false); if (no) return fail(no); } if (!isIngredient(it)) return fail('Crops, chopped crops, chicken, a jar of jam or sugar'); if (isSpoiled(it, state.minutes)) return fail('It has gone off: that is for the compost');
-  const k = Math.min(n, it.qty, room); addPile(pie.fill, ingPile(it, k)); removeFromSlot(state.inventory, slotIndex, k); pie.hue = hueOf(state, pie); return { ok: true, msg: '', float: `+${k}` };
+  const k = Math.min(n, it.qty, room); addPile(pie.fill, ingPile(it, k), state.minutes); removeFromSlot(state.inventory, slotIndex, k); pie.hue = hueOf(state, pie); return { ok: true, msg: '', float: `+${k}` };
 }
 // a pile of the filling back to your pockets (jam comes back as a jar again only if you have an empty one)
 export function unfillPie(state, x, y, part, i) {

@@ -7866,6 +7866,24 @@ await test('Build 796: sugar remembers its root: name, worth, stars and heat, in
   // the hover card: the lit thing's own tile
   const at = (hit, tx, ty) => HV.hoverTile(s, hit, tx, ty); assert.deepEqual(at({ kind: 'stable', x: X, y: Y, near: { x: X, y: Y, w: 2, h: 2 } }, X + 1, Y - 1), [X + 1, Y]); assert.deepEqual(at({ kind: 'bench', x: X, y: Y }, X, Y - 1), [X, Y]); assert.deepEqual(at(null, X, Y - 1), [X, Y - 1]); assert.deepEqual(at({ kind: 'harvest', near: null }, X, Y), [X, Y]); assert.equal(at({ kind: 'barrow', x: X, y: Y }, X, Y), null);
 });
+await test('Build 797: nothing goes overripe asleep; Excellent on three stars in four; fresh and mouldy stay apart in a pot and a machine; stars do not breed on; statistics counted', async () => {
+  const s = newFarm(797), add = (k, o = {}) => { const sp = G.makeSpecies({ ...G.WILD_BASES[k], ...o }, { name: G.WILD_NAMES[k] || k }); s.species[sp.id] = sp; return sp; }, ch = add('cherry'), st = add('strawberry'), H = 60, day = s.minutes - s.minutes % 1440;
+  // the night: at its best at bedtime, still at its best at waking and until ten, then over; over at bedtime stays over
+  s.minutes = day + 20 * H; const bed = (x, endAt) => { const t = W.tileAt(s.world, x, Y); t.tilled = true; t.moisture = 60; t.crop = { speciesId: st.id, growth: 100, health: 100, ripeAt: endAt - st.genome.ripeHours * H, dead: false, plantedAt: 0, harvests: 0 }; return t.crop; };
+  const a = bed(X, day + 24 * H), b = bed(X + 1, day + 18 * H), c = bed(X + 2, day + 80 * H), c0 = c.ripeAt; S.sleep(s); const wake = s.minutes; assert.equal(S.rotFactor(s, a), 1); assert.ok(S.ripeness(s, a) >= 1); assert.ok(S.rotFactor(s, b) < 1, 'it was over before bed'); assert.equal(c.ripeAt, c0, 'nothing to hold');
+  s.minutes = wake + CONFIG.crop.sleepGrace * H - 1; assert.equal(S.rotFactor(s, a), 1); s.minutes = wake + CONFIG.crop.sleepGrace * H + 30; assert.ok(S.rotFactor(s, a) < 1);
+  // three in four
+  assert.equal(S.gradeFor(0.96, 0.25), 4); assert.equal(S.gradeFor(0.96, 0.24), 3); assert.equal(S.gradeFor(0.9, 1), 3);
+  // fresh and mouldy: the same crop, the same cut
+  const now = s.minutes, KP = CONFIG.kitchen.keep.chopped.spoil * 1440, t = W.tileAt(s.world, X + 4, Y), fresh = (n = 4) => ({ species: '', q: 0, qty: n, product: 'goods', g: { kind: 'chopped', species: ch.id, q: 0, made: s.minutes } });
+  t.obj = { kind: 'kettle', ...S.STATIONS.kettle.make(), pot: [{ species: ch.id, q: 0, qty: 5, cut: 1, made: now - KP - 60 }] }; S.factoryTake(s, t.obj, [fresh()], null); assert.deepEqual(t.obj.pot.map(p => p.qty), [5, 4]); S.factoryTake(s, t.obj, [fresh(3)], null); assert.deepEqual(t.obj.pot.map(p => p.qty), [5, 7], 'fresh joins fresh');
+  { const L = [{ species: ch.id, q: 0, qty: 5, cut: 1, made: 1440 * 9 + 10 }]; S.addPile(L, { species: ch.id, q: 0, qty: 5, cut: 1, made: 1440 * 9 + 1000 }, 1440 * 9 + 10 + KP + 5); assert.equal(L.length, 2, 'cut the same day, one gone off'); }
+  s.inventory.slots = s.inventory.slots.map(() => null); s.inventory.slots[0] = { ...S.choppedItem(s, ch.id, 0, 6) }; t.obj = { kind: 'stove', pot: [{ species: ch.id, q: 0, qty: 5, cut: 1, made: now - KP - 60 }] }; s.player.x = X + 4.5; s.player.y = Y + 1.3; assert.ok(S.addToPot(s, X + 4, Y, 0, 6).ok); assert.deepEqual(t.obj.pot.map(p => p.qty), [5, 6]); t.obj = null;
+  // stars and the bench: the fee and the child take no notice
+  const child = q => { const f = S.newBench(), z = newFarm(5); for (const sp of [ch, st]) z.species[sp.id] = sp; z.money = 1e4; z.inventory.slots[0] = { kind: 'crop', species: ch.id, q, qty: 1 }; z.inventory.slots[1] = { kind: 'crop', species: st.id, q, qty: 1 }; S.setBreederParent(z, 'a', 0, f); S.setBreederParent(z, 'b', 1, f); assert.ok(S.startBreed(z, 1, f).ok); return [z.money, f.running.seed]; }; assert.deepEqual(child(0), child(4));
+  // counted
+  s.stats.made = {}; delete s.stats.bestDish; S.noteBatch(s, { name: 'Cherry Jam', dish: 'jam', grade: 3, each: 9 }, 8, null, {}); S.noteBatch(s, { name: 'Loaf', dish: 'loaf', grade: 2, each: 4 }, 3, null, {}); assert.deepEqual(s.stats.made, { jam: [0, 0, 0, 8, 0], bread: [0, 0, 3, 0, 0] }); assert.equal(s.stats.bestDish.name, 'Cherry Jam');
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

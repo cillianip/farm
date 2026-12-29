@@ -164,6 +164,7 @@ export function cowNight(state) {
     if (o.expecting && fedMum) { const e = o.expecting; e.nights++; if (e.nights >= CC.calfNights) { delete o.expecting; if (o.herd.length < CC.perBarn) { o.born = (o.born || 0) + 1; o.herd.push({ ...inheritCow(e.mum, e.dad, `${x},${y},${o.born}`), ...(hashString(`csex${x},${y},${o.born}`) % 2 ? { sex: 'bull' } : {}), calf: true, born: day, fed: { species: e.species, q: e.q } }); born++; } } }
     for (const b of o.herd) if (b.calf && (b.gn ?? 0) >= CC.growNights) { delete b.calf; delete b.gn; grown++; }
   }
+  if (milked) state.stats.milk = (state.stats.milk || 0) + milked;   // Build 797
   return milked || hungry || cramped || full || born || grown ? { milked, hungry, cramped, full, born, grown } : null;
 }
 

@@ -24,7 +24,7 @@ const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const invs = state => [state.inventory, state.chest];
 export const toHand = (state, kind) => invs(state).reduce((a, inv) => a + inv.slots.reduce((n, it) => n + (it?.kind === kind ? it.qty : 0), 0), 0);
 function takeOne(state, kind) { for (const inv of invs(state)) { const i = inv.slots.findIndex(it => it?.kind === kind); if (i >= 0) { removeFromSlot(inv, i, 1); return true; } } return false; }
-const put = (list, it, n) => { if (it.kind === 'meat' || it.kind === 'milk' || it.kind === 'butter' || it.kind === 'egg') return addPile(list, ingPile(it, n)); addPile(list, it.kind === 'chopped' || it.cut ? { species: it.species, q: it.q || 0, qty: n, cut: 1, made: it.made } : { species: it.species, q: it.q || 0, qty: n }); };
+const put = (list, it, n, now = null) => { if (it.kind === 'meat' || it.kind === 'milk' || it.kind === 'butter' || it.kind === 'egg') return addPile(list, ingPile(it, n), now); addPile(list, it.kind === 'chopped' || it.cut ? { species: it.species, q: it.q || 0, qty: n, cut: 1, made: it.made } : { species: it.species, q: it.q || 0, qty: n }, now); };
 
 // ---------- the mill ----------
 export const millTiles = state => objTiles(state, 'mill');
@@ -33,14 +33,14 @@ export function loadMill(state, x, y, slotIndex, n = Infinity) {
   const o = tileAt(state.world, x, y)?.obj, it = state.inventory.slots[slotIndex]; if (o?.kind !== 'mill') return fail('');
   if (it?.kind !== 'crop' || !millTakes(state.species[it.species])) return fail('It grinds grain: wheat, barley, corn and what is bred from them');
   const room = K().mill.holds - sum(o.held); if (room <= 0) return fail('It is full');
-  const take = Math.min(n, it.qty, room); put(o.held = o.held || [], it, take); removeFromSlot(state.inventory, slotIndex, take);
+  const take = Math.min(n, it.qty, room); put(o.held = o.held || [], it, take, state.minutes); removeFromSlot(state.inventory, slotIndex, take);
   return { ok: true, msg: '', float: `+${take}` };
 }
 // off a belt: the grain it has room for; anything else waits on the belt
 export function millTake(state, o, load) {
   let moved = 0; o.held = o.held || [];
   for (let i = 0; i < load.length; i++) { const it = load[i]; if (it.product || !millTakes(state.species[it.species])) continue; const room = K().mill.holds - sum(o.held); if (room <= 0) break;
-    const take = Math.min(room, it.qty); put(o.held, it, take); it.qty -= take; moved += take; if (!it.qty) { load.splice(i, 1); i--; } }
+    const take = Math.min(room, it.qty); put(o.held, it, take, state.minutes); it.qty -= take; moved += take; if (!it.qty) { load.splice(i, 1); i--; } }
   return moved;
 }
 export const flourIn = o => sum(o?.out);
@@ -82,7 +82,7 @@ export function crockAddFruit(state, x, y, slotIndex) {
   const C = K().crock, o = tileAt(state.world, x, y)?.obj, it = state.inventory.slots[slotIndex]; if (o?.kind !== 'crock') return fail('');
   if (crockStage(o) !== 'empty') return fail(crockStage(o) === 'live' ? 'The yeast is alive: it wants sugar and water now' : 'It is already working');
   if (it?.kind !== 'crop' || !crockFruit(spOf(state, it))) return fail('Sweet fruit: strawberry, blueberry, melon, tomato, pumpkin');
-  const room = C.fruit - sum(o.fruit); if (room <= 0) return fail('Enough fruit: press it'); const take = Math.min(it.qty, room); put(o.fruit = o.fruit || [], it, take); removeFromSlot(state.inventory, slotIndex, take);
+  const room = C.fruit - sum(o.fruit); if (room <= 0) return fail('Enough fruit: press it'); const take = Math.min(it.qty, room); put(o.fruit = o.fruit || [], it, take, state.minutes); removeFromSlot(state.inventory, slotIndex, take);
   return { ok: true, msg: '', float: `+${take}` };
 }
 export function crockPress(state, x, y) {
@@ -243,9 +243,9 @@ export function setShape(state, x, y, shape) { const o = bowlAt(state, x, y); if
 // flour from a pocket; a fresh crop goes in as something in the dough
 export function addToBowl(state, x, y, slotIndex, n = Infinity) {
   const o = bowlAt(state, x, y), it = state.inventory.slots[slotIndex], BW = K().bowl; if (!o) return fail(''); if (!mixing(o)) return fail('It is kneaded: what is in stays in');
-  if (it?.kind === 'flour') { const room = BW.flour - sum(o.flour); if (room <= 0) return fail(`The bowl holds ${BW.flour} flour`); const k = Math.min(n, it.qty, room); put(o.flour = o.flour || [], it, k); removeFromSlot(state.inventory, slotIndex, k); return { ok: true, msg: '', float: `+${k} flour` }; }
+  if (it?.kind === 'flour') { const room = BW.flour - sum(o.flour); if (room <= 0) return fail(`The bowl holds ${BW.flour} flour`); const k = Math.min(n, it.qty, room); put(o.flour = o.flour || [], it, k, state.minutes); removeFromSlot(state.inventory, slotIndex, k); return { ok: true, msg: '', float: `+${k} flour` }; }
   { const no = meatRefusal(it, false); if (no) return fail(no); }   // Build 355
-  if (isIngredient(it) || it?.kind === 'butter' || it?.kind === 'egg') { if (!sum(o.flour)) return fail('Flour first'); if (isSpoiled(it, state.minutes)) return fail('It has gone off: that is for the compost'); const room = BW.extra - sum(o.extra); if (room <= 0) return fail(`${BW.extra} crops to a dough at most`); const k = Math.min(n, it.qty, room); put(o.extra = o.extra || [], it, k); removeFromSlot(state.inventory, slotIndex, k); return { ok: true, msg: '', float: `+${k}` }; }
+  if (isIngredient(it) || it?.kind === 'butter' || it?.kind === 'egg') { if (!sum(o.flour)) return fail('Flour first'); if (isSpoiled(it, state.minutes)) return fail('It has gone off: that is for the compost'); const room = BW.extra - sum(o.extra); if (room <= 0) return fail(`${BW.extra} crops to a dough at most`); const k = Math.min(n, it.qty, room); put(o.extra = o.extra || [], it, k, state.minutes); removeFromSlot(state.inventory, slotIndex, k); return { ok: true, msg: '', float: `+${k}` }; }
   const pantry = { sugar: 'sugar', yeast: 'yeast', salt: 'salt' }[it?.kind]; if (pantry) return addPinch(state, x, y, pantry, 1);
   return fail('Flour, yeast, salt, sugar, an egg, or a few crops');
 }

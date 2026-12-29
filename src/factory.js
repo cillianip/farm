@@ -69,7 +69,7 @@ function takeCrops(state, o, load, side) {   // off a belt (or by hand, side nul
   for (let i = 0; i < load.length;) {
     const it = load[i]; if (it.g?.kind === 'flour' || !ingOf(state, it, 1, o.kind)) { i++; continue; }
     const left = cropsWanted(o) - sum(list), k0 = side != null ? side : split ? [0, 1, 2, 3].find(j => (S['s' + j] || 0) > (got[j] || 0)) : null; if (left <= 0 || (split && k0 == null)) break;
-    const k = Math.min(left, it.qty, split ? (S['s' + k0] || 0) - (got[k0] || 0) : Infinity); if (k <= 0) break; addPile(list, ingOf(state, it, k, o.kind)); if (k0 != null) got[k0] = (got[k0] || 0) + k; it.qty -= k; moved += k; if (!it.qty) load.splice(i, 1); else if (side != null) i++;
+    const k = Math.min(left, it.qty, split ? (S['s' + k0] || 0) - (got[k0] || 0) : Infinity); if (k <= 0) break; addPile(list, ingOf(state, it, k, o.kind), state.minutes); if (k0 != null) got[k0] = (got[k0] || 0) + k; it.qty -= k; moved += k; if (!it.qty) load.splice(i, 1); else if (side != null) i++;
   }
   return moved;
 }

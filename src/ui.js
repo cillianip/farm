@@ -3925,7 +3925,7 @@ export class UI {
     this.statsTab = this.statsTab || 'general';
     this.show('Statistics', body => {
       const tabs = el('div', 'st-tabs');
-      for (const [k, label] of [['general', 'General'], ['crops', 'Crops'], ['money', 'Money']]) { const b = el('button', this.statsTab === k ? 'primary small' : 'small', label); b.onclick = () => { this.statsTab = k; this.refresh(); }; tabs.appendChild(b); }
+      for (const [k, label] of [['general', 'General'], ['crops', 'Crops'], ...(s.kitchen?.on ? [['kitchen', 'Kitchen']] : []), ['animals', 'Animals'], ['money', 'Money']]) { const b = el('button', this.statsTab === k ? 'primary small' : 'small', label); b.onclick = () => { this.statsTab = k; this.refresh(); }; tabs.appendChild(b); }
       body.appendChild(tabs);
       const sec = t => body.appendChild(el('div', 'pc-sec', t));
       const row = (k, v, cls = '') => body.appendChild(el('div', 'pc-row st-row' + (cls ? ' ' + cls : ''), `<span>${k}</span><span>${v}</span>`));
@@ -3953,10 +3953,12 @@ export class UI {
         sec('All crops');
         row('Harvests', num(st.harvests));
         row('Crops sold', num(st.sold));
+        if (st.picked) row('Picked by the pickers', num(st.picked));   // Build 797
         if (st.dried) row('Crops dried', num(st.dried));
         row('Crosses bred', num(st.breeds));
         row('Varieties discovered', num(st.discoveries));
         row('Species in the seed book', num(s.discovered?.length));
+        if (st.stars) { const all = st.stars.reduce((a, v) => a + v, 0); sec('Picked, by stars'); st.stars.forEach((v, q) => { if (v) row(q ? '★'.repeat(q) : 'No star', `${num(v)} · ${Math.round(v / all * 100)}%`); }); body.appendChild(el('div', 'pc-note', 'Counted from build 797.')); }
         sec('Variety by variety');
         const list = Object.entries(st.crops || {}).filter(([id]) => s.species[id]).sort((a, b) => (b[1].harvested - a[1].harvested) || (b[1].sold - a[1].sold));
         if (!list.length) body.appendChild(el('div', 'muted', 'Nothing counted yet. Plant, harvest or sell a crop.'));
@@ -3966,14 +3968,29 @@ export class UI {
           body.appendChild(tb);
         }
         if (since) body.appendChild(el('div', 'pc-note', since));
+      } else if (this.statsTab === 'kitchen') {   // Build 797
+        const M = st.made || {}, W = { jam: 'Jam', bread: 'Bread', soup: 'Soup', pie: 'Pies', cheese: 'Cheese', icecream: 'Ice cream', butter: 'Butter', ale: 'Ale' }, sum = a => (a || []).reduce((x, v) => x + v, 0), kinds = Object.keys(W).filter(k => sum(M[k]) || S.soldOf(s, k));
+        sec('Kind by kind');
+        if (!kinds.length) body.appendChild(el('div', 'muted', 'Nothing yet. Cook something, and sell it.'));
+        else { const tb = el('table', 'st-table'); tb.innerHTML = '<tr><th>Kind</th><th>Made</th><th>Sold, Good up</th><th>Price</th></tr>' + kinds.map(k => `<tr><td>${W[k]}</td><td>${M[k] ? num(sum(M[k])) : '-'}</td><td>${num(S.soldOf(s, k))}</td><td>${S.MASTERY_TYPES.includes(k) ? `×${S.masteryMult(s, k)}` : '-'}</td></tr>`).join(''); body.appendChild(tb); }
+        const by = [0, 1, 2, 3, 4].map(g => Object.values(M).reduce((a, r) => a + (r[g] || 0), 0)), all = sum(by);
+        if (all) { sec('Made, by grade'); for (let g = 4; g >= 0; g--) if (by[g]) row(S.GRADES[g].word, `${num(by[g])} · ${Math.round(by[g] / all * 100)}%`); }
+        if (st.bestDish) row('Dearest made', `${esc(st.bestDish.name)} · ${formatMoney(st.bestDish.each)}`);
+        if (st.bestVanNight) row('Most crates on the van in a night', num(st.bestVanNight));
+        body.appendChild(el('div', 'pc-note', 'Made: jam, bread, soup and pies, counted from build 797.'));
+      } else if (this.statsTab === 'animals') {
+        const RC = s.races?.record, L = [['Eggs laid', st.eggs], ['Birds sold', st.birdsSold], ['Birds cut for meat', st.birdsCut], ['Bottles of milk', st.milk], ['Cattle sold', st.cattleSold], ['Cattle cut for meat', st.cattleCut], ['Fish sold', st.fishSold], ['Horses sold', st.horsesSold], ['Horses to the riding school', st.horsesSchooled]].filter(([, v]) => v);
+        sec('Your animals'); for (const [k, v] of L) row(k, num(v)); if (!L.length) body.appendChild(el('div', 'muted', 'Nothing counted yet.'));
+        if (RC?.runs) { sec('At the races'); row('Races run', num(RC.runs)); row('Won', `${num(RC.wins)} · ${Math.round(RC.wins / RC.runs * 100)}%`); row('Placed', num(RC.places)); row('Purses', formatMoney(RC.won)); }
+        body.appendChild(el('div', 'pc-note', 'Eggs and milk are counted from build 797.'));
       } else {
         const inc = st.income || {};
         sec('Lifetime sales');
         row('<b>All told</b>', `<b>${formatMoney(s.lifetime || 0)}</b>`);
-        row(s.truck ? 'By the cart and the truck' : 'By the cart', formatMoney(inc.truck || 0));   // Build 318: the cart's sales count here too
-        row('At your stall', formatMoney(inc.stall || 0));
-        if (inc.art) row('From the pawnshop', formatMoney(inc.art));   // Build 763
-        if (inc.contracts) row('From old contracts', formatMoney(inc.contracts));   // Build 759: what they paid still counts
+        // Build 797: every way of selling, the biggest first, with its share: it adds up to the total
+        { const W = { truck: s.truck ? 'By the cart and the truck' : 'By the cart', stall: 'At your stall', kitchen: "By the grocer's van", shop: 'Online', train: 'By train', icecream: 'Ice cream', butcher: 'At the butcher', fish: 'At the fish market', art: 'From the pawnshop', races: 'Race purses', bets: 'Bets at the races', contracts: 'From old contracts' }, all = s.lifetime || 0, L = Object.entries(inc).filter(([k, v]) => v > 0 && W[k]).sort((a, b) => b[1] - a[1]), rest = all - L.reduce((a, [, v]) => a + v, 0);
+          for (const [k, v] of L) row(W[k], `${formatMoney(v)} · ${Math.round(v / Math.max(1, all) * 100)}%`); if (rest > Math.max(1, all * 0.005)) row('Not told apart (older builds)', formatMoney(rest)); }
+        if (st.bestTruckNight || st.bestTrain) { sec('Best nights'); if (st.bestTruckNight) row('Most crops on the truck in a night', num(st.bestTruckNight)); if (st.bestTrain) row('Most crates on one train', num(st.bestTrain)); }
         const m = s.market;
         if (m?.lifetime?.sold) { sec('Your stall'); row('Crops sold', num(m.lifetime.sold)); row('Takings', formatMoney(m.lifetime.money)); }
         const cz = m?.cellar?.lifetime;

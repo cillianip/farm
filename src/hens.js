@@ -329,6 +329,7 @@ export function henNight(state) {
     for (const b of o.hens) if (b.chick && (b.gn ?? 0) >= HC.growNights) { delete b.chick; delete b.gn; grown++; }
   }
   const fox = foxNight(state, day);   // Build 448: after the laying, so a raid finds the night's eggs
+  if (laid) state.stats.eggs = (state.stats.eggs || 0) + laid;   // Build 797
   return laid || hungry || cramped || full || hatched || grown || fox.length ? { laid, hungry, cramped, full, hatched, grown, ...(fox.length ? { fox } : {}) } : null;
 }
 
