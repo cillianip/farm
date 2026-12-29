@@ -1,4 +1,4 @@
-// Build 760: the art world. Eight invented painters (painters.js), every picture they ever made, who owns each, and every sale.
+// Build 760: the art world. Fourteen invented painters (painters.js), every picture they ever made, who owns each, and every sale.
 // All of it is worked out from the farm's seed and the day, the same on every screen: nothing here is saved but `state.art.from`,
 // the day this farm's art world began. Records reach `art.before` days further back, so there is always a past to look up.
 // Each night a few pictures change hands between collectors and at auctions, with nobody of yours in it. A painter's price moves
@@ -59,7 +59,7 @@ function night(C, state, d) {
   const year = CONFIG.seasons.length * 4;
   for (const q of C.due.filter(q => q.d === d)) { const A = q.A; C.start[A.id] = d; C.life[A.id] = lifeOf(C.id, A, d); say(C, d, A, `${A.name}, aged ${A.age}, has a first show`, `${A.about} Nobody can say yet if they will last.`, null, `${A.id}:0:1`); }
   for (const A of PAINTERS) { if (C.start[A.id] == null) continue;
-    const F = C.f[A.id], L = C.life[A.id], price = stepPrice(F, A, C.id, d, L, (head, body, up) => say(C, d, A, head, body, up)), r = makeRng(hashString(`${C.id}:made:${A.id}:${d}`)); if (F.died === d) { C.died[A.id] = d; const B = C.next.shift(), [lo, hi] = K().news.life.come; if (B) C.due.push({ A: B, d: d + lo + Math.floor(u(`${C.id}:come:${B.id}`) * (hi - lo + 1)) }); }
+    const F = C.f[A.id], L = C.life[A.id], price = stepPrice(F, A, C.id, d, L, (head, body, up) => say(C, d, A, head, body, up)), r = makeRng(hashString(`${C.id}:made:${A.id}:${d}`)); if (F.died === d) { C.died[A.id] = d; const B = A.since ? null : C.next.shift(), [lo, hi] = K().news.life.come; if (B) C.due.push({ A: B, d: d + lo + Math.floor(u(`${C.id}:come:${B.id}`) * (hi - lo + 1)) }); }
     if (A.alive && F.died == null && F.ill == null && r() < A.alive / year && d > C.from - K().fresh) { const set = Math.floor(r() * A.made.length), n = ++C.made[A.id][set]; C.fresh[A.id].push({ key: `${A.id}:${set}:${n}`, day: d }); say(C, d, A, `A new ${A.name.split(' ')[1]} is finished`, `${A.one[set]} no. ${n}${A.print ? `, in ${A.print} prints,` : ''} left the workshop this morning.`, null); }
     C.price[A.id].push(price);
     if (L?.rise === d) { const [set, title] = A.rise, n = A.made[set][1]; let k = 0, key; do key = `${A.id}:${set}:${1 + (Math.floor(u(`${C.id}:rise:${A.id}`) * n) + k) % n}`; while (pictureOf(state, key).wear && ++k < n);   /* one of the first they made, and a sound one if there is one */
@@ -70,14 +70,16 @@ function night(C, state, d) {
       if (sold) { const sale = { d, key, price: nice(X.line.at(-1)), buyer: COLLECTORS.filter(n => n !== was)[Math.floor(u(`${C.id}:rec:${key}:${d}`) * (COLLECTORS.length - 1))], seller: was, place: PLACES[0] }; C.sales.push(sale); if (!C.by.has(key)) C.by.set(key, []); C.by.get(key).push(sale); } }
   }
   C.day = d;
-  const r = makeRng(hashString(`${C.id}:sales:${d}`)), n = r.int(...K().sales), here = PAINTERS.filter(A => C.start[A.id] != null), all = here.reduce((t, A) => t + K().often[A.id], 0);
+  for (const late of [false, true]) {   /* Build 781: the six who joined later roll on their own, so nobody's past changed */
+  const r = makeRng(hashString(`${C.id}:sales${late ? '2' : ''}:${d}`)), n = r.int(...(late ? K().sales2 : K().sales)), here = PAINTERS.filter(A => C.start[A.id] != null && !!A.since === late), all = here.reduce((t, A) => t + K().often[A.id], 0);
   for (let i = 0; i < n; i++) {
     let w = r() * all, A = here[0]; for (const B of here) { A = B; w -= K().often[B.id]; if (w < 0) break; }
     const key = anyOf(C, A, r), buyer = r.pick(COLLECTORS), place = r.pick(PLACES), swing = r.range(...K().swing), was = ownerIn(C, key); if (!was || was === YOU || was === buyer || C.lost.has(picKey(key)) || d - (C.by.get(key)?.at(-1)?.d ?? -1e9) < K().keep) continue;   /* nobody sells what they have just bought */
     const P = pictureOf(state, key); if (P.fame && r() < 0.6) continue; const price = nice((P.fame ? C.fame[key].line.at(-1) : C.price[A.id].at(-1) * P.times) * swing), sale = { d, key, price, buyer, seller: was, place }; C.sales.push(sale); if (!C.by.has(key)) C.by.set(key, []); C.by.get(key).push(sale);
     if (P.fame) say(C, d, A, `${P.name} sells for ${money(price)}`, `${A.name}'s most talked about picture has gone from ${was} to ${buyer}.`, null, key);
   }
-  if (r() < K().lost) { const A = r.pick(PAINTERS.filter(q => !q.print && !q.alive)), key = anyOf(C, A, r); if (ownerIn(C, key) && ownerIn(C, key) !== YOU && !C.lost.has(key) && !pictureOf(state, key).fame) { C.lost.set(key, d); say(C, d, A, `A ${A.name.split(' ')[1]} is lost in a fire`, `${pictureOf(state, key).name} belonged to ${ownerIn(C, key)}. Nobody was hurt. There is one fewer in the world.`, null, key); } }
+  if (r() < K().lost) { const A = r.pick(PAINTERS.filter(q => !q.print && !q.alive && !!q.since === late)), key = anyOf(C, A, r); if (ownerIn(C, key) && ownerIn(C, key) !== YOU && !C.lost.has(key) && !pictureOf(state, key).fame) { C.lost.set(key, d); say(C, d, A, `A ${A.name.split(' ')[1]} is lost in a fire`, `${pictureOf(state, key).name} belonged to ${ownerIn(C, key)}. Nobody was hurt. There is one fewer in the world.`, null, key); } }
+  }
 }
 function anyOf(C, A, r) { const M = C.made[A.id]; let w = r() * M.reduce((a, b) => a + b, 0), set = 0; for (; set < M.length - 1; set++) { if (w < M[set]) break; w -= M[set]; } return `${A.id}:${set}:${1 + Math.floor(r() * M[set])}${A.print ? ':' + (1 + Math.floor(r() * A.print)) : ''}`; }
 function say(C, d, A, head, body, up, key = null) { C.news.push({ d, id: A.id, head, body, up, key, n: C.news.length }); }
