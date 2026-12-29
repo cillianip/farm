@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 784, lines: ['The bob is shorter: it stops at the chin.'] },
   { build: 783, lines: ['Your farmer: four new hairstyles (bob, side braid, waves, curls).', 'Long hair, the ponytail and the bun are redrawn, and hair swings as you walk.', 'A new Face row: big eyes, blush, or both.'] },
   { build: 782, lines: ['Once you have 10 parts (pipes, belts, line, machines), one breaks each day.', 'A spanner hangs over it. Click it and mend it by hand: ten different repairs.', 'Only parts that are running break, and dry plants wait while the water is off.'] },
   { build: 781, lines: ['Six more painters: Lund, Mori, Costa, Bakker, Vural and Voss, all known already.', 'Each has famous works, prices and sales to look up, and turns up at the stall.', 'The first eight, and what you own of theirs, are just as they were.'] },
