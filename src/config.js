@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 776,
+  build: 777,
   emoteMs: 2200,   // Build 310: how long an emote's bubble stays over the head                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 56, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks. Build 613 (Cillian: more land, not cheaper land): 8 rows more to the south, two rows of plots (CHUNK_RANGE in world.js); an older save gets the rows put in above the cave's (migrate)
@@ -230,9 +230,9 @@ export const CONFIG = {
     before: 180, fresh: 40, keep: 30, sales: [4, 8], swing: [0.87, 1.15], often: { abara: 3, quill: 2, holt: 1.2, wren: 1.1, calloway: 1, marsh: 0.8, varga: 0.6, fen: 0.4 }, worn: 0.45, unknown: 0.12, lost: 0.006, death: { after: 60, mean: 500, up: 0.4 },
     sizes: [{ name: 'Small', k: 0.6 }, { name: 'Medium', k: 1 }, { name: 'Large', k: 1.7 }] },
   // Build 757: how many people know your farm: `full` of them are the old 0 to 100; the words by the number; a haggler's patience
-  // grows by one at each of `patience`; online, `per` people an order a day, and a crate delivered brings `crate` (late, missed)
+  // grows by one at each of `patience`; online, each `per` people add `pay` to the shop's rate (777), and a crate delivered brings `crate` (late, missed)
   known: { full: 500, words: [[0, 'new here'], [50, 'known locally'], [150, 'well known'], [275, 'popular'], [400, 'famous in the square'], [2000, 'known across the valley'], [10000, 'known across the county'], [50000, 'known across the country'], [150000, 'a household name']], patience: [150, 500],
-    online: { per: 10000, crate: 60, late: 15, missed: -60 }, farmsN: 6,
+    online: { per: 10000, pay: 0.01, crate: 60, late: 15, missed: -60 }, farmsN: 6,
     farms: [{ name: 'Hollow Oak Farm', n: 9200 }, { name: 'Greenvale Estates', n: 4100 }, { name: 'Old Mill Orchard', n: 1700 }, { name: 'Bramblewick Acres', n: 720 }, { name: 'Sunny Patch Co.', n: 310 }, { name: 'Mossgate Growers', n: 110 }, { name: 'Larkspur Lodge' }, { name: 'Fenwick Fields' }, { name: 'Thistledown Farm' }, { name: 'Copper Beech' }, { name: 'Two Rivers' }, { name: 'Pebble Lane' }] },
   // Build 773: the pawnshop: bought once from the catalogue when `people` know your farm; then tools, toys and the first pictures come.
   // base: a good maker's, in order; makes: no name, good, best; bad: the share left when broken or a part is gone; lie: how often a

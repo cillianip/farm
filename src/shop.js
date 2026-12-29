@@ -12,7 +12,7 @@ import { freshness, isFrozen, isPoor, keepOf } from './cold.js';   // Build 401:
 import { isFoodItem, foodCrate } from './van.js';
 import { noteVan } from './ladder.js';   // Build 776
 import { nextTrains, trainSlots, ensureFreight } from './station.js';
-import { addKnown, knownOrders } from './known.js';   // Build 757
+import { addKnown, knownPay } from './known.js';   // Build 757
 import { autoCrates } from './whauto.js';   // Build 421   // Build 400: far buyers' trains
 
 const O = () => CONFIG.online, r2 = v => Math.round(v * 100) / 100, fail = msg => ({ ok: false, msg });
@@ -45,8 +45,8 @@ export const hasReefer = state => !!state.truck?.cold;   // Build 403: the refri
 export function shopRating(state) { const R = ensureShop(state).reviews; return R.length ? R.reduce((a, r) => a + r.stars, 0) / R.length : null; }
 // the rate, part by part: each shown on its own line
 export function shopRate(state, far = false, cold = false) {
-  const S = ensureShop(state), rt = shopRating(state), rev = rt == null ? 0 : r2(Math.max(-1, Math.min(1, (rt - 3) / 2)) * O().reviewSpan * ((S.web?.stage || 0) >= 3 ? 2 : 1)), web = r2(webRate(state)), fr = far ? O().far : 0, cl = cold ? O().cold : 0;
-  return { base: O().base, website: web, reviews: rev, far: fr, cold: cl, total: r2(O().base + web + rev + fr + cl) };
+  const S = ensureShop(state), rt = shopRating(state), rev = rt == null ? 0 : r2(Math.max(-1, Math.min(1, (rt - 3) / 2)) * O().reviewSpan * ((S.web?.stage || 0) >= 3 ? 2 : 1)), web = r2(webRate(state)), fr = far ? O().far : 0, cl = cold ? O().cold : 0, kn = knownPay(state);   /* Build 777: people who know the farm pay a little more */
+  return { base: O().base, website: web, reviews: rev, far: fr, cold: cl, people: kn, total: r2(O().base + web + rev + fr + cl + kn) };
 }
 // Build 400: far buyers come with the railway (its freight bay on the farm): a second stream of orders, each for a train
 export const farOpen = state => shopOpen(state) && !!state.freightOpen && !!state.truck4?.freight;
@@ -65,7 +65,7 @@ export function buyAdUp(state, id) {
 }
 // Build 418: your usual orders a day: the buyers the shop opened with, and your regulars
 export const regularsOf = state => state.shop?.regulars || 0;
-export const usualOrders = state => ensureShop(state).perDay + regularsOf(state) * adUpValue(state, 'loyalty') + knownOrders(state);   /* Build 757: and an order a day for each 10,000 who know the farm */   // Build 419: the loyalty card
+export const usualOrders = state => ensureShop(state).perDay + regularsOf(state) * adUpValue(state, 'loyalty');   // Build 419: the loyalty card
 const adNote = (state, t) => { const D = state.shop?.ads; if (!D) return; D.log.unshift(t); D.log.length = Math.min(D.log.length, O().ads.log); };
 // Build 425: an order that went wrong was a regular's as often as regulars make up your orders: only then does one go
 const loseRegular = (state, why, key = '') => { const S = ensureShop(state); if (!(S.regulars > 0)) return; const share = S.regulars * adUpValue(state, 'loyalty') / Math.max(1, usualOrders(state)); if ((hashString(`lose${key}${S.regulars}${dayOf(state)}`) % 1000) / 1000 >= share) return; S.regulars--; adNote(state, `A regular stopped ordering: ${why}`); };

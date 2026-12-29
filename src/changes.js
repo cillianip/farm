@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 777, lines: ['Online: every 10,000 people who know your farm add 0.01 to what buyers pay.', 'That takes the place of the extra order a day. The shop\'s desk shows it.', 'Picture stands go in the yard by the house: the cards say so now.'] },
   { build: 776, lines: ['Far buyers order food too now, and it goes on the freight train.', 'Food sold online counts for the kitchen\'s next dishes and for mastery.'] },
   { build: 775, lines: ['Pawnshop things vary far more: colours, metals, stones, charms, patches.', 'The buttons at the top of a panel no longer flicker for co-op friends.', 'A crate pusher by the grocer\'s van shows the van\'s count and its push.', 'Taste bars show the whole word Tropical.'] },
   { build: 774, lines: ['The pawnshop: clocks from 1,500 people, jewellery from 4,000.', 'Listen to a clock, weigh a ring: a stopped or plated one is worth far less.', 'Things on the stall are drawn in the same chunky pixels as the farm.', 'Corms have their own crop\'s colours. A tree\'s weed grows by its trunk.'] },

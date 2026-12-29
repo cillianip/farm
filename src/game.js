@@ -1306,6 +1306,7 @@ export class Game {
     if (t.tilled) { const under = t.pipe && t.line ? ' Pipe and line run under it.' : t.pipe ? ` Pipe runs under it${S.pipeFed(this.state, x, y) ? `, ${S.headAt(this.state, x, y)} of the flow left` : ', dry'}.` : t.line ? ` Line runs under it${S.linePowered(this.state, x, y) ? '' : ', dead'}.` : '';
       if (t.cover) return { title: 'Covered bed', sub: `A fleece over it: frost, hail and storm wind pass it by, rain and sprinklers still water it. ${t.crop && !t.crop.dead ? (sp => sp ? ` Growing at ${Math.round(S.weatherGrowth(this.state, sp.genome, true) * 100)}% speed today (${Math.round(S.weatherGrowth(this.state, sp.genome, false) * 100)}% without the cover).${S.weatherGrowth(this.state, sp.genome, false) > S.weatherGrowth(this.state, sp.genome, true) ? ' Fine weather: it grows faster uncovered.' : ''}` : '')(this.state.species[t.crop.speciesId]) : ''} The hoe takes the cover off.${under}` };
       return { title: 'Tilled soil', sub: ((S.moistureOf(t) > CONFIG.soil.soggyAbove ? 'Waterlogged. Turn it with the hoe to drain.' : t.crop?.dead ? 'Clear it with the hoe.' : t.crop ? '' : 'Ready for a seed. The hoe flattens it back to grass.') + under).trim() }; }
+    if (S.inYard(this.state, x, y) && !isOwnedFarmland(this.state.world, x, y)) return { title: 'The yard', sub: 'No beds here. Picture stands, machines and buildings can go on it.' };   // Build 777
     return { title: 'Grass', sub: 'Hoe it to make a bed.' };
   }
   facePoint(x, y) {

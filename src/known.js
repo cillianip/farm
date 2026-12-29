@@ -3,7 +3,7 @@
 // it. The first `full` of them (500) are the old scale, so `market.rep` (0 to 100) is kept in step for all that reads it: the
 // crowd, big orders, the pitch fee. A rep set from outside (an old save, a test) is taken as the truth. The town's other farms
 // have numbers of their own, that grow and fall night by night; now and then one shuts and another opens. Online, each
-// `online.per` people are an order a day more, and orders delivered bring people much faster than a stall can.
+// `online.per` people raise what the shop pays by `online.pay` (Build 777; it was an order a day, which a farm short of crops could not fill), and orders delivered bring people much faster than a stall can.
 import { CONFIG } from './config.js';
 import { hashString } from './rng.js';
 
@@ -19,7 +19,7 @@ export const loseName = (state, hit) => addKnown(state, -Math.max(hit / 100 * K(
 export const knownWord = n => { let w = K().words[0][1]; for (const [at, t] of K().words) if (n >= at) w = t; return w; };
 export const knownNext = n => { const q = K().words.find(([at]) => at > n); return q ? { at: q[0], word: q[1], from: [...K().words].reverse().find(([at]) => at <= n)?.[0] || 0 } : null; };
 export const knownPatience = state => { const n = known(state); return K().patience.filter(at => n >= at).length; };
-export const knownOrders = state => Math.floor(known(state) / K().online.per * 10) / 10;
+export const knownPay = state => Math.floor(known(state) / K().online.per) * Math.round(K().online.pay * 100) / 100;   // Build 777: added to the shop's rate
 
 // ---------- the other farms ----------
 const newFarm = (seed, k, taken, d) => { const names = K().farms.map(f => f.name).filter(n => !taken.includes(n)); return { name: names[Math.floor(u(`new${seed}:${k}`) * names.length)] || `Farm ${k}`, n: Math.round(30 + u(`n${seed}:${k}`) * 120), grow: 0.05 + u(`g${seed}:${k}`) * 0.05, since: d }; };

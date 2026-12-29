@@ -63,7 +63,7 @@ export function catalog(state) {
   const handsLvl = (state.hands?.level || 0) + pendingCount(state, 'hands'), handsMax = CONFIG.hands.dropSeconds.length - 1;
   const items = [
     { id: 'pipe', group: 'Water', name: `Pipe ×${CONFIG.pipe.packSize}`, effect: `Lay it from the well, one tile a section, over open ground or under a bed; a tile costs 1 of the flow. Sprinklers and pumps stand on it`, level: '', price: CONFIG.pipe.packPrice, blocked: null },
-    { id: 'easel', group: 'Tools', name: 'Picture stand', effect: 'A wooden stand for one of your pictures, set down anywhere on your ground. Click it to choose which. A picture on a stand is not for sale: put it out at the stall and it comes off', level: '', price: CONFIG.easel.price },   // Build 768
+    { id: 'easel', group: 'Tools', name: 'Picture stand', effect: 'A wooden stand for one of your pictures, set down in the yard by the house or anywhere on your ground. Click it to choose which. A picture on a stand is not for sale: put it out at the stall and it comes off', level: '', price: CONFIG.easel.price },   // Build 768
     { id: 'hoe', group: 'Tools', name: 'Sharper hoe', effect: hoeLvl < hoeMax ? `${CONFIG.hoe.seconds[hoeLvl]}s → ${CONFIG.hoe.seconds[hoeLvl + 1]}s a bed, ${CONFIG.hoe.energy[hoeLvl + 1]} energy` : `${CONFIG.hoe.seconds[hoeLvl]}s a bed`, level: `${hoeLvl + 1} / ${hoeMax + 1}`,
       price: HOE_PRICES[hoeLvl] ?? 0, blocked: hoeLvl >= hoeMax ? 'Sharpest hoe' : null },
     { id: 'hands', group: 'Tools', name: 'Quick hands', effect: handsLvl < handsMax ? `${CONFIG.hands.dropSeconds[handsLvl]}s → ${CONFIG.hands.dropSeconds[handsLvl + 1]}s a crop into the crate` : `${CONFIG.hands.dropSeconds[handsLvl]}s a crop`, level: `${handsLvl + 1} / ${handsMax + 1}`,
