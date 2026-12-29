@@ -55,7 +55,7 @@ const CZ_MOVES = new Set(['spinWheel', 'wheelLog', 'basketStart', 'basketDraw', 
 export const COOP_BACKUP_KEY = 'farm-coop-backup';
 const NO_LINK = 'Could not reach the other device. Check you are both on the same Wi-Fi, and turn off any VPN on both. Then the host makes a new code and you swap again.';
 // Build 659: online, the code reached the friend but the link never opened: the networks between would not let it through
-const NO_LINK_NET = 'The link did not open: the two networks would not let the game through to each other. Mobile data and public Wi-Fi (a hotel, a café) often will not; a home Wi-Fi at each end does. Turn off any VPN, then make a new code.';
+const NO_LINK_NET = 'The link did not open: the two networks would not let the game through to each other. Mobile data and public Wi-Fi (a hotel, a café) often will not; a home Wi-Fi at each end does. Turn off any VPN, then try again with a new code.';
 const FARM_EVERY = 2000, ME_EVERY = 66, QUICK_EVERY = 100, BACKUP_EVERY = 30000, FULL_EVERY = 30000;   // Build 746: the whole farm at least this often, the changes between
 // where each player stands when they come in, beside the host by the house door
 export const SPOTS = [[0, 0], [1, 0.1], [-1, 0.1], [0, 1], [2, 0.2], [-2, 0.2]];   /* Build 745: six */
@@ -105,18 +105,25 @@ export class Coop {
     const until = Date.now() + CONFIG.coop.codeMs;
     L.poll = setInterval(async () => {
       if (L.closed || L.state !== 'offered') return clearInterval(L.poll);
-      if (Date.now() > until) { clearInterval(L.poll); this.say('host', 'fail', 'That code has run out (ten minutes). Make a new one.'); return; }
+      if (Date.now() > until) { clearInterval(L.poll); this.say('host', 'fail', 'That code ran out (ten minutes).'); this.renewCode(); return; }
       let a = null; try { a = await relay.getAnswer(code); } catch {} if (!a || L.closed || L.state !== 'offered') return;
-      clearInterval(L.poll); try { await L.acceptSdp(a); L.tried = true; this.say('host', 'busy', 'Your friend typed the code. Linking…'); setTimeout(() => { if (!L.closed && !L.name) L.close(); }, 25000); } catch (e) { this.say('host', 'fail', e.message || String(e)); }
+      clearInterval(L.poll); { const U = this.panelState(); if (U.letters === code) { U.letters = ''; U.spent = true; } } try { await L.acceptSdp(a); L.tried = true; this.say('host', 'busy', 'Your friend typed the code. Linking…'); setTimeout(() => { if (!L.closed && !L.name) L.close(); }, 25000); } catch (e) { this.say('host', 'fail', e.message || String(e)); }
     }, CONFIG.coop.poll);
     return code;
+  }
+  // Build 793: a code lets one friend in, then it is spent. It stayed on the host's screen, so the next friend typed it and was
+  // told someone had answered it. Now it goes as it is used (or runs out, or fails), and while you are inviting the next one is there by itself
+  async renewCode() {
+    const U = this.panelState(); if (!U.letters && !U.spent) return; U.letters = ''; U.spent = false;
+    if (this.ui.openPanel?.key !== 'coop' || U.paste || U.busy || this.role === 'guest' || this.role === 'joining' || this.guests.length >= this.max - 1) return this.redraw();
+    const st = this.status; U.busy = 'make'; this.redraw(); try { const c = await this.inviteOnline(); U.letters = c; if (!this.status) this.status = st; } catch (e) { U.err = e.message || String(e); } U.busy = ''; this.redraw();
   }
   async acceptReply(code) {
     const L = this.pending; if (!L || L.closed) throw new Error('Make your code first'); await L.accept(code); L.tried = true; this.say('host', 'busy', 'Linking to your friend…');
     setTimeout(() => { if (!L.closed && !L.name) L.close(); }, 25000);   // never linked: give up and say so
   }
   // Start over: forget a half-made code
-  dropPending() { const L = this.pending; this.pending = null; if (L && !L.name) { this.links = this.links.filter(x => x !== L); L.onClose = null; L.close(); } if (this.role === 'host' && !this.links.length) this.role = null; this.status = null; }
+  dropPending() { const L = this.pending; this.pending = null; { const U = this.panelState(); U.letters = ''; U.spent = false; } if (L && !L.name) { this.links = this.links.filter(x => x !== L); L.onClose = null; L.close(); } if (this.role === 'host' && !this.links.length) this.role = null; this.status = null; }
   // Build 283: looks. Nobody shares one: a look someone else wears is skipped
   // Build 769: a guest's own field work, shown at once (guess.js). `doing` is the stroke now, `guesses` what it came to, till the host's farm has it
   guessDown(hold = false) {
@@ -234,7 +241,7 @@ export class Coop {
       const fx = !!body.querySelector('.bought, .cat-float');
       if (m.type !== 'input' && R.openPanel) { if (fx) setTimeout(() => this.panelRefresh(C), 900); else R.refresh(); }
     });
-    if (m.type !== 'input') { if (C.hoverPath) this.panelHoverAt(C, C.hoverPath); this.sendPanel(C); } this.touched(C, true);
+    if (m.type === 'input') C.panelSoon = true;   /* Build 793: a slider's numbers come back as it moves */ else { if (C.hoverPath) this.panelHoverAt(C, C.hoverPath); this.sendPanel(C); } this.touched(C, true);
   }
   // Build 287: a guest driving the forklift or pushing the barrow moves it with them
   carryWheels(C) {
@@ -471,7 +478,7 @@ export class Coop {
     l.send({ t: 'welcome', host: this.game.state.player.name || 'Host', build: CONFIG.build, slot, look: l.look });
     this.sendLobby();
     if (this.phase === 'play') { l.C = this.makeCtx(l); l.send({ t: 'start', fresh: false, at: l.C.back }); this.sendFarm(true); l.send({ t: 'own', own: l.C.own }); }
-    this.ui.toast(`${l.name} joined`); this.say('host', 'ok', `Linked: ${l.name} is in`); this.game.sound.play('ui');
+    this.ui.toast(`${l.name} joined`); this.say('host', 'ok', `Linked: ${l.name} is in`); this.game.sound.play('ui'); if (l.code) this.renewCode();
   }
   // what the guests' lobby shows: who is in, and which farm
   sendLobby() {
@@ -558,7 +565,7 @@ export class Coop {
     if (this.run && l.slot != null && this.inRun(l.slot)) { if (l.slot === this.run.driver) this.runOver(`${l.name} dropped out: the run is over, everyone home`); else this.run.riders = this.run.riders.filter(k => k !== l.slot); }   // Build 381
     for (const s of (this.cutVotes || new Map()).values()) s.delete(l.slot); this.cutCheck();   // Build 387: one gone no longer holds a cutscene up
     if (this.beds && !this.checkBeds()) this.sendBeds();   // Build 286: the one still up went home
-    if (!this.links.length && this.role === 'host') this.role = null; this.redraw();
+    if (!this.links.length && this.role === 'host') this.role = null; if (l.code && !l.name) this.renewCode(); this.redraw();
   }
   stopSharing() { const n = this.guests.length; this.hush(); this.pending = null; this.role = null; this.status = null; this.peers.clear(); if (n) this.ui.toast('The game is closed: your friends are back on their own farms'); this.redraw(); }
 
@@ -575,8 +582,10 @@ export class Coop {
   async joinOnline(codeIn) {
     const code = tidyCode(codeIn); if (code.length !== 6) throw new Error('A farm code is six letters');
     const L = this.joinLink(true);
-    const sdp = await relay.getOffer(code).catch(e => { throw e.status === 404 ? new Error('No game with that code. Check the letters with the host: a code keeps for ten minutes') : e; });
-    const ice = await relay.ice(), reply = await L.answerSdp(sdp, ice); await relay.answer(code, reply);
+    try {
+      const sdp = await relay.getOffer(code).catch(e => { throw e.status === 404 ? new Error('No game with that code. Check the letters with the host: a code keeps for ten minutes') : e; });
+      const ice = await relay.ice(), reply = await L.answerSdp(sdp, ice); await relay.answer(code, reply).catch(e => { throw e.status === 409 ? new Error('That code has been used: each one lets one friend in. The host\'s screen has a new one') : e; });
+    } catch (e) { this.hush(); this.role = null; this.status = null; throw e; }   // Build 793: ready for the next try at once
     this.say('guest', 'wait', 'Sent. Waiting for the host: a few seconds, usually.'); return code;
   }
   async guestMsg(m) {

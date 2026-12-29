@@ -340,12 +340,31 @@ export function cookTick(state, dtMinutes) {
 }
 // into the recipe book, by hand or machine
 export const partsOf = list => (list || []).map(p => [p.species, p.qty, sizeOf(p)]);   // what went in, kept small: whole, or how finely cut
-export function noteDish(state, J, n, colours, from, mix = null, tops = null) { const B = ensureKitchen(state).book, e = B[J.name] || (B[J.name] = { dish: J.dish, made: 0, best: -1, day: dayOf(state) }); e.made += n; e.last = Math.round(state.minutes); if (e.score != null ? J.score > e.score : J.grade >= e.best) { e.score = J.score; e.best = J.grade; e.note = J.note; e.each = J.each; if (mix) e.mix = mix; } e.colours = colours; e.from = from; if (tops) e.tops = tops; pruneBook(state); }
+export function noteDish(state, J, n, colours, from, mix = null, tops = null, auto = false) { noteBatch(state, J, n, mix, { colours, from, ...(tops ? { tops } : {}) }, auto); const B = ensureKitchen(state).book, e = B[J.name] || (B[J.name] = { dish: J.dish, made: 0, best: -1, day: dayOf(state) }); e.made += n; e.last = Math.round(state.minutes); if (!e.pin && (e.score != null ? J.score > e.score : J.grade >= e.best)) { e.score = J.score; e.best = J.grade; e.note = J.note; e.each = J.each; if (mix) e.mix = mix; } e.colours = colours; e.from = from; if (tops) e.tops = tops; pruneBook(state); }
+// Build 793: every batch as it was made, the newest first, with its own mix: the same jam made two ways is two of them. A machine
+// makes one thing over and over, so it has a single line for each name. The last few of each: jam, soup, pie, bread
+const familyOf = dish => ['jam', 'soup', 'pie'].includes(dish) ? dish : 'bread', mixKey = b => b.name + JSON.stringify(b.mix);
+export function noteBatch(state, J, n, mix, look, auto = false, dish = J.dish) {
+  if (!mix || !(n > 0)) return; const k = ensureKitchen(state), L = k.recent || (k.recent = []), b = { name: J.name, dish, mix, best: J.grade, score: J.score, each: J.each, note: J.note, made: n, last: Math.round(state.minutes), ...look, ...(auto ? { auto: 1 } : {}) };
+  const i = L.findIndex(o => o.dish === dish && !!o.auto === auto && (auto ? o.name === b.name : mixKey(o) === mixKey(b))); if (i >= 0) { b.made += L[i].made; b.id = L[i].id; L.splice(i, 1); } else b.id = k.batchNo = (k.batchNo || 0) + 1;
+  L.unshift(b); let c = 0; k.recent = L.filter(o => familyOf(o.dish) !== familyOf(dish) || c++ < K().book.recent);
+}
+export const recentBatches = (state, want = () => true) => (ensureKitchen(state).recent || []).filter(want);
+// a recipe by its name in the book, or a batch by its number ('#12')
+export const recipeOf = (state, key) => !key ? null : key[0] === '#' ? recentBatches(state).find(b => '#' + b.id === key) || null : ensureKitchen(state).book[key] || null;
+// what was just made by hand under that name: its batch, or the name alone in an older book
+export const batchOf = (state, name) => { const b = recentBatches(state, b => b.name === name && !b.auto)[0]; return b ? '#' + b.id : name; };
+export const keptAs = (state, b) => { const B = ensureKitchen(state).book, m = JSON.stringify(b.mix); return Object.keys(B).find(n => B[n].kept && B[n].dish === b.dish && JSON.stringify(B[n].mix) === m) || null; };
 // Build 261: the book remembers what you kept and the last few you tried
 export function pruneBook(state) { const B = ensureKitchen(state).book, loose = Object.keys(B).filter(n => !B[n].kept).sort((a, b) => (B[b].last || 0) - (B[a].last || 0)); for (const n of loose.slice(K().book.log)) delete B[n]; }
 export const keptRecipes = (state, want = () => true) => { const B = ensureKitchen(state).book; return Object.keys(B).filter(n => B[n].kept && B[n].mix && want(B[n])).sort(); };
 export function keepRecipe(state, name, on = true) {
-  const e = ensureKitchen(state).book[name]; if (!e) return fail('Not in the book'); if (!on) { delete e.kept; return { ok: true, msg: `${name} is no longer kept` }; }
+  if (name?.[0] === '#') {   // Build 793: that very batch, not the best one of its name
+    const b = recipeOf(state, name), B = ensureKitchen(state).book; if (!b) return fail('Not in the book'); const was = keptAs(state, b); if (!on) return was ? keepRecipe(state, was, false) : fail('Not kept'); if (was) return { ok: true, msg: '' };
+    if (b.best < 1) return fail('Poor: not one to keep'); if (keptRecipes(state).length >= K().book.keep) return fail(`The book keeps ${K().book.keep}: let one go first`);
+    let as = b.name; for (let i = 2; B[as]?.kept; i++) as = `${b.name} ${i}`; const { id, name: _, auto, ...rest } = b; B[as] = { ...(B[as] || {}), ...rest, made: Math.max(b.made, B[as]?.made || 0), day: B[as]?.day ?? dayOf(state), kept: true, pin: 1 }; return { ok: true, msg: `${as} kept: a machine can be set like it` };
+  }
+  const e = ensureKitchen(state).book[name]; if (!e) return fail('Not in the book'); if (!on) { delete e.kept; delete e.pin; return { ok: true, msg: `${name} is no longer kept` }; }
   if (!e.mix) return fail('From before recipes were written down: make it once more to keep it'); if (e.best < 1) return fail('Poor: not one to keep'); if (keptRecipes(state).length >= K().book.keep) return fail(`The book keeps ${K().book.keep}: let one go first`); e.kept = true; return { ok: true, msg: `${name} kept: a machine can be set like it` };
 }
 // Take it off the heat: the batch is what it is now, and waits in the pot to be jarred

@@ -11,7 +11,7 @@ import { addItem, removeFromSlot, hasRoom } from './items.js';
 import { salePrice } from './economy.js';
 import { isFrozen, isSpoiled } from './cold.js';
 import { gradeFor, excellentNote } from './kitchen.js';
-import { TASTES, tasteOf, textureOf, GRADES, gradeOfScore, labelOf, ensureKitchen, pruneBook, cookedWorth, gainOn, addPile, isIngredient, ingPile, ingItem, leadKinds, leadWords, andList, counts, potColours, biteOf, partsOf, spOf, kindKey, pilePrice, meatRefusal, hasMeat } from './kitchen.js';
+import { TASTES, tasteOf, textureOf, GRADES, gradeOfScore, labelOf, ensureKitchen, noteBatch, pruneBook, cookedWorth, gainOn, addPile, isIngredient, ingPile, ingItem, leadKinds, leadWords, andList, counts, potColours, biteOf, partsOf, spOf, kindKey, pilePrice, meatRefusal, hasMeat } from './kitchen.js';
 import { judgeBread, bakeScore, breadColours, mixTint, BREADS } from './bakery.js';
 import { dayOf } from './sim.js';
 import { WILD_NAMES } from './genetics.js';
@@ -157,9 +157,9 @@ export function pieNote(state, d, J) {
 }
 // a pie's colours: [crust, filling] (the filling's lead crop, or the jam's)
 export function pieColours(state, d) { const crust = breadColours(state, d)[0], pie = d.pie || {}, fc = (pie.fill || []).length ? potColours(state, pie.fill)[0] : pie.jam?.[0]?.colours?.[0] || [350, 0.6, 0.4]; return [crust, fc]; }
-export function notePie(state, J, d, colours) {
+export function notePie(state, J, d, colours, auto = false) {
   const B = ensureKitchen(state).book, e = B[J.name] || (B[J.name] = { dish: 'pie', made: 0, best: -1, day: dayOf(state) });
-  e.made += J.pies; if (J.score > (e.score ?? -1)) { e.score = J.score; e.best = J.grade; e.note = J.note; e.each = J.each; e.mix = { flour: J.n, water: r2(d.water || 0), salt: d.salt || 0, crops: partsOf(d.pie?.fill), jam: sum(d.pie?.jam), lid: J.lid, baked: Math.round(d.baked || 0), heat: Math.round((d.heatMins || 0) / Math.max(1, d.bakeMins || 1)) }; }
-  e.last = Math.round(state.minutes); e.colours = colours; e.lid = J.lid; e.from = leadKinds(d.pie?.fill).map(it => it.species); pruneBook(state);
+  e.made += J.pies; const mix = { flour: J.n, water: r2(d.water || 0), salt: d.salt || 0, crops: partsOf(d.pie?.fill), jam: sum(d.pie?.jam), lid: J.lid, baked: Math.round(d.baked || 0), heat: Math.round((d.heatMins || 0) / Math.max(1, d.bakeMins || 1)) }, from = leadKinds(d.pie?.fill).map(it => it.species); noteBatch(state, J, J.pies, mix, { colours, from, lid: J.lid }, auto, 'pie'); if (!e.pin && J.score > (e.score ?? -1)) { e.score = J.score; e.best = J.grade; e.note = J.note; e.each = J.each; e.mix = mix; }
+  e.last = Math.round(state.minutes); e.colours = colours; e.lid = J.lid; e.from = from; pruneBook(state);
 }
 export const pieDish = (state, R) => ({ kind: 'dish', dish: 'pie', name: R.name, grade: R.grade, each: R.each, raw: R.raw, colours: R.colours, lid: R.lid, label: labelOf(state), ...biteOf(R), made: R.made ?? state.minutes });

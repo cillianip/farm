@@ -13,7 +13,7 @@ import { isFrozen, isSpoiled } from './cold.js';
 import { WILD_NAMES } from './genetics.js';
 import { judgePie, pieColours, notePie, isPastry, isPieTray, lidBake } from './pie.js';   // Build 294
 import { gradeFor, excellentNote, spOf, kindKey, pilePrice, meatRefusal, hasMeat, ingPile } from './kitchen.js';
-import { tasteOf, textureOf, TASTES, GRADES, gradeOfScore, labelOf, ensureKitchen, partsOf, pruneBook, cookedWorth, addPile, isIngredient, ingItem, leadWords, andList, saltyOf, bite, biteOf, counts } from './kitchen.js';
+import { tasteOf, textureOf, TASTES, GRADES, gradeOfScore, labelOf, ensureKitchen, noteBatch, partsOf, pruneBook, cookedWorth, addPile, isIngredient, ingItem, leadWords, andList, saltyOf, bite, biteOf, counts } from './kitchen.js';
 
 const K = () => CONFIG.kitchen;
 const fail = msg => ({ ok: false, msg });
@@ -317,9 +317,9 @@ export function bakeTick(state, dtMinutes) {
     const H = ovenHeat(o), d = o.tray; d.baked = Math.min(100, d.baked + H.rate * (d.pie ? lidBake(d.pie.lid) : 1) * dtMinutes); d.bakeMins += dtMinutes; d.heatMins += o.heat * dtMinutes; if (d.baked >= 100) { o.burnt = true; o.heat = 0; state.lineRev = (state.lineRev || 0) + 1; } }
 }
 // into the recipe book, by hand or machine
-export function noteBread(state, J, d, colours, from) {
+export function noteBread(state, J, d, colours, from, auto = false) {
   const B = ensureKitchen(state).book, e = B[J.name] || (B[J.name] = { dish: d.shape, made: 0, best: -1, day: dayOf(state) });
-  e.made += J.bags; if (J.score > (e.score ?? -1)) { e.score = J.score; e.best = J.grade; e.note = J.note; e.each = J.each; e.mix = { flour: J.n, water: r2(d.water || 0), salt: d.salt || 0, yeast: d.yeast || 0, sugar: d.sugar || 0, extra: J.ex, proof: Math.round(d.proof || 0), baked: Math.round(d.baked), heat: Math.round(d.heatMins / Math.max(1, d.bakeMins)), shape: d.shape, wet: Math.round(J.feel / ((breadOf(d).water[0] + breadOf(d).water[1]) / 2) * 100), flours: partsOf(d.flour), crops: partsOf(d.extra) }; } e.last = Math.round(state.minutes); e.colours = colours; e.from = from; pruneBook(state);
+  e.made += J.bags; const mix = { flour: J.n, water: r2(d.water || 0), salt: d.salt || 0, yeast: d.yeast || 0, sugar: d.sugar || 0, extra: J.ex, proof: Math.round(d.proof || 0), baked: Math.round(d.baked), heat: Math.round(d.heatMins / Math.max(1, d.bakeMins)), shape: d.shape, wet: Math.round(J.feel / ((breadOf(d).water[0] + breadOf(d).water[1]) / 2) * 100), flours: partsOf(d.flour), crops: partsOf(d.extra) }; noteBatch(state, J, J.bags, mix, { colours, from }, auto, d.shape); if (!e.pin && J.score > (e.score ?? -1)) { e.score = J.score; e.best = J.grade; e.note = J.note; e.each = J.each; e.mix = mix; } e.last = Math.round(state.minutes); e.colours = colours; e.from = from; pruneBook(state);
 }
 export function breadOut(state, x, y) {
   const o = tileAt(state.world, x, y)?.obj; if (o?.kind !== 'oven' || !o.tray) return fail('Nothing in it'); if (o.burnt) return fail('Burnt: scrape it out'); if (!(o.tray.baked > 0)) return fail('It hasn\'t baked yet: turn the heat on');

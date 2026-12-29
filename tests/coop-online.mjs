@@ -3,7 +3,7 @@
 // Run with the local server up (localhost:8766): node tests/coop-online.mjs
 import { spawn } from 'node:child_process'; import fs from 'node:fs'; import path from 'node:path';
 const DIR = fs.mkdtempSync(path.join((await import('node:os')).tmpdir(), 'farm-online-')), sleep = ms => new Promise(r => setTimeout(r, ms));
-async function browser(tag, url = 'http://localhost:8766/') {
+async function browser(tag, url = process.env.URL || 'http://localhost:8766/') {
   const port = 9300 + Math.floor(Math.random() * 500), prof = path.join(DIR, 'prof-' + tag);
   const ch = spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${prof}`, '--window-size=1000,700', '--hide-scrollbars', '--mute-audio', '--no-first-run', 'about:blank'], { stdio: 'ignore' });
   let ws; for (let i = 0; i < 50; i++) { try { const l = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json(); const p = l.find(t => t.type === 'page'); if (p) { ws = new WebSocket(p.webSocketDebuggerUrl); break; } } catch {} await sleep(200); }
@@ -26,4 +26,10 @@ let st = ''; for (let k = 0; k < 120; k++) { await sleep(250); st = await G.run(
 console.log('guest state', st, `(${Date.now() - t0} ms)`);
 console.log('host state', await H.run(`const C = window.farm.coop; return JSON.stringify({ role: C.role, guests: C.guests.map(l => l.name), status: C.status, online: C.links.map(l => !!l.online) });`));
 if (process.env.SHOT) { await H.shot(process.env.SHOT + '-host.png'); await G.shot(process.env.SHOT + '-guest.png'); }
-const ok = /"role":"guest"/.test(st) && /"lobby":true/.test(st); console.log(ok ? 'PASS  the link opened through the Worker' : 'FAIL  no link'); H.kill(); G.kill(); process.exit(ok ? 0 : 1);
+// Build 793: a second friend. The used code tells them so; the host's screen has a fresh one by itself, and that lets them in
+let next = ''; for (let k = 0; k < 40 && !/^[A-Z]{6}$/.test(next || ''); k++) { await sleep(250); next = await H.run(`return window.farm.ui.coopUI.letters;`); }
+const G2 = await browser('guest2'); await G2.run(`localStorage.clear(); localStorage.setItem('farm-seen-build', '999'); const g = window.farm; g.startNewFarm('Robin'); g.endArrival(); g.toTitle(); return 1;`);
+const type = c => G2.run(`const g = window.farm; g.ui.openCoop(); const U = g.ui.coopUI; U.mode = 'join'; try { await g.coop.joinOnline('CODE'); } catch (e) { return 'ERR ' + e.message; } return 'sent';`.replace('CODE', c));
+const used = await type(code), again = await type(next); let in2 = false; for (let k = 0; k < 80 && !in2; k++) { await sleep(250); in2 = await G2.run(`return window.farm.coop.role === 'guest' && !!window.farm.coop.lobby;`); }
+const all = await H.run(`return window.farm.coop.guests.map(l => l.name).join();`), two = next !== code && /has been used/.test(used) && again === 'sent' && in2 && all === 'antony,Robin'; console.log(two ? 'PASS' : 'FAIL', ' the second friend:', JSON.stringify({ code, next, used, again, in2, all })); G2.kill();
+const ok = two && /"role":"guest"/.test(st) && /"lobby":true/.test(st); console.log(ok ? 'PASS  the link opened through the Worker' : 'FAIL  no link'); H.kill(); G.kill(); process.exit(ok ? 0 : 1);
