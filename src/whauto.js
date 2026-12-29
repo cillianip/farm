@@ -9,7 +9,7 @@ import { CONFIG } from './config.js';
 import { tileAt, WH_RACKS, WH_DISPATCH, WH_DOCKS, WH_COLD_RACKS } from './world.js';
 import { isRack, coldCrate } from './warehouse.js';
 import { dcrateCount, crateHolds, isDcrate, isBin, nearestTruck, truckAway, isFreightBay, truckOf, truckSlots } from './sim.js';
-import { foodCrate } from './van.js';
+import { foodCrate, vanFood } from './van.js';
 
 const K = () => CONFIG.whauto;
 export const IN_PATH = [{ x: 44, y: 33 }, { x: 45, y: 33 }, { x: 46, y: 33 }], OUT_PATH = [{ x: 46, y: 31 }, { x: 45, y: 31 }, { x: 44, y: 31 }];
@@ -97,7 +97,7 @@ export function truckFor(state, c, x, y) {
 // the OUT dock loads a bought crate standing on it onto a truck
 export function dockLoad(state) {
   if (!state.warehouseKit?.rollers || !state.truck) return 0; const { x, y } = WH_DOCKS.out, t = tileAt(state.world, x, y);
-  if (!isDcrate(t) || !t.obj.sold || foodCrate(t.obj)) return 0; const to = truckFor(state, t.obj, x, y); if (!to) return 0;
+  if (!isDcrate(t) || !t.obj.sold || vanFood(t.obj)) return 0; const to = truckFor(state, t.obj, x, y); if (!to) return 0;
   const T = truckOf(state, to.b); (T.bed = T.bed || []).push({ items: t.obj.items, sold: t.obj.sold }); t.obj = null; (state.pushed = state.pushed || []).push({ x, y, idx: T.bed.length - 1, b: to.b }); state.beltRev = (state.beltRev || 0) + 1; return 1;
 }
 export function whAutoTick(state, dt) {

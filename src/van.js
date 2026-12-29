@@ -26,6 +26,9 @@ export const vanItems = state => (state.van?.bed || []).flatMap(c => c.items || 
 // what a crate holds: food (jars, tubs, bags under your label) or crops; never both
 export const isFoodItem = it => it?.kind === 'dish';
 export const foodCrate = o => (o?.items || []).some(isFoodItem);
+// Build 776: food a far buyer bought goes by train, with the crops; all other food by the van
+export const railFood = c => foodCrate(c) && !!c.sold?.far, vanFood = c => foodCrate(c) && !c.sold?.far;
+const BY_RAIL = 'A far buyer bought this food: it goes by train, on the freight vehicle';
 export const produceCrate = o => (o?.items || []).some(it => !isFoodItem(it));
 // a crate goes on the van: from your hands (the small van only), or from the forks
 function onVan(state, items, sold) { const bed = state.van.bed = state.van.bed || []; bed.push({ items, ...(sold ? { sold } : {}) }); return bed.length; }   // Build 401: a bought crate keeps its order
@@ -35,7 +38,7 @@ export function loadVan(state, dry = false) {   // Build 367: dry, only whether 
   if (!state.van) return fail('No van');
   if (vanDist(state, state.player.x, state.player.y) > CONFIG.player.reach + 0.3) return fail('Too far');
   const c = state.carriedCrate; if (!dcrateCount(c)) { if (dry) return { ok: true }; state.carriedCrate = null; state.carrying = null; return { ok: true, msg: '', float: 'Empty crate handed back', back: true }; }
-  if (produceCrate(c)) return fail('Crops go on the truck: the van takes food');
+  if (produceCrate(c)) return fail('Crops go on the truck: the van takes food'); if (railFood(c)) return fail(BY_RAIL);
   if (shopOpen(state) && !c.sold) return fail(NOT_BOUGHT);
   if (state.van.level > 0) return fail(`The ${vanTier(state).name.toLowerCase()}'s floor is too high to lift a crate onto by hand: load it with the forklift`);
   if (vanLoaded(state) >= vanSlots(state)) return fail(`The van is full: ${vanSlots(state)} crates`); if (dry) return { ok: true };
@@ -45,9 +48,9 @@ export function loadVan(state, dry = false) {   // Build 367: dry, only whether 
 export function forkLoadVan(state) {
   const f = state.forklift; if (!f?.mounted) return fail(''); if (!state.van) return fail('No van');
   if (vanDist(state, state.player.x, state.player.y) > CONFIG.player.reach + 0.8) return fail('Too far');
-  let n = 0, crops = 0, unsold = 0;
-  for (let i = f.crates.length - 1; i >= 0; i--) { const c = f.crates[i]; if (!dcrateCount(c)) continue; if (produceCrate(c)) { crops++; continue; } if (shopOpen(state) && !c.sold) { unsold++; continue; } if (vanLoaded(state) >= vanSlots(state)) break; onVan(state, c.items, c.sold); f.crates.splice(i, 1); n++; }
-  if (!n) return fail(unsold ? NOT_BOUGHT : crops ? 'Crops go on the truck: the van takes food' : f.crates.length ? (vanLoaded(state) >= vanSlots(state) ? `The van is full: ${vanSlots(state)} crates` : 'Those crates are empty: put something in them first') : 'Nothing on the forks');
+  let n = 0, crops = 0, unsold = 0, rail = 0;
+  for (let i = f.crates.length - 1; i >= 0; i--) { const c = f.crates[i]; if (!dcrateCount(c)) continue; if (produceCrate(c)) { crops++; continue; } if (railFood(c)) { rail++; continue; } if (shopOpen(state) && !c.sold) { unsold++; continue; } if (vanLoaded(state) >= vanSlots(state)) break; onVan(state, c.items, c.sold); f.crates.splice(i, 1); n++; }
+  if (!n) return fail(unsold ? NOT_BOUGHT : rail ? BY_RAIL : crops ? 'Crops go on the truck: the van takes food' : f.crates.length ? (vanLoaded(state) >= vanSlots(state) ? `The van is full: ${vanSlots(state)} crates` : 'Those crates are empty: put something in them first') : 'Nothing on the forks');
   return { ok: true, msg: '', float: `Loaded ${n}: ${vanLoaded(state)} / ${vanSlots(state)}`, n };
 }
 // a crate pusher on the van's pad: each full crate of food touching it goes on the van while it has a slot, an empty set down in its place
@@ -58,7 +61,7 @@ export function vanPusherPass(state) {
   for (const { x, y, t } of machineTiles(state, 'pusher')) {
     if (t.obj.off || !inVanPad(x, y) || !pw.on.has(y * w.w + x)) continue;
     for (const c of vanPusherCrates(state, x, y)) {
-      if ((shopOpen(state) ? !c.t.obj.sold : dcrateCount(c.t.obj) < crateHolds(state)) || produceCrate(c.t.obj)) continue;   // Build 401: once the shop is open, a bought crate, full or not
+      if ((shopOpen(state) ? !c.t.obj.sold : dcrateCount(c.t.obj) < crateHolds(state)) || produceCrate(c.t.obj) || railFood(c.t.obj)) continue;   // Build 401: once the shop is open, a bought crate, full or not
       if (vanLoaded(state) >= vanSlots(state)) return n;
       onVan(state, c.t.obj.items, c.t.obj.sold); c.t.obj = { kind: 'dcrate', items: [] }; n++; (state.pushed = state.pushed || []).push({ x: c.x, y: c.y, van: true });   // Build 775: seen and heard, as at the truck
     }

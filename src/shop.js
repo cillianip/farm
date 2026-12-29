@@ -10,6 +10,7 @@ import { dayOf, ledger, isDcrate, truckBays, truckOf, crateHolds } from './sim.j
 import { hashString } from './rng.js';
 import { freshness, isFrozen, isPoor, keepOf } from './cold.js';   // Build 401: food
 import { isFoodItem, foodCrate } from './van.js';
+import { noteVan } from './ladder.js';   // Build 776
 import { nextTrains, trainSlots, ensureFreight } from './station.js';
 import { addKnown, knownOrders } from './known.js';   // Build 757
 import { autoCrates } from './whauto.js';   // Build 421   // Build 400: far buyers' trains
@@ -38,8 +39,8 @@ export function openShop(state) {
 // what a crate's goods fetch at the town's full price, stars and all
 export const goodsWorth = (state, c) => r2((c?.items || []).reduce((a, it) => a + (isFoodItem(it) ? (isFrozen(it, state.minutes) || isPoor(it) ? 0 : (it.each || 0) * freshness(it, state.minutes)) : salePrice(state, it)) * (it.qty || 1), 0));   // Build 401: food at what the grocer pays for it fresh
 // Build 401: how a crate or an item leaves the farm: crops (and dried goods, eggs) by truck, food by the van
-export const shipWay = it => it?.items ? (foodCrate(it) ? 'van' : coldCrate(it) ? 'cold' : 'truck') : isFoodItem(it) ? 'van' : isColdItem(it) ? 'cold' : ['crop', 'product', 'egg'].includes(it?.kind) ? 'truck' : null;   // Build 403: milk and meat need cold
-export const SHIP_WORDS = { truck: 'in a crate, by truck', van: 'in a crate, by the van', cold: 'needs cold: the cold room, then a refrigerated truck' };
+export const shipWay = it => it?.items ? (it.sold?.far ? 'rail' : foodCrate(it) ? 'van' : coldCrate(it) ? 'cold' : 'truck') : isFoodItem(it) ? 'van' : isColdItem(it) ? 'cold' : ['crop', 'product', 'egg'].includes(it?.kind) ? 'truck' : null;   // Build 403: milk and meat need cold
+export const SHIP_WORDS = { truck: 'in a crate, by truck', van: 'in a crate, by the van', rail: 'by train, on the freight vehicle', cold: 'needs cold: the cold room, then a refrigerated truck' };
 export const hasReefer = state => !!state.truck?.cold;   // Build 403: the refrigeration unit, fitted to the first truck (and a refrigerated wagon on the train with it)
 export function shopRating(state) { const R = ensureShop(state).reviews; return R.length ? R.reduce((a, r) => a + r.stars, 0) / R.length : null; }
 // the rate, part by part: each shown on its own line
@@ -151,7 +152,7 @@ export function shopTick(state, dtMinutes) {
   S.pool = (S.pool || 0) + shopDemand(state) * k; S.farPool = far ? (S.farPool || 0) + shopFarDemand(state) * k : 0;
   if (!L.length) { if (S.pool > shopDemand(state) / 24) S.turned = true; S.pool = Math.min(S.pool, shopDemand(state) / 24); S.farPool = Math.min(S.farPool, shopFarDemand(state) / 24); return; }
   let room = far ? trainSlots(state) - farPending(state) : 0;   // Build 400: far buyers take what the next train has room for
-  for (const r of L) { const w = goodsWorth(state, r.c), n = orderCost(state, r.c), cold = coldCrate(r.c), byFar = far && room > 0 && S.farPool >= n && !foodCrate(r.c) && (!cold || hasReefer(state)); if (!byFar && n > S.pool) break;   // Build 401: food goes near, by the van (Build 410: in orders)
+  for (const r of L) { const w = goodsWorth(state, r.c), n = orderCost(state, r.c), cold = coldCrate(r.c), byFar = far && room > 0 && S.farPool >= n && (!cold || hasReefer(state)); if (!byFar && n > S.pool) break;   // Build 401: near food goes by the van (Build 410: in orders; 776: far buyers take food too, by train)
     if (byFar) { S.farPool -= n; room--; } else S.pool -= n; S.ref = S.ref ? S.ref * O().refKeep + w * (1 - O().refKeep) : w; const rate = shopRate(state, byFar, cold).total;   // Build 410: your usual crate follows what you sell
     r.c.sold = { at: state.minutes, worth: w, value: r2(w * rate), rate, no: (S.orders = (S.orders || 0) + 1), ...(byFar ? { far: true, day: farTrainDay(state) } : {}) };
     S.log.unshift({ no: r.c.sold.no, at: state.minutes, value: r.c.sold.value, far: byFar }); S.log.length = Math.min(S.log.length, O().log); }
@@ -183,7 +184,7 @@ export function answerComplaint(state, id, choice) {
 // on a truck's run: its bought crates are delivered and paid for; returns { n, value, crates } and takes them off the bed
 export function deliverBed(state, bed) {
   let n = 0, value = 0, count = 0; const keep = [];
-  for (const c of bed) { if (!c.sold) { keep.push(c); continue; } n++; value += c.sold.value; for (const it of c.items || []) { count += it.qty || 1; tally(state, it.species, 'sold', it.qty); } addKnown(state, c.sold.late ? CONFIG.known.online.late : CONFIG.known.online.crate);
+  for (const c of bed) { if (!c.sold) { keep.push(c); continue; } n++; value += c.sold.value; for (const it of c.items || []) { count += it.qty || 1; tally(state, it.species, 'sold', it.qty); if (isFoodItem(it) && state.kitchen) noteVan(state, it.dish, it.grade, it.qty || 1); }   /* Build 776: food sold online counts for the kitchen's next dishes and for mastery, near or far */ addKnown(state, c.sold.late ? CONFIG.known.online.late : CONFIG.known.online.crate);
     const crop = state.species[leadSpecies(c)]?.name || 'crops', h = hashString(`cmp${c.sold.no}`);
     if (h % 1000 < O().complain * 1000) { const ci = (h >>> 3) % COMPLAINTS.length, who = pick(WHO, h >>> 7), says = COMPLAINTS[ci].says.replace(/%c/g, crop);
       if ((state.shop?.web?.stage || 0) >= 4) inboxOf(state).push({ id: c.sold.no, c: ci, crop, who, says, day: dayOf(state), ...(c.sold.via === 'ad' ? { ad: true } : {}) }); else { review(state, 2, crop, says, c.sold.no); loseRegular(state, `“${says}”`, c.sold.no); } }

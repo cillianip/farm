@@ -4618,14 +4618,14 @@ await test('Build 400: far buyers come with the railway: they pay 0.25 more on t
   const td = c2.sold.day; s.minutes = (td - 2) * 1440 + 21 * 60; S.sleep(s); assert.ok(c2.sold, 'the night before its train: still booked');   // Build 426
   s.minutes = (td - 1) * 1440 + 21 * 60; const rep = S.sleep(s); assert.ok(rep.shop?.missed >= 1); assert.ok(!c2.sold, 'the night after its train left: cancelled, listed again');
 });
-await test('Build 401: food through the online shop: a crate of food on a rack is listed at what the grocer pays fresh; bought, it goes on the van (never the truck, never by train) and is paid at the van\'s run; items and crates say how they go out', async () => {
+await test('Build 401: food through the online shop: a crate of food on a rack is listed at what the grocer pays fresh; bought, it goes on the van (never the truck; Build 776: far food by train) and is paid at the van\'s run; items and crates say how they go out', async () => {
   const s = newFarm(1), sp = Object.keys(s.species)[0]; s.truck = { level: 0, bed: [] }; S.parkTruck(s); s.van = { level: 0, bed: [] }; S.parkVan(s); S.buildWarehouse(s); S.openShop(s);
   s.freightOpen = true; s.truck4 = { level: 0, bed: [], freight: true }; S.parkTruck(s, 3);
   const jam = { kind: 'dish', dish: 'jam', name: 'Strawberry Jam', grade: 2, each: 12, colours: [[350, 0.6, 0.4]], qty: 6 };
   assert.equal(S.shipWay(jam), 'van'); assert.equal(S.shipWay({ kind: 'crop', species: sp }), 'truck'); assert.equal(S.shipWay({ items: [jam] }), 'van');
   const R = W.WH_RACKS[0]; s.player.x = R.x + 0.5; s.player.y = R.y + 1.5; s.carrying = 'dcrate'; s.carriedCrate = { kind: 'dcrate', items: [{ ...jam }] }; assert.ok(S.rackPut(s, R.x, R.y).ok);
   const c = S.shelvedCrates(s)[0].c; assert.equal(S.goodsWorth(s, c), 72);
-  s.shop.farPool = 1e6; s.shop.pool = 0; S.shopTick(s, 0.001); assert.ok(!c.sold, 'far buyers want crops');
+  s.shop.farPool = 1e6; s.shop.pool = 0; S.shopTick(s, 0.001); assert.ok(c.sold?.far, 'Build 776: far buyers take food too'); delete c.sold; s.shop.farPool = 0;
   s.shop.pool = 100; S.shopTick(s, 0.001); assert.ok(c.sold && !c.sold.far); assert.match(S.saleWords(s, c), /van/);
   S.rackTake(s, R.x, R.y); const Ts = S.truckSpotOf(s, 0); s.player.x = Ts.x - 0.5; s.player.y = Ts.y + 1; assert.match(S.loadTruck(s).msg, /van/, 'not the truck');
   const Vs = S.vanStop(s); s.player.x = Vs.x - 0.4; s.player.y = Vs.y + 1; const v = S.loadVan(s); assert.ok(v.ok, v.msg); assert.ok(s.van.bed[0].sold);
@@ -7577,6 +7577,17 @@ await test('Build 775: a crate pusher loads the grocer\'s van, whichever van, as
   const same = (a, b) => a.every((v, i) => v === b[i]); for (const k of O.KINDS) { const seen = new Set(); for (let i = 0; i < 40; i++) { const key = `g:${k.id}:1:0:${9 + i * 211}`, p = GA.goodPicture(key, false); if (i < 3) assert.ok(same(p, GA.goodPicture(key, false)), 'always the same'); let h = 0; for (let j = 0; j < p.length; j++) h = Math.imul(h ^ p[j], 16777619) >>> 0; seen.add(h); } assert.ok(seen.size >= 20, `${k.id}: ${seen.size} of 40 differ`); const t = GA.tones(O.goodOf(`g:${k.id}:1:0:777`)); assert.match([...t.main, ...t.metal, ...t.wood, ...t.second, t.dial].join(), /^(#[0-9a-f]{6},?)+$/); }
   const s = newFarm(3); s.unlocks.pawn = true; const looks = new Set(); for (let i = 0; i < 60; i++) looks.add(O.goodOf(D.makeGood(s, 'v' + i).key).look); assert.ok(looks.size > 50, 'each its own look');
   const ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'); assert.ok(!/panel-(how|101)'\)\?\.remove/.test(ui), 'never thrown away to be made again'); for (const f of ['ui', 'kitchen', 'bakery', 'sim', 'catalog', 'game']) assert.ok(!/makes it from beetroot|[Bb]eetroot (gives|best)/.test(fs.readFileSync(new URL(`../src/${f}.js`, import.meta.url), 'utf8')), f + ': root crops');
+});
+await test('Build 776: a far buyer\'s food goes by train: onto the freight vehicle by hand, fork and pusher, never the van or a truck; near food still by the van; paid; food sold online counts for the kitchen, near or far', async () => {
+  const s = newFarm(1); s.truck = { level: 0, bed: [] }; S.parkTruck(s); s.van = { level: 0, bed: [] }; S.parkVan(s); S.buildWarehouse(s); S.openShop(s); s.freightOpen = true; s.truck4 = { level: 0, bed: [], freight: true }; S.parkTruck(s, 3); s.kitchen = { ...(s.kitchen || {}), on: true, sold: {} };
+  const jam = (qty, grade = 2) => ({ kind: 'dish', dish: 'jam', name: 'Strawberry Jam', grade, each: 12, colours: [[350, 0.6, 0.4]], qty }), sold = (far, no) => ({ at: s.minutes, worth: 72, value: 90, rate: 1.25, no, ...(far ? { far: true, day: 2 } : {}) }), crate = (far, no) => ({ kind: 'dcrate', items: [jam(6)], sold: sold(far, no) });
+  const by = b => { const q = S.truckSpotOf(s, b); s.player.x = q.x - 0.5; s.player.y = q.y + 1; }, van = () => { const q = S.vanStop(s); s.player.x = q.x - 0.4; s.player.y = q.y + 1; };
+  assert.equal(S.shipWay(crate(true, 1)), 'rail'); assert.equal(S.shipWay(crate(false, 1)), 'van'); assert.match(S.SHIP_WORDS.rail, /train/);
+  s.carrying = 'dcrate'; s.carriedCrate = crate(true, 1); van(); assert.match(S.loadVan(s).msg, /train/); by(0); assert.match(S.loadTruck(s).msg, /train/); by(3); const r = S.loadTruck(s); assert.ok(r.ok, r.msg); assert.equal(s.truck4.bed.length, 1);
+  s.carrying = 'dcrate'; s.carriedCrate = crate(false, 2); by(3); assert.match(S.loadTruck(s).msg, /van/, 'near food not on the freight vehicle'); van(); assert.ok(S.loadVan(s).ok);
+  s.forklift = { x: 0, y: 0, mounted: true, crates: [crate(true, 3), crate(false, 4)] }; by(3); const f = S.forkLoad(s); assert.ok(f.ok, f.msg); assert.equal(f.n, 1); assert.equal(s.truck4.bed.length, 2); assert.equal(s.forklift.crates[0].sold.no, 4); s.forklift.crates = [crate(true, 5)]; van(); assert.match(S.forkLoadVan(s).msg, /train/); s.forklift.mounted = false;
+  const m = s.money, d = S.deliverWagons(s, s.truck4.bed); assert.equal(d.n, 2); assert.equal(s.money, m + 180); assert.equal(s.kitchen.sold.jam, 12, 'far food counts'); S.vanNight(s); assert.equal(s.kitchen.sold.jam, 18, 'near food counts');
+  S.deliverWagons(s, [{ items: [jam(5, 1)], sold: sold(true, 9) }]); assert.equal(s.kitchen.sold.jam, 18, 'only Good or better, as with the grocer');
 });
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);

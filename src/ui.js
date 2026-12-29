@@ -270,7 +270,8 @@ export class UI {
     if (tile.obj?.kind === 'dcrate') {   // Build 171: what is in it, and what it fetches if it goes on tonight
       const its = tile.obj.items || [], n = S.dcrateCount(tile.obj);
       html += `<div class="pc-sec">Inside</div>${bar(n / S.crateHolds(s) * 100, '#f6c453')}`;
-      if (n && S.foodCrate(tile.obj)) { const P = S.vanPrice(s, its); for (const l of P.lines) html += `<div class="pc-row"><span>${esc(l.name)} ×${l.qty}</span><span>${formatMoney(l.total)}</span></div>`; html += `<div class="pc-row"><span>On the van tonight</span><span>+${formatMoney(P.total)}</span></div><div class="pc-note">Food: it goes on the van, not the truck.</div>`; }   // Build 275
+      if (n && S.railFood(tile.obj)) html += `<div class="pc-row"><span>${esc(S.crateWords(s, tile.obj))}</span><span>${formatMoney(tile.obj.sold.value)}</span></div><div class="pc-note">Food for a far buyer: it goes by train, not the van.</div>`;   // Build 776
+      else if (n && S.foodCrate(tile.obj)) { const P = S.vanPrice(s, its); for (const l of P.lines) html += `<div class="pc-row"><span>${esc(l.name)} ×${l.qty}</span><span>${formatMoney(l.total)}</span></div>`; html += `<div class="pc-row"><span>On the van tonight</span><span>+${formatMoney(P.total)}</span></div><div class="pc-note">Food: it goes on the van, not the truck.</div>`; }   // Build 275
       else if (n) { const P = S.crateWorth(s, its);
         for (const l of P.lines) { html += `<div class="pc-row"><span>${esc(l.name)} ×${l.qty}</span><span>${formatMoney(l.total)}</span></div>`; if (l.cut) html += `<div class="pc-row muted"><span>&nbsp;&nbsp;${l.full} at the buyer's price, ${l.cut} sold on cheaper</span><span></span></div>`; }
         html += `<div class="pc-row"><span>If it goes tonight</span><span>+${formatMoney(P.total)}</span></div>`;
@@ -1837,7 +1838,7 @@ export class UI {
       const sold = S.allCrates(s).filter(c => c.sold).sort((a, b) => a.sold.no - b.sold.no);
       body.appendChild(el('div', 'pc-sec', `Bought, to go out · ${sold.length}`));
       if (!sold.length) body.appendChild(el('div', 'muted', 'Nothing waiting.'));
-      for (const c of sold) body.appendChild(el('div', 'pc-row shop-row sold', `<span><b>Order ${c.sold.no}</b> ${esc(S.crateWords(s, c))}<small>${c.sold.far ? `far buyer: on the day ${c.sold.day} train` : 'near buyer: on the next truck'} · ${esc(where(c))}</small></span><span class="up">${formatMoney(c.sold.value)}<small>${c.sold.far ? 'Far' : 'Near'}</small></span>`));
+      for (const c of sold) body.appendChild(el('div', 'pc-row shop-row sold', `<span><b>Order ${c.sold.no}</b> ${esc(S.crateWords(s, c))}<small>${c.sold.far ? `far buyer: on the day ${c.sold.day} train` : `near buyer: on the next ${S.foodCrate(c) ? 'van' : 'truck'}`} · ${esc(where(c))}</small></span><span class="up">${formatMoney(c.sold.value)}<small>${c.sold.far ? 'Far' : 'Near'}</small></span>`));
       const L = S.listedCrates(s);
       body.appendChild(el('div', 'pc-sec', `Listed · ${L.length}`));
       if (!L.length) body.appendChild(el('div', 'muted', 'No crates on the racks. Set full crates on them to sell.'));
