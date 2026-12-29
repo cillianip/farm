@@ -121,7 +121,7 @@ export function itemName(it, species) {
   if (it.kind === 'withered') return 'Withered plant';
   if (it.kind === 'dish') return it.name; if (it.kind === 'loose') return `${it.name}, unpacked`;   // Build 242: the kitchen
   if (it.kind === 'jar') return 'Empty jar'; if (it.kind === 'tub') return 'Empty tub'; if (it.kind === 'blender') return 'Stick blender';   // Build 262, 266
-  if (it.kind === 'sugar') return 'Sugar';
+  if (it.kind === 'sugar') return species[it.species] ? `${species[it.species].name} sugar${it.q ? ' ' + '★'.repeat(it.q) : ''}` : 'Sugar';   /* 796 */
   if (it.kind === 'sugarworks') return 'Sugar works';
   if (it.kind === 'flour') return `${species[it.species]?.name || '?'} flour`;   // Build 248: the bakery
   if (it.kind === 'tray') return `Tray: ${it.name || 'dough'}`;

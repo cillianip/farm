@@ -1,6 +1,8 @@
 // Build 397: the warehouse, where the online shop keeps what it sells (ONLINE.md). A walled floor east of the bay: racks of
 // three shelves, a crate on each, and the shop's desk. Built here, first, as the building itself.
 import { CONFIG } from './config.js';
+import { itemName } from './items.js';
+import { GRADES } from './kitchen.js';   /* 796 */
 import { tileAt, WAREHOUSE, WH_RACKS, WH_DESK, inWarehouse, WH_COLD, WH_COLD_RACKS, inColdRoom } from './world.js';
 import { inReach, dcrateCount, isBin } from './sim.js';
 
@@ -56,6 +58,7 @@ export function rackTake(state, x, y, shelf) {
 }
 // what a crate holds, in a few words: the crops by how many, with their stars
 export function crateWords(state, c) {
+  if ((c?.items || []).some(it => it.dish)) { const by = new Map(); for (const it of c.items) { const k = `${itemName(it, state.species)}|${it.grade ?? ''}`; by.set(k, (by.get(k) || 0) + (it.qty || 1)); } return [...by].sort((a, b) => b[1] - a[1]).map(([k, n]) => { const i = k.lastIndexOf('|'), g = k.slice(i + 1); return `${n} ${k.slice(0, i)}${g !== '' ? ` (${GRADES[+g]?.word || ''})` : ''}`; }).join(', '); }   /* 796: food by name and grade */
   const by = new Map(); for (const it of c?.items || []) { const k = `${it.species}|${it.q || 0}|${it.product || ''}`; by.set(k, (by.get(k) || 0) + (it.qty || 1)); }
   return [...by].sort((a, b) => b[1] - a[1]).map(([k, n]) => { const [sp, q, pr] = k.split('|'); return `${n} ${state.species[sp]?.name || 'crop'}${pr === 'dried' ? ' (dried)' : ''}${+q ? ' ' + '★'.repeat(+q) : ''}`; }).join(', ');
 }

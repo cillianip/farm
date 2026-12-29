@@ -11,6 +11,7 @@ import { addItem, removeFromSlot, hasRoom } from './items.js';
 import { salePrice } from './economy.js';
 import { isFrozen, isSpoiled } from './cold.js';
 import { gradeFor, excellentNote } from './kitchen.js';
+import { sugAdd, sugarHeat, sugarLift, sugarRaw, sugarCooked, sugarLead, giveSugar } from './sugar.js';   /* 796 */
 import { TASTES, tasteOf, textureOf, GRADES, gradeOfScore, labelOf, ensureKitchen, noteBatch, pruneBook, cookedWorth, gainOn, addPile, isIngredient, ingPile, ingItem, leadKinds, leadWords, andList, counts, potColours, biteOf, partsOf, spOf, kindKey, pilePrice, meatRefusal, hasMeat } from './kitchen.js';
 import { judgeBread, bakeScore, breadColours, mixTint, BREADS } from './bakery.js';
 import { dayOf } from './sim.js';
@@ -57,7 +58,7 @@ export function fillingOf(state, pie) {
   for (const p of fill) { const sp = spOf(state, p), v = tasteOf(sp, state), tx = textureOf(state, sp), w = tx[1] - (p.cut ? P().cutDrier : 0); for (const [k] of TASTES) t[k] += v[k] * p.qty; wet += w * p.qty; n += p.qty;
     if (sp?.genome.family === 'grain' && tx[1] < 0.3) grain += p.qty; if (keyOf(state, sp) === 'garlic') garlic += p.qty; if (w >= P().watery) watery += p.qty; if (v.tart >= P().sharp || (v.sweet >= P().dessert && v.earthy <= 0.05)) sharp += p.qty; if (v.green >= P().vegGreen || v.earthy >= P().vegEarthy) veg += p.qty; }   // Build 297: dessert fruit too: melon, the berries, pineapple   // Build 295: raw wheat and barley; garlic; the watery crops
   const jn = sum(jam) * P().jarUnits; for (const [k] of TASTES) t[k] += JAM_TASTE[k] * jn; wet += P().jamWet * jn; n += jn;
-  if (n) { for (const [k] of TASTES) t[k] = r2(t[k] / n); wet = r2(wet / n); if (pie.sugar) { const k = pie.sugar / n * K().sugar.sweet; t.sweet = r2(t.sweet + k); t.tart = r2(Math.max(0, t.tart - k * P().soften)); } }   // Build 295: spoons of sugar sweeten it, as in jam, and soften its sharpness
+  if (n) { for (const [k] of TASTES) t[k] = r2(t[k] / n); wet = r2(wet / n); if (pie.sugar) { const k = pie.sugar / n * K().sugar.sweet; t.sweet = r2(t.sweet + k); t.heat = r2(t.heat + sugarHeat(state, pie.sugs, pie.sugar, n)); t.tart = r2(Math.max(0, t.tart - k * P().soften)); } }   // Build 295: spoons of sugar sweeten it, as in jam, and soften its sharpness
   return { t, wet, units: n, jamShare: n ? jn / n : 0, grain: n ? grain / n : 0, garlic: n ? garlic / n : 0, watery: n ? watery / n : 0, sharp: n ? sharp / n : 0, veg: n ? veg / n : 0, sugar: pie?.sugar || 0 };
 }
 export const wetWord = w => w < P().bands[0] - 0.12 ? 'dry' : w < P().bands[0] ? 'firm' : w < P().bands[1] ? 'juicy' : w < P().soggy ? 'very juicy' : 'watery';
@@ -73,7 +74,7 @@ export const fillWanted = d => piesOf(d) * P().fill;
 export function pastryOnBoard(state, x, y, slotIndex) {
   const o = boardAt(state, x, y), it = state.inventory.slots[slotIndex]; if (!o) return fail(''); if (o.bread || o.chop || o.pie) return fail('There is something on it already');
   if (!isPastry(it) && !isPieTray(it)) return fail('A tray of pastry from the mixing bowl'); if (isFrozen(it, state.minutes)) return fail('Frozen hard: let it thaw');
-  const { pie, ...dough } = it.dough; o.pie = { dough, fill: pie?.fill || [], jam: pie?.jam || [], sugar: pie?.sugar || 0, lid: pie?.lid || null, hue: pie?.hue || null, tint: it.tint || null }; removeFromSlot(state.inventory, slotIndex, 1);
+  const { pie, ...dough } = it.dough; o.pie = { dough, fill: pie?.fill || [], jam: pie?.jam || [], sugar: pie?.sugar || 0, ...(pie?.sugs ? { sugs: pie.sugs } : {}), lid: pie?.lid || null, hue: pie?.hue || null, tint: it.tint || null }; removeFromSlot(state.inventory, slotIndex, 1);
   return { ok: true, msg: piesOf(dough) ? '' : 'Too little pastry for a pie', float: 'On the board' };
 }
 // the filling, from your pockets: crops whole or chopped, or jars of jam
@@ -81,13 +82,13 @@ export function fillPie(state, x, y, slotIndex, n = 1) {
   const o = boardAt(state, x, y), pie = o?.pie, it = state.inventory.slots[slotIndex]; if (!pie) return fail('Pastry on the board first');
   const room = fillWanted(pie.dough) - fillingOf(state, pie).units; if (room <= 0) return fail('It is full: put a lid on it');
   if (it?.kind === 'dish' && it.dish === 'jam') { if (room < P().jarUnits) return fail('No room for a jar\'s worth'); const { qty, ...jar } = it, h = pie.jam.find(j => j.name === jar.name && j.grade === jar.grade && j.each === jar.each); if (h) h.qty++; else pie.jam.push({ ...jar, qty: 1 }); removeFromSlot(state.inventory, slotIndex, 1); addItem(state.inventory, { kind: 'jar', qty: 1 }); pie.hue = hueOf(state, pie); return { ok: true, msg: '', float: '+jam' }; }   // the empty jar back
-  if (it?.kind === 'sugar') { if ((pie.sugar || 0) >= P().sugarMax) return fail('Plenty of sugar in it'); const k = Math.min(n, it.qty, P().sugarMax - (pie.sugar || 0)); pie.sugar = (pie.sugar || 0) + k; removeFromSlot(state.inventory, slotIndex, k); return { ok: true, msg: '', float: `+${k} sugar` }; }   // Build 295
+  if (it?.kind === 'sugar') { if ((pie.sugar || 0) >= P().sugarMax) return fail('Plenty of sugar in it'); const k = Math.min(n, it.qty, P().sugarMax - (pie.sugar || 0)); pie.sugar = (pie.sugar || 0) + k; sugAdd(pie, 'sugs', it, k); removeFromSlot(state.inventory, slotIndex, k); return { ok: true, msg: '', float: `+${k} sugar` }; }   // Build 295
   { const no = it?.kind === 'milk' ? 'Milk goes in soup and bread' : meatRefusal(it, false); if (no) return fail(no); } if (!isIngredient(it)) return fail('Crops, chopped crops, chicken, a jar of jam or sugar'); if (isSpoiled(it, state.minutes)) return fail('It has gone off: that is for the compost');
   const k = Math.min(n, it.qty, room); addPile(pie.fill, ingPile(it, k)); removeFromSlot(state.inventory, slotIndex, k); pie.hue = hueOf(state, pie); return { ok: true, msg: '', float: `+${k}` };
 }
 // a pile of the filling back to your pockets (jam comes back as a jar again only if you have an empty one)
 export function unfillPie(state, x, y, part, i) {
-  const pie = boardAt(state, x, y)?.pie; if (part === 'sugar') { if (!pie?.sugar) return fail(''); if (addItem(state.inventory, { kind: 'sugar', qty: 1 })) return fail('No pocket free'); pie.sugar--; return { ok: true, msg: '' }; }   // Build 295
+  const pie = boardAt(state, x, y)?.pie; if (part === 'sugar') { if (!pie?.sugar) return fail(''); return giveSugar(state, pie, 'sugar', 'sugs', 1) ? { ok: true, msg: '' } : fail('No pocket free'); }   // Build 295
   const p = pie?.[part]?.[i]; if (!p || !['fill', 'jam'].includes(part)) return fail('');
   if (part === 'jam') { if (!state.inventory.slots.some(s => s?.kind === 'jar')) return fail('An empty jar to put it back in'); const { qty, ...jar } = p; if (addItem(state.inventory, { ...jar, qty: 1 })) return fail('No pocket free'); const j = state.inventory.slots.findIndex(s => s?.kind === 'jar'); removeFromSlot(state.inventory, j, 1); if (!--p.qty) pie.jam.splice(i, 1); pie.hue = hueOf(state, pie); return { ok: true, msg: '' }; }
   const left = addItem(state.inventory, ingItem(state, p)); if (left === p.qty) return fail('No pocket free'); if (left) p.qty = left; else pie.fill.splice(i, 1); pie.hue = hueOf(state, pie); return { ok: true, msg: '' };
@@ -97,14 +98,14 @@ export function setLid(state, x, y, lid) { const pie = boardAt(state, x, y)?.pie
 export function closePie(state, x, y) {
   const o = boardAt(state, x, y), pie = o?.pie; if (!pie) return fail(''); if (!piesOf(pie.dough)) return fail('Too little pastry for a pie');
   const F = fillingOf(state, pie); if (!F.units) return fail('Fill it first'); if (!pie.lid) return fail('Pick a lid');
-  const d = { ...pie.dough, pie: { fill: pie.fill, jam: pie.jam, sugar: pie.sugar || 0, lid: pie.lid, hue: hueOf(state, pie) } }, J = judgePie(state, d);
+  const d = { ...pie.dough, pie: { fill: pie.fill, jam: pie.jam, sugar: pie.sugar || 0, ...(pie.sugs ? { sugs: pie.sugs } : {}), lid: pie.lid, hue: hueOf(state, pie) } }, J = judgePie(state, d);
   if (!hasRoom(state.inventory, { kind: 'tray', qty: 1 })) return fail('No pocket free for the tray'); addItem(state.inventory, { kind: 'tray', name: J.name, dough: d, tint: mixTint(state, d.flour), qty: 1 }); o.pie = null;
   return { ok: true, msg: `${J.pies} ${J.pies === 1 ? 'pie' : 'pies'} on the tray: into the oven with ${J.pies === 1 ? 'it' : 'them'}`, float: 'Into the oven' };
 }
 // back off the board as it is: filled or not, onto its tray
 export function pieOff(state, x, y) {
   const o = boardAt(state, x, y), pie = o?.pie; if (!pie) return fail(''); if (!hasRoom(state.inventory, { kind: 'tray', qty: 1 })) return fail('No pocket free for the tray');
-  const filled = fillingOf(state, pie).units > 0, d = filled ? { ...pie.dough, pie: { fill: pie.fill, jam: pie.jam, sugar: pie.sugar || 0, lid: pie.lid || 'closed', hue: hueOf(state, pie) } } : pie.dough, J = filled ? judgePie(state, d) : judgeBread(state, d);
+  const filled = fillingOf(state, pie).units > 0, d = filled ? { ...pie.dough, pie: { fill: pie.fill, jam: pie.jam, sugar: pie.sugar || 0, ...(pie.sugs ? { sugs: pie.sugs } : {}), lid: pie.lid || 'closed', hue: hueOf(state, pie) } } : pie.dough, J = filled ? judgePie(state, d) : judgeBread(state, d);
   addItem(state.inventory, { kind: 'tray', name: J.name, dough: d, tint: mixTint(state, d.flour), qty: 1 }); o.pie = null; return { ok: true, msg: '', float: 'Back on its tray' };
 }
 
@@ -121,12 +122,12 @@ export function judgePie(state, d) {
   const balance = F.units ? clamp(Pk.peak * (Pk.style === 'harvest' ? 1 : depth) * gravel * garlic * soapy * clash) : 0;
   const inOven = (d.baked || 0) > 0, pink = inOven && d.baked < K().oven.window[0] && hasMeat(pie.fill) ? 1 - K().meat.pink : 1, bake = (inOven ? bakeScore(d.baked) : 1) * pink, heat = inOven && d.bakeMins ? clamp(1 - 0.12 * Math.abs(d.heatMins / d.bakeMins - C.heat), 0.6) : 1;
   const craft = pastry.water * pastry.salt * fit * soggy * thin * bake * heat, stars = F.units ? (pie.fill.reduce((a, p) => a + (p.q || 0) * p.qty, 0) + pie.jam.reduce((a, j) => a + (j.grade || 0) / 3 * C.jarUnits * j.qty, 0)) / F.units / 3 : 0;
-  const flaky = (d.extra || []).some(p => p.butter) ? K().churn.flaky : 0, eggy = ((d.extra || []).some(p => p.egg) ? K().egg.pastry : 0) + (d.wash ? K().egg.wash : 0), rest = clamp((d.rest || 0) / K().fridge.coldMins), score = n && F.units ? Math.min(1, balance * (0.4 + 0.5 * craft) + 0.1 * stars + (C.restLift * rest + flaky + eggy) * balance) : 0,   /* Build 394: an egg in the pastry, an egg wash on top */   /* Build 363: a butter pastry, short and flaky */ grade = gradeFor(score, stars),   /* Build 301: pastry rested cold before it was filled */ mult = C.mults[grade];
+  const flaky = (d.extra || []).some(p => p.butter) ? K().churn.flaky : 0, eggy = ((d.extra || []).some(p => p.egg) ? K().egg.pastry : 0) + (d.wash ? K().egg.wash : 0), rest = clamp((d.rest || 0) / K().fridge.coldMins), score = n && F.units ? Math.min(1, balance * (0.4 + 0.5 * craft) + 0.1 * stars + sugarLift(pie.sugs, F.sugar || 0, F.units) + (C.restLift * rest + flaky + eggy) * balance) : 0,   /* Build 394: an egg in the pastry, an egg wash on top */   /* Build 363: a butter pastry, short and flaky */ grade = gradeFor(score, stars),   /* Build 301: pastry rested cold before it was filled */ mult = C.mults[grade];
   // worth: the pastry's flour, cooked like any dish; the filling's crops in full; a jar of jam counts its own price and a small part of the gain (it was cooked once already)
-  const price = it => pilePrice(state, it), pinches = Math.min(d.salt || 0, n / 3) * K().salt.worth, sugarW = (F.sugar || 0) * K().sugar.worth;
+  const price = it => pilePrice(state, it), pinches = Math.min(d.salt || 0, n / 3) * K().salt.worth, sugarW = sugarRaw(state, pie.sugs, F.sugar || 0);
   const raw = r2((d.flour || []).reduce((a, it) => a + price(it) * it.qty, 0) + (d.extra || []).reduce((a, it) => a + price(it) * it.qty, 0) + pie.fill.reduce((a, it) => a + price(it) * it.qty, 0) + pie.jam.reduce((a, j) => a + (j.each || 0) * j.qty, 0) + pinches + sugarW);
-  const total = r2(cookedWorth(sugarW, grade ? mult : 0.8, K().pay.inDough) + (d.flour || []).reduce((a, it) => a + cookedWorth(price(it), mult) * it.qty, 0) + (d.extra || []).reduce((a, it) => a + cookedWorth(price(it), mult, K().pay.inDough) * it.qty, 0) + pie.fill.reduce((a, it) => a + cookedWorth(price(it), mult, it.cut ? 1 + K().chop.mult / 2 : 1) * it.qty, 0) + pie.jam.reduce((a, j) => a + cookedWorth(j.each || 0, grade ? mult : 0.8, C.jamShare) * j.qty, 0) + pinches * mult);
-  const salty = pastry.salty || 0, J = { dish: 'pie', pink, meat: hasMeat(pie.fill), gravel, garlic, soapy, clash, sugar: F.sugar || 0, lid, taste: F.t, wet: F.wet, jamShare: F.jamShare, units: F.units, want, full, thin, fit, soggy, style: Pk.style, peak: Pk.peak, per: Pk.per, ideal: Pk.ideal, depth, balance, pastry, bake, heat, craft, stars, score, grade, mult, raw, total, pies, each: pies ? r2(total / pies) : 0, n, salty };
+  const total = r2(sugarCooked(state, pie.sugs, F.sugar || 0, grade ? mult : 0.8, K().pay.inDough) + (d.flour || []).reduce((a, it) => a + cookedWorth(price(it), mult) * it.qty, 0) + (d.extra || []).reduce((a, it) => a + cookedWorth(price(it), mult, K().pay.inDough) * it.qty, 0) + pie.fill.reduce((a, it) => a + cookedWorth(price(it), mult, it.cut ? 1 + K().chop.mult / 2 : 1) * it.qty, 0) + pie.jam.reduce((a, j) => a + cookedWorth(j.each || 0, grade ? mult : 0.8, C.jamShare) * j.qty, 0) + pinches * mult);
+  const salty = pastry.salty || 0, J = { dish: 'pie', sug: sugarLead(pie.sugs, F.sugar || 0), pink, meat: hasMeat(pie.fill), gravel, garlic, soapy, clash, sugar: F.sugar || 0, lid, taste: F.t, wet: F.wet, jamShare: F.jamShare, units: F.units, want, full, thin, fit, soggy, style: Pk.style, peak: Pk.peak, per: Pk.per, ideal: Pk.ideal, depth, balance, pastry, bake, heat, craft, stars, score, grade, mult, raw, total, pies, each: pies ? r2(total / pies) : 0, n, salty };
   J.rest = rest; J.flaky = flaky; J.wash = !!d.wash; J.name = pieName(state, pie, lid); J.note = pieNote(state, d, J) + excellentNote(J); return J;
 }
 export function pieName(state, pie, lid = pie?.lid || 'closed') {

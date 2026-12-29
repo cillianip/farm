@@ -1336,3 +1336,8 @@ html, body { overscroll-behavior: none; touch-action: manipulation; -webkit-text
 .ao-seen .ao-wait { color: #8a6a44; }
 /* Build 789: the crop offer in the reading font, dark on cream */
 .haggle-card { font: 22px/1.1 VT323, monospace; color: #3b2314; } .haggle-card .haggle-say { font: 24px/1.1 VT323, monospace; color: #3b2314; } .haggle-card .haggle-pat, .haggle-card .muted { font: 20px/1.15 VT323, monospace; color: #6b4e2e; } .haggle-card b { font-weight: normal; color: #3b2314; }
+
+/* Build 796 */
+.bench-n { align-self: center; min-width: 58px; font-size: 12px; white-space: nowrap; opacity: .75; }
+.bench-glass .pslots + .pslots { margin-top: 6px; }
+.tk-kinds { font-size: 11px; opacity: .85; margin: 2px 0 0 28px; line-height: 1.5; }

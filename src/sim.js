@@ -21,6 +21,7 @@ import * as BU from './butcher.js';
 import * as FM from './fishmarket.js';   // Build 729
 import * as CZ from './casino.js';
 import { weightKg } from './measures.js';
+import { sugarItems } from './sugar.js';   /* 796 */
 import { kitchenOpen, cookTick, bedtimeStoves, dishKey, heatOf, sugarTick, sugarWorksTake, tasteOf, textureOf, ripensOf } from './kitchen.js';
 export * from './kitchen.js';   // Build 242
 import { factoryTick, factoryTake, dispatchTake, goodsPile, kettleHeat, tunnelHeat, ridesBelt, FACTORY, factorySet } from './factory.js';
@@ -63,6 +64,7 @@ export * from './gossip.js';   // Build 339
 export * from './goals.js';   // Build 323
 export * from './factory.js';   // Build 254
 export * from './ladder.js';   // Build 258
+export * from './sugar.js';   // Build 796
 export * from './problems.js';   // Build 260
 import { effectsTick, hungerMul, thirstMul, walkMul, workMul, badOf, goodOf, rawOf, dishFood, isEatenDish, addEffect, energyCap, actMul, quirksOf } from './food.js';
 export * from './food.js';   // Build 270
@@ -2442,9 +2444,9 @@ export function beltStep(state) {
   for (const kind of MAKERS) for (const { x, y, t } of objTiles(state, kind)) {   // Build 254: what the kitchen's machines made, onto the belts that start at them
     if (!pw.on.has(idx(x, y)) || (kind === 'sugarworks' ? !t.obj.made : !t.obj.out?.length)) continue;
     const by = makerOuts(state, x, y); if (!by.length) continue;
-    const pile = kind === 'mill' ? t.obj.out.map(f => goodsPile(flourItem(state, f))) : kind === 'sugarworks' ? [goodsPile({ kind: 'sugar', qty: t.obj.made })] : t.obj.out;
+    const pile = kind === 'mill' ? t.obj.out.map(f => goodsPile(flourItem(state, f))) : kind === 'sugarworks' ? sugarItems(state, t.obj.madeSugs, t.obj.made).map(g => goodsPile(g)) : t.obj.out;
     for (const o of by) { recMove(null, [x + 0.5, y + 0.5], o.k, null, pour(pile, o.t.load = o.t.load || [], B.holds, true)); if (!pile.length) break; }
-    if (kind === 'mill') t.obj.out = pile.map(p => ({ species: p.g.species, q: p.g.q || 0, qty: p.qty })); else if (kind === 'sugarworks') t.obj.made = heldCount(pile);
+    if (kind === 'mill') t.obj.out = pile.map(p => ({ species: p.g.species, q: p.g.q || 0, qty: p.qty })); else if (kind === 'sugarworks') { t.obj.made = heldCount(pile); t.obj.madeSugs = pile.filter(p => p.g.species).map(p => ({ species: p.g.species, q: p.g.q || 0, qty: p.qty })); if (!t.obj.madeSugs.length) delete t.obj.madeSugs; }
   }
   // where each crop on a moved tile was before this step, slot by slot, front first
   const R = REC; REC = null; const anim = { tiles: new Map(), gone: [], tick: state.beltTick || 0 };
@@ -3647,14 +3649,14 @@ export function resolveBreed(state, bench = state.breeder) {
   bench.lastResult = out;
   // the seeds wait on the bench until you go and take them
   const waiting = out.seeds ? { species: out.species, seeds: out.seeds, outcome: out.outcome } : null;
-  if (waiting) { if (bench.result) bench.result2 = waiting; else bench.result = waiting; }
+  if (waiting) { if (!bench.result) bench.result = waiting; else if (!bench.result2) bench.result2 = waiting; else (bench.more = bench.more || []).push(waiting); }   /* 796: `more`: seeds left on the bench are kept, not overwritten by the next night's */
   return out;
 }
 export function takeBreedResult(state, b = state.breeder) {
   const which = b.result ? 'result' : b.result2 ? 'result2' : null, r = which && b[which]; if (!r) return fail('Nothing on the bench');
   const left = addItem(state.inventory, { kind: 'seed', species: r.species, qty: r.seeds });
   if (left === r.seeds) return fail('Your pockets are full');
-  const got = r.seeds - left; if (left) r.seeds = left; else { b[which] = null; if (which === 'result' && b.result2) { b.result = b.result2; b.result2 = null; } }
+  const got = r.seeds - left; if (left) r.seeds = left; else { b[which] = null; if (which === 'result' && b.result2) { b.result = b.result2; b.result2 = null; } if (b.more?.length) { b[b.result ? 'result2' : 'result'] = b.more.shift(); if (!b.more.length) delete b.more; } }
   return { ok: true, msg: '', float: `+${got} ${state.species[r.species]?.name || ''} seeds`, seeds: got };
 }
 

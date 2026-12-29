@@ -6,6 +6,7 @@
 // the freezers inside: served by the servers you hire, and by you behind the counter (quicker, and they tip). More
 // customers come than to the truck, by the same hype; too few hands and the queue gives up. The night pays the staff and
 // the power bill for what stands inside.
+import { sugAdd } from './sugar.js';   /* 796 */
 import { CONFIG } from './config.js';
 import { tileAt, STORE, isStoreRow } from './world.js';
 import { addItem, removeFromSlot } from './items.js';
@@ -108,7 +109,7 @@ function fillFrom(state, o) {
   const IC = CONFIG.kitchen.icecream, H = IC.holds, from = containers(state);
   const pull = (want, test, put) => { for (const c of from) for (let i = 0; i < c.slots.length && want() > 0; i++) { const it = c.slots[i]; if (!it || !test(it)) continue; const k = put(it); if (k > 0) removeFromSlot(c, i, k); } };
   pull(() => H - iceMilk(o), it => it.kind === 'milk' && !isSpoiled(it, state.minutes), it => { const k = Math.min(H - iceMilk(o), it.qty); o.milk = o.milk || []; const h = o.milk.find(m => m.species === it.species && (m.q || 0) === (it.q || 0)); if (h) h.qty += k; else o.milk.push({ species: it.species, q: it.q || 0, qty: k }); return k; });
-  pull(() => H - (o.sugar || 0), it => it.kind === 'sugar', it => { const k = Math.min(H - (o.sugar || 0), it.qty); o.sugar = (o.sugar || 0) + k; return k; });
+  pull(() => H - (o.sugar || 0), it => it.kind === 'sugar', it => { const k = Math.min(H - (o.sugar || 0), it.qty); o.sugar = (o.sugar || 0) + k; sugAdd(o, 'sugs', it, k); return k; });
   pull(() => H * IC.fruitG - iceFruitG(o), it => it.kind === 'crop', it => { const g = gramsOf(state, it.species), k = Math.min(it.qty, Math.max(1, Math.ceil((H * IC.fruitG - iceFruitG(o)) / g))); o.fruit = o.fruit || []; const h = o.fruit.find(f => f.species === it.species && (f.q || 0) === (it.q || 0)); if (h) h.qty += k; else o.fruit.push({ species: it.species, q: it.q || 0, g, qty: k }); return k; });
 }
 function intoFreezers(state, o) {

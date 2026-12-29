@@ -3,6 +3,7 @@
 // Flour keeps the grain it came from: its gluten (how far it can rise) and how much water it drinks, set by hand for the
 // basic crops and averaged through the parents for bred ones. You pick the shape; the dough decides how good it is. A yeasted
 // bread takes more steps than jam, so each grade pays more.
+import { sugAdd, sugarHeat, sugarLift, sugarRaw, sugarCooked, sugarLead, grabSugar, giveSugar } from './sugar.js';   /* 796 */
 import { masteryMult, masteryTier } from './ladder.js';   /* Build 612: mastery */
 import { CONFIG } from './config.js';
 import { tileAt } from './world.js';
@@ -179,7 +180,7 @@ export function judgeBread(state, d) {
   const B = breadOf(d), n = sum(d.flour), ex = sum(d.extra), mk = milkCups(d.extra), bu = butterIn(d.extra), eg = eggsInDough(d.extra), all = n + ex, t = Object.fromEntries(TASTES.map(([k]) => [k, 0]));
   const rich = it => it.milk || it.butter || it.egg, tasted = all - mk - bu - eg;   // Build 394: milk, butter and eggs enrich a dough; they have no flavour to lead it, so they don't thin the flour's taste
   for (const it of [...(d.flour || []), ...(d.extra || []).filter(it => !rich(it))]) { const v = tasteOf(spOf(state, it), state); for (const [k] of TASTES) t[k] += v[k] * it.qty; }
-  if (tasted) for (const [k] of TASTES) t[k] = r2(t[k] / tasted); if (all && d.sugar) t.sweet = r2(t.sweet + d.sugar / all * K().sugar.sweet);
+  if (tasted) for (const [k] of TASTES) t[k] = r2(t[k] / tasted); if (all && d.sugar) { t.sweet = r2(t.sweet + d.sugar / all * K().sugar.sweet); t.heat = r2(t.heat + sugarHeat(state, d.sugs, d.sugar, all)); }
   let gluten = 0, soak = 0; for (const f of d.flour || []) { const [g, w] = flourOf(state, state.species[f.species]); gluten += g * f.qty; soak += w * f.qty; } if (n) { gluten = r2(gluten / n); soak = soak / n; }
   const feel = n && soak ? ((d.water || 0) + mk + eg * K().egg.cup) / n / soak : 0, weigh = n ? 1 - K().bowl.heavy * clamp(((ex - mk - bu - eg) / n - K().bowl.light) / (1 - K().bowl.light)) : 1, lift = r2(gluten * weigh * riseHeld((d.knead || 0) >= 100 ? d.proof || 0 : d.yeast && B.lift[0] ? 100 : 0));   // not kneaded yet: as if it rose well
   const base = Object.fromEntries(TASTES.map(([k]) => [k, 0])); for (const it of d.flour || []) { const v = tasteOf(spOf(state, it), state); for (const [k] of TASTES) base[k] += v[k] * it.qty / Math.max(1, n); }
@@ -194,13 +195,13 @@ export function judgeBread(state, d) {
   const water = band(feel, B.water, 2.2), salt = saltScore(d.salt || 0, n), rise = lift < B.lift[0] ? Math.max(0.1, Math.pow(lift / B.lift[0], 2.5)) : lift > B.lift[1] ? clamp(1 - 1.4 * (lift - B.lift[1]), 0.45) : 1;
   const inOven = (d.baked || 0) > 0, bake = inOven ? bakeScore(d.baked) : 1, heat = inOven && d.bakeMins ? clamp(1 - 0.12 * Math.abs(d.heatMins / d.bakeMins - B.heat), 0.6) : 1;
   const craft = water * salt * rise * bake * heat, stars = all ? [...(d.flour || []), ...(d.extra || [])].reduce((a, it) => a + (it.q || 0) * it.qty, 0) / all / 3 : 0, slow = d.yeast ? clamp(((d.riseMins || 0) - 150) / 170) : 0, cold = d.yeast ? clamp((d.cold || 0) / K().fridge.coldMins) : 0;   // Build 252: overnight in the fridge
-  const score = n ? Math.min(1, balance * (0.4 + 0.46 * craft) + 0.1 * stars + (0.05 * slow + K().fridge.coldLift * cold + eggLift(d)) * balance) : 0, grade = gradeFor(score, stars), mult = B.mults[grade];
+  const score = n ? Math.min(1, balance * (0.4 + 0.46 * craft) + 0.1 * stars + sugarLift(d.sugs, d.sugar || 0, all) + (0.05 * slow + K().fridge.coldLift * cold + eggLift(d)) * balance) : 0, grade = gradeFor(score, stars), mult = B.mults[grade];
   // Build 250: flour is cooked into the bread and gains by the grade like any dish; what is stirred in always counts its own
   // price and a share of that gain (and loses with a poor one), so caviar makes a dearer loaf, but the flour makes the bread
-  const price = it => pilePrice(state, it), worth = list => (list || []).reduce((a, it) => a + price(it) * it.qty, 0), sugarW = (d.sugar || 0) * K().sugar.worth, inM = grade ? mult : 0.8;
+  const price = it => pilePrice(state, it), worth = list => (list || []).reduce((a, it) => a + price(it) * it.qty, 0), sugarW = sugarRaw(state, d.sugs, d.sugar || 0), inM = grade ? mult : 0.8;
   const pinches = Math.min(d.yeast || 0, n / 3) * K().crock.worth + Math.min(d.salt || 0, n / 3) * K().salt.worth, inIt = r2(worth(d.extra) + sugarW), raw = r2(worth(d.flour) + pinches + inIt);
-  const total = r2((d.flour || []).reduce((a, it) => a + cookedWorth(price(it), mult) * it.qty, 0) + pinches * mult + (d.extra || []).reduce((a, it) => a + cookedWorth(price(it), inM, it.cut ? K().chop.inDough : K().pay.inDough) * it.qty, 0) + cookedWorth(sugarW, inM, K().pay.inDough));
-  const bags = Math.floor(n / K().bowl.perBag), J = { shape: d.shape || 'loaf', salty: saltyOf(d.salt || 0, n), taste: t, style: P.style, peak: P.peak, per: P.per, ideal: P.ideal, pairs, balance, gluten, soak, feel, lift, weigh, water, salt, rise, bake, heat, craft, stars, slow, cold, score, grade, mult, raw, inIt, total, bags, each: bags ? r2(total / bags) : 0, n, ex };
+  const total = r2((d.flour || []).reduce((a, it) => a + cookedWorth(price(it), mult) * it.qty, 0) + pinches * mult + (d.extra || []).reduce((a, it) => a + cookedWorth(price(it), inM, it.cut ? K().chop.inDough : K().pay.inDough) * it.qty, 0) + sugarCooked(state, d.sugs, d.sugar || 0, inM, K().pay.inDough));
+  const bags = Math.floor(n / K().bowl.perBag), J = { shape: d.shape || 'loaf', sug: sugarLead(d.sugs, d.sugar || 0), salty: saltyOf(d.salt || 0, n), taste: t, style: P.style, peak: P.peak, per: P.per, ideal: P.ideal, pairs, balance, gluten, soak, feel, lift, weigh, water, salt, rise, bake, heat, craft, stars, slow, cold, score, grade, mult, raw, inIt, total, bags, each: bags ? r2(total / bags) : 0, n, ex };
   J.name = breadName(state, d, t); J.note = breadNote(state, d, J) + excellentNote(J); return J;
 }
 export const lead = list => [...(list || [])].reduce((a, it) => { const h = a.find(b => kindKey(b) === kindKey(it)); if (h) h.qty += it.qty; else a.push({ ...it }); return a; }, []).sort((a, b) => b.qty - a.qty || (kindKey(a) < kindKey(b) ? -1 : 1));
@@ -254,11 +255,12 @@ export function takeFromBowl(state, x, y, part, i) {
 }
 export function addPinch(state, x, y, what, n = 1) {
   const o = bowlAt(state, x, y); if (!o || !['sugar', 'yeast', 'salt'].includes(what)) return fail(''); if (!mixing(o)) return fail('It is kneaded: what is in stays in'); if (!sum(o.flour)) return fail('Flour first');
-  let k = 0; while (k < n && (o[what] || 0) < 12 && takeOne(state, what)) { o[what] = (o[what] || 0) + 1; k++; }
+  let k = 0; while (k < n && (o[what] || 0) < 12) { const it = what === 'sugar' ? grabSugar(state) : takeOne(state, what); if (!it) break; if (what === 'sugar') sugAdd(o, 'sugs', it, 1); o[what] = (o[what] || 0) + 1; k++; }
   return k ? { ok: true, msg: '' } : fail((o[what] || 0) >= 12 ? 'Plenty in' : { sugar: 'No sugar: the sugar works makes it from root crops', yeast: 'No yeast: grow some in the crock', salt: 'No salt: order some at the Kitchen supplies sign' }[what]);
 }
 export function takePinch(state, x, y, what) {
   const o = bowlAt(state, x, y); if (!o || !o[what] || !['sugar', 'yeast', 'salt'].includes(what)) return fail(''); if (!mixing(o)) return fail('It is kneaded: what is in stays in');
+  if (what === 'sugar') return giveSugar(state, o, 'sugar', 'sugs', 1) ? { ok: true, msg: '' } : fail('No pocket free');
   if (addItem(state.inventory, { kind: what, qty: 1 })) return fail('No pocket free'); o[what]--; return { ok: true, msg: '' };
 }
 export function pourWater(state, x, y) {
@@ -282,7 +284,7 @@ export function kneadDough(state, x, y) {
 // the dough rises by its yeast, while you are up and about; overnight it rests in the cool
 export const riseRate = o => { const n = sum(o.flour); return n && o.yeast ? 0.3 * Math.sqrt(o.yeast / n * 12) : 0; };   // per game minute
 export function riseTick(state, dtMinutes) { for (const { t } of bowlTiles(state)) { const o = t.obj; if ((o.knead || 0) < 100 || !o.yeast || (o.proof || 0) >= 150) continue; o.proof = Math.min(150, (o.proof || 0) + riseRate(o) * dtMinutes); o.riseMins = (o.riseMins || 0) + dtMinutes; } }
-const DOUGH = ['shape', 'flour', 'extra', 'water', 'salt', 'yeast', 'sugar', 'knead', 'proof', 'riseMins'];
+const DOUGH = ['shape', 'flour', 'extra', 'water', 'salt', 'yeast', 'sugar', 'sugs', 'knead', 'proof', 'riseMins'];
 export function ontoTray(state, x, y) {
   const o = bowlAt(state, x, y); if (!o) return fail(''); if ((o.knead || 0) < 100) return fail('Knead it first');
   const d = Object.fromEntries(DOUGH.filter(k => o[k] != null).map(k => [k, o[k]])), J = judgeBread(state, d); d.shape = d.shape || 'loaf';

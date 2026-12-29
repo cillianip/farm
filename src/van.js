@@ -70,14 +70,16 @@ export function vanPusherPass(state) {
 }
 // what food fetches from the grocer, a dish name at a time: dearest first, the first few at full price, then cheaper.
 // `at`: the time it is judged at (how fresh). What has gone off, is Poor or still frozen fetches nothing.
+// Build 796: a line's jars by grade, best first: how many, and the dearest and cheapest of them
+const kindsOf = units => { const by = new Map(); for (const { v, d } of units) { const g = d.grade ?? 0, h = by.get(g) || { grade: g, qty: 0, lo: v, hi: v }; h.qty++; h.lo = Math.min(h.lo, v); h.hi = Math.max(h.hi, v); by.set(g, h); } return [...by.values()].sort((a, b) => b.grade - a.grade); };
 export function vanPrice(state, items, at = state.minutes, note = false) {
   const by = new Map(), out = { total: 0, count: 0, lines: [], left: 0 };
   for (const d of items) { if (!isFoodItem(d)) continue; const f = freshness(d, at); if (f <= 0 || isFrozen(d, at) || isPoor(d)) { out.left += d.qty; continue; } const e = by.get(d.name) || { name: d.name, units: [], d }; for (let i = 0; i < d.qty; i++) e.units.push({ v: d.each * f, r: (d.raw ?? d.each * K().demand.rawShare) * f, d }); by.set(d.name, e); }   /* Build 476: r, what went into it (a dish from before carries none: a share stands in) */
-  for (const e of by.values()) { e.units.sort((a, b) => b.v - a.v); let tot = 0, cut = 0; e.units.forEach(({ v, r, d }, i) => { const f = demandFactor(i + 1, K().demand); if (f === 1 && note) noteVan(state, d.dish, d.grade, 1); tot += f === 1 ? v : Math.min(v, r + (v - r) * f); if (f < 1) cut++; });   /* Build 476: past the first few he still pays the ingredients, and only the margin is cut */ tot = r2(tot); out.total += tot; out.count += e.units.length; out.lines.push({ name: e.name, dish: e.d.dish, colours: e.d.colours, grade: e.d.grade, qty: e.units.length, total: tot, full: e.units.length - cut, cut }); }
+  for (const e of by.values()) { e.units.sort((a, b) => b.v - a.v); let tot = 0, cut = 0; e.units.forEach(({ v, r, d }, i) => { const f = demandFactor(i + 1, K().demand); if (note) noteVan(state, d.dish, d.grade, 1);   /* 796 (Cillian: 95 jars counted as 15): every Good one counts, not only those at full price */ tot += f === 1 ? v : Math.min(v, r + (v - r) * f); if (f < 1) cut++; });   /* Build 476: past the first few he still pays the ingredients, and only the margin is cut */ tot = r2(tot); out.total += tot; out.count += e.units.length; out.lines.push({ kinds: kindsOf(e.units), name: e.name, dish: e.d.dish, colours: e.d.colours, grade: e.d.grade, qty: e.units.length, total: tot, full: e.units.length - cut, cut }); }
   out.total = r2(out.total); return out;
 }
 // The night: the van drives off with what is on it and pays (Build 252: as it all stood when it came, the evening before;
-// Build 260: only what sold at full price counts for the ladder). What fetched nothing is thrown away.
+// Build 796: all of it at Good or better counts for the ladder). What fetched nothing is thrown away.
 export function vanNight(state) {
   if (!state.van) return null; let shop = null; if (state.van.bed?.some(c => c.sold)) { const d = deliverBed(state, state.van.bed); state.van.bed = d.keep; shop = d; state.stats.bestVanNight = Math.max(state.stats.bestVanNight || 0, d.n); }   // Build 401: the shop's food orders, paid at their price
   const items = vanItems(state); if (!items.length) return shop?.n ? { total: shop.value, count: shop.count, lines: [], left: 0, shop: true } : null;

@@ -7,6 +7,7 @@ import { tileAt } from './world.js';
 import { addItem, removeFromSlot, itemKey, asPile } from './items.js';
 import { objTiles, machinePowered, storesFor, heldCount, pipeFed } from './sim.js';
 import { judgeBread, breadOf, flourOf, riseRate, mixTint, breadColours, noteBread, lead, flourItem, milkCups, eggsInDough } from './bakery.js';
+import { sugAdd, sugTake, sugFirst, named, giveSugar } from './sugar.js';   /* 796 */
 import { recipeOf, addPile, ensureKitchen, partsOf, cutQuick, choppedItem, ingItem, judge, noteDish, potColours, labelOf, leadOf, judgeSoup, soupTick, soupColours, croutonOk, bite, biteOf, meatRefusal, topsOf } from './kitchen.js';
 import { isSpoiled, isFrozen, isPoor } from './cold.js';
 import { packetOf } from './dairy.js';   // Build 396
@@ -26,9 +27,9 @@ const PACK_BOX = { jar: 'jars', breadbag: 'bags', tub: 'tubs', piebox: 'pieboxes
 export const dishOf = g => g?.kind === 'butter' ? 'butter' : g?.dish;   // Build 396: a block of butter is packed like a dish, in paper
 const at = (state, x, y, kind) => { const o = tileAt(state.world, x, y)?.obj; return o && (kind ? o.kind === kind : FACTORY.includes(o.kind)) ? o : null; };
 // out of the chests on its line: up to n of a kind. Looked for at most every few minutes
-export function fromStores(state, x, y, kind, n, ok = () => true) {
+export function fromStores(state, x, y, kind, n, ok = () => true, note = null) {
   if (n <= 0) return 0; let got = 0;
-  for (const ch of storesFor(state, x, y)) for (let i = 0; i < ch.slots.length && got < n; i++) { const it = ch.slots[i]; if (it?.kind !== kind || !ok(it)) continue; const k = Math.min(n - got, it.qty); removeFromSlot(ch, i, k); got += k; }
+  for (const ch of storesFor(state, x, y)) for (let i = 0; i < ch.slots.length && got < n; i++) { const it = ch.slots[i]; if (it?.kind !== kind || !ok(it)) continue; const k = Math.min(n - got, it.qty); if (note) note(it, k); removeFromSlot(ch, i, k); got += k; }
   return got;
 }
 // Build 794 (Cillian: 'the chest is eating my jars'): which kitchen machines help themselves from this chest, and what each has of it now
@@ -38,9 +39,9 @@ export function takersOf(state, chest) {
   for (const kind of ['packer', 'kettle', 'stockpot', 'mixer', 'vat', 'piefill']) for (const { x, y, t } of objTiles(state, kind)) if (storesFor(state, x, y).includes(chest)) out.push({ kind, has: Object.entries(BOXES).filter(([k]) => t.obj[k] > 0 && !(k === 'salt' && kind !== 'mixer')).map(([k, word]) => `${Math.floor(t.obj[k])} ${word}`) });
   return out;
 }
-function stock(state, x, y, o, key, kind, cap, ok) { if ((o[key] || 0) >= cap / 2 || (o.looked?.[key] ?? -99) > state.minutes - 5) return; o.looked = { ...(o.looked || {}), [key]: state.minutes }; o[key] = (o[key] || 0) + fromStores(state, x, y, kind, cap - (o[key] || 0), ok); }
+function stock(state, x, y, o, key, kind, cap, ok) { if ((o[key] || 0) >= cap / 2 || (o.looked?.[key] ?? -99) > state.minutes - 5) return; o.looked = { ...(o.looked || {}), [key]: state.minutes }; o[key] = (o[key] || 0) + fromStores(state, x, y, kind, cap - (o[key] || 0), ok, kind === 'sugar' ? (it, k) => sugAdd(o, 'boxSugs', it, k) : null); }
 // taking goods of one kind off a belt into a box on the machine
-function boxTake(o, key, kind, cap, load, ok = () => true) { let moved = 0; for (let i = 0; i < load.length;) { const it = load[i], room = cap - (o[key] || 0); if (it.g?.kind !== kind || !ok(it.g) || room <= 0) { i++; continue; } const k = Math.min(room, it.qty); o[key] = (o[key] || 0) + k; it.qty -= k; moved += k; if (!it.qty) load.splice(i, 1); else i++; } return moved; }
+function boxTake(o, key, kind, cap, load, ok = () => true) { let moved = 0; for (let i = 0; i < load.length;) { const it = load[i], room = cap - (o[key] || 0); if (it.g?.kind !== kind || !ok(it.g) || room <= 0) { i++; continue; } const k = Math.min(room, it.qty); o[key] = (o[key] || 0) + k; if (kind === 'sugar') sugAdd(o, 'boxSugs', it.g, k); it.qty -= k; moved += k; if (!it.qty) load.splice(i, 1); else i++; } return moved; }
 const wait = msg => ({ k: 'wait', msg }), stop = msg => ({ k: 'stop', msg });
 export const needOf = o => o?.need || null;
 function push(o, pile) { o.out = o.out || []; const key = itemKey(pile.g), have = o.out.find(p => p.g && itemKey(p.g) === key && p.g.kind !== 'tray'); if (have) have.qty += pile.qty; else o.out.push(pile); }
@@ -78,13 +79,13 @@ export function setFactory(state, x, y, key, v) { const o = at(state, x, y), L =
 export const setKettle = setFactory;
 export const kettleHeat = o => K().heats[kettleSet(o).heat];
 // the batch as it will be: what is in the pot now, the sugar and the timing it is set to
-export const kettleJudge = (state, o) => { const s = kettleSet(o); return judge(state, { dish: 'jam', pot: o.pot || [], sugar: o.done > 0 ? o.sugar || 0 : s.sugar * Math.min(1, sum(o.pot) / Math.max(1, cropsWanted(o))), done: Math.max(o.done || 0, s.until), slowShare: o.allMins ? (o.slowMins || 0) / o.allMins : s.heat === 1 ? 1 : 0 }); };
+export const kettleJudge = (state, o) => { const s = kettleSet(o); return judge(state, { dish: 'jam', pot: o.pot || [], sugar: o.done > 0 ? o.sugar || 0 : s.sugar * Math.min(1, sum(o.pot) / Math.max(1, cropsWanted(o))), sugs: o.done > 0 ? o.sugs : o.boxSugs, done: Math.max(o.done || 0, s.until), slowShare: o.allMins ? (o.slowMins || 0) / o.allMins : s.heat === 1 ? 1 : 0 }); };
 // Build 793: a whole batch as it is set now, of what is in the pot (or, with an amount for each belt, of what each brings). What
 // is cooking keeps the crops and sugar it went in with, so the settings are judged on the next one
 export function kettleNext(state, x, y) {
   const o = at(state, x, y, 'kettle'), s = kettleSet(o), n = sum(o.pot), want = cropsWanted(o); let pot = n ? o.pot.map(p => ({ ...p, qty: p.qty * want / n })) : [];
   if (sideSum(o) > 0) { const by = [0, 1, 2, 3].filter(j => s['s' + j] > 0).map(j => [beltCrop(state, x, y, j), s['s' + j]]); if (by.every(([c]) => c)) pot = by.map(([species, qty]) => { const had = (o.pot || []).find(p => p.species === species); return { ...(had || { species, q: 0 }), qty }; }); }
-  return judge(state, { dish: 'jam', pot, sugar: s.sugar, done: s.until, slowShare: s.heat === 1 ? 1 : 0 });
+  return judge(state, { dish: 'jam', pot, sugar: s.sugar, sugs: o.boxSugs, done: s.until, slowShare: s.heat === 1 ? 1 : 0 });
 }
 // an ingredient as a belt brings it: a crop, or chopped (off a chopper); null for anything else
 // Build 355: or a cut of chicken: breasts and legs for the soup kettle, the mixer and the pie filler, bones for the soup kettle only, never jam
@@ -101,12 +102,12 @@ function kettleTick(state, x, y, o, dt) {
     if (heldCount(o.out) >= K().kettle.out) return stop('Its way out is full: lay a belt leading away, or take the jam');
     { const m = shortOf(o); if (m) return wait('Waiting for ' + m); }
     if ((o.sugarBox || 0) < S.sugar) return stop(`Not enough sugar: it wants ${S.sugar}, it has ${o.sugarBox || 0}. Put some in a chest on its power line, or belt it in`);
-    o.sugarBox = (o.sugarBox || 0) - S.sugar; o.sugar = S.sugar; o.slowMins = 0; o.allMins = 0;
+    o.sugarBox = (o.sugarBox || 0) - S.sugar; o.sugar = S.sugar; o.sugs = named(sugTake(o, 'boxSugs', S.sugar)); if (!o.sugs.length) delete o.sugs; o.slowMins = 0; o.allMins = 0;
   }
   o.done = Math.min(100, (o.done || 0) + kettleHeat(o).rate * cutQuick(o.pot) * dt); o.allMins += dt; if (S.heat === 1) o.slowMins += dt;
   if (o.done >= S.until) {
     o.done = S.until; const J = kettleJudge(state, o), colours = potColours(state, o.pot), tops = topsOf(state, o.pot); noteDish(state, J, J.jars, colours, leadOf(o.pot).map(it => it.species), { crops: partsOf(o.pot), sugar: o.sugar || 0, heat: S.heat, until: S.until }, tops, true);
-    push(o, goodsPile({ kind: 'loose', ...bite(J), dish: 'jam', name: J.name, grade: J.grade, each: J.each, raw: J.jars ? Math.round(J.raw / J.jars * 100) / 100 : 0, colours, tops }, J.jars)); o.last = { name: J.name, grade: J.grade, jars: J.jars, each: J.each }; o.pot = []; o.got = {}; o.sugar = 0; o.done = 0; o.slowMins = 0; o.allMins = 0;
+    push(o, goodsPile({ kind: 'loose', ...bite(J), dish: 'jam', name: J.name, grade: J.grade, each: J.each, raw: J.jars ? Math.round(J.raw / J.jars * 100) / 100 : 0, colours, tops }, J.jars)); o.last = { name: J.name, grade: J.grade, jars: J.jars, each: J.each }; o.pot = []; o.got = {}; o.sugar = 0; delete o.sugs; o.done = 0; o.slowMins = 0; o.allMins = 0;
   }
   return null;
 }
@@ -132,7 +133,7 @@ export const mixerShape = o => o?.shape || 'loaf';
 export function setMixerShape(state, x, y, shape) { const o = at(state, x, y, 'mixer'); if (!o || !['loaf', 'rolls', 'flat', 'pastry'].includes(shape)) return fail(''); delete o.like; o.shape = shape; return { ok: true, msg: '' }; }
 const soakOf = (state, flour) => { const n = sum(flour); return n ? flour.reduce((a, f) => a + flourOf(state, state.species[f.species])[1] * f.qty, 0) / n : 0; };
 // the dough as it is set: the water it takes follows the flour that came
-export const mixerDough = (state, o) => { const S = factorySet(o), flour = o.flour || [], shape = mixerShape(o), B = breadOf({ shape }), mid = (B.water[0] + B.water[1]) / 2; return { shape, flour: flour.map(f => ({ ...f })), extra: (o.extra || []).map(e => ({ ...e })), water: Math.max(0, Math.round(sum(flour) * soakOf(state, flour) * mid * S.wet) / 100 - milkCups(o.extra) - eggsInDough(o.extra) * K().egg.cup),   /* Build 362: milk in it stands for water (Build 395: and an egg for half a cup) */ salt: S.salt, yeast: shape === 'pastry' ? 0 : S.yeast, sugar: S.sugar }; };   // Build 296: pastry takes no yeast
+export const mixerDough = (state, o) => { const S = factorySet(o), flour = o.flour || [], shape = mixerShape(o), B = breadOf({ shape }), mid = (B.water[0] + B.water[1]) / 2; return { shape, flour: flour.map(f => ({ ...f })), extra: (o.extra || []).map(e => ({ ...e })), water: Math.max(0, Math.round(sum(flour) * soakOf(state, flour) * mid * S.wet) / 100 - milkCups(o.extra) - eggsInDough(o.extra) * K().egg.cup),   /* Build 362: milk in it stands for water (Build 395: and an egg for half a cup) */ salt: S.salt, yeast: shape === 'pastry' ? 0 : S.yeast, sugar: S.sugar, ...(S.sugar && o.boxSugs ? { sugs: named(sugFirst(o.boxSugs, S.sugar)) } : {}) }; };   // Build 296: pastry takes no yeast
 // the batch as it would be, full: what has come in so far, at the same proportions (for the panel, Build 261)
 export const mixerPreview = (state, o) => { const M = K().mixer, n = sum(o.flour), e = sum(o.extra), want = cropsWanted(o); if (!n) return mixerDough(state, o); const up = (list, k) => (list || []).map(p => ({ ...p, qty: p.qty * k })); return mixerDough(state, { ...o, flour: up(o.flour, M.flour / n), extra: e && e < want ? up(o.extra, want / e) : o.extra }); };
 const pileAdd = (list, species, q, n) => { const h = list.find(p => p.species === species && (p.q || 0) === q); if (h) h.qty += n; else list.push({ species, q, qty: n }); };
@@ -151,7 +152,7 @@ function mixerTick(state, x, y, o, dt) {
     if (!pipeFed(state, x, y)) return stop('No water: run pipe from the well under it');
   }
   o.prog = (o.prog || 0) + dt; if (o.prog < M.minutes) return null;
-  const d = mixerDough(state, o); o.salt -= S.salt || 0; o.yeast -= S.yeast || 0; o.sugarBox -= S.sugar || 0; for (const k of ['salt', 'yeast', 'sugarBox']) o[k] = Math.max(0, o[k] || 0); state.water = state.water || { pours: 0 }; state.water.pours += d.water;
+  const d = mixerDough(state, o); o.salt -= S.salt || 0; o.yeast -= S.yeast || 0; o.sugarBox -= S.sugar || 0; sugTake(o, 'boxSugs', S.sugar || 0); for (const k of ['salt', 'yeast', 'sugarBox']) o[k] = Math.max(0, o[k] || 0); state.water = state.water || { pours: 0 }; state.water.pours += d.water;
   Object.assign(d, { knead: 100, proof: 0, riseMins: 0 }); const J = judgeBread(state, d); o.last = { name: J.name }; push(o, goodsPile({ kind: 'tray', name: J.name, dough: d, tint: mixTint(state, d.flour) }, 1)); o.flour = []; o.extra = []; o.got = {}; o.prog = 0; return null;
 }
 // ---------- the proofer ----------
@@ -190,7 +191,7 @@ function tunnelTick(state, x, y, o, dt) {
 function vatTick(state, x, y, o, dt) {
   const V = K().vat; stock(state, x, y, o, 'sugarBox', 'sugar', V.sugarBox); if (!(o.yeast > 0)) return stop('Nothing growing in it: start it with a few spoons of yeast from a crock');
   o.out = o.out || []; const spare = Math.floor(o.yeast - V.keep + 1e-6); if (spare > 0 && heldCount(o.out) < 24) { const n = Math.min(spare, 24 - heldCount(o.out)); push(o, goodsPile({ kind: 'yeast' }, n)); o.yeast -= n; }
-  if (o.yeast >= V.cap) return stop('Full of yeast: lay a belt leading away, or take some'); if (!(o.food > 0)) { if (!(o.sugarBox > 0)) return stop('No sugar: put some in a chest on its power line, or belt it in'); if (!pipeFed(state, x, y)) return stop('No water: run pipe from the well under it'); o.sugarBox--; o.food = V.perSugar; state.water = state.water || { pours: 0 }; state.water.pours += V.cups; }
+  if (o.yeast >= V.cap) return stop('Full of yeast: lay a belt leading away, or take some'); if (!(o.food > 0)) { if (!(o.sugarBox > 0)) return stop('No sugar: put some in a chest on its power line, or belt it in'); if (!pipeFed(state, x, y)) return stop('No water: run pipe from the well under it'); o.sugarBox--; sugTake(o, 'boxSugs', 1); o.food = V.perSugar; state.water = state.water || { pours: 0 }; state.water.pours += V.cups; }
   const g = Math.min(o.food, o.yeast * V.grow * dt / 60, V.cap - o.yeast); o.yeast += g; o.food -= g; return null;
 }
 // ---------- the chopper ----------
@@ -258,8 +259,8 @@ function piefillTick(state, x, y, o, dt) {
   const want = Math.min(cropsWanted(o), piesOf(o.trays[0].dough) * K().pie.fill); if (pieUnits(o) < want) { const m = shortOf(o); return wait(`Waiting for the filling: ${pieUnits(o)} of ${want}${m && sideSum(o) ? ' · ' + m : ''}`); }
   if ((o.sugarBox || 0) < S.sugar) return stop(`Not enough sugar: it wants ${S.sugar}, it has ${o.sugarBox || 0}. Put some in a chest on its power line, or belt it in`);
   o.prog = (o.prog || 0) + dt; if (o.prog < C.mins) return null;
-  const { restMins, ...tray } = o.trays.shift(), pie = { fill: o.pot, jam: o.jam || [], sugar: S.sugar, lid: LID_ORDER[S.lid] || 'vented' }; pie.hue = (pie.fill.length ? potColours(state, pie.fill)[0] : pie.jam[0]?.colours?.[0]) || null;
-  const d = { ...tray.dough, pie }, J = judgePie(state, d); o.sugarBox -= S.sugar; push(o, goodsPile({ kind: 'tray', name: J.name, dough: d, tint: tray.tint }, 1)); o.last = { name: J.name, grade: J.grade, jars: J.pies, each: J.each };
+  const { restMins, ...tray } = o.trays.shift(), pie = { fill: o.pot, jam: o.jam || [], sugar: S.sugar, ...(S.sugar && o.boxSugs ? { sugs: named(sugFirst(o.boxSugs, S.sugar)) } : {}), lid: LID_ORDER[S.lid] || 'vented' }; pie.hue = (pie.fill.length ? potColours(state, pie.fill)[0] : pie.jam[0]?.colours?.[0]) || null;
+  const d = { ...tray.dough, pie }, J = judgePie(state, d); o.sugarBox -= S.sugar; sugTake(o, 'boxSugs', S.sugar); push(o, goodsPile({ kind: 'tray', name: J.name, dough: d, tint: tray.tint }, 1)); o.last = { name: J.name, grade: J.grade, jars: J.pies, each: J.each };
   o.pot = []; o.jam = []; o.got = {}; o.prog = 0; return null;
 }
 const TICK = { piefill: piefillTick, chopper: chopperTick, kettle: kettleTick, packer: packerTick, mixer: mixerTick, proofer: prooferTick, tunnel: tunnelTick, vat: vatTick, stockpot: stockpotTick };
@@ -313,6 +314,6 @@ export function emptyFactory(state, x, y) {
   if (o.eggBox?.length) o.eggBox = back(o.eggBox, p => ({ kind: 'egg', species: p.species, q: p.q || 0, qty: p.qty }));   // Build 395
   if (o.flour?.length) o.flour = back(o.flour, p => flourItem(state, p)); if (o.extra?.length) o.extra = back(o.extra, p => ingItem(state, p)); if (o.jam?.length) o.jam = back(o.jam, p => ({ ...p }));   // Build 296: jam in a pie filler
   if (o.trays?.length) o.trays = o.trays.filter(g => { if (g.dough.baked > 0 || addItem(state.inventory, { ...g, qty: 1 })) return true; n++; return false; });
-  for (const [key, kind] of [['sugarBox', 'sugar'], ['jars', 'jar'], ['bags', 'breadbag'], ['tubs', 'tub'], ['pieboxes', 'piebox'], ['papers', 'bpaper'], ['salt', 'salt'], ['saltBox', 'salt'], ...(o.kind === 'mixer' ? [['yeast', 'yeast']] : [])]) if (o[key]) { const left = addItem(state.inventory, { kind, qty: o[key] }); n += o[key] - left; o[key] = left; }
+  for (const [key, kind] of [['sugarBox', 'sugar'], ['jars', 'jar'], ['bags', 'breadbag'], ['tubs', 'tub'], ['pieboxes', 'piebox'], ['papers', 'bpaper'], ['salt', 'salt'], ['saltBox', 'salt'], ...(o.kind === 'mixer' ? [['yeast', 'yeast']] : [])]) if (o[key]) { if (kind === 'sugar') { n += giveSugar(state, o, key, 'boxSugs'); continue; } const left = addItem(state.inventory, { kind, qty: o[key] }); n += o[key] - left; o[key] = left; }
   return n ? { ok: true, msg: '', float: `+${n} back` } : fail('Nothing to take back');
 }

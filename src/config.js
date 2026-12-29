@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 795,
+  build: 796,
   emoteMs: 2200,   // Build 310: how long an emote's bubble stays over the head                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 56, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks. Build 613 (Cillian: more land, not cheaper land): 8 rows more to the south, two rows of plots (CHUNK_RANGE in world.js); an older save gets the rows put in above the cave's (migrate)
@@ -405,7 +405,7 @@ export const CONFIG = {
     van: { tiers: [{ name: 'Small van', slots: 4 }, { name: 'Medium van', slots: 8, price: 3000 }, { name: 'Large van', slots: 12, price: 7000 }] },
     heats: [{ name: 'Off', rate: 0, power: 0 }, { name: 'Low', rate: 0.8, power: 1 }, { name: 'Medium', rate: 1.6, power: 2 }, { name: 'High', rate: 3.2, power: 4 }], window: [70, 86], best: 78,
     // Build 245: sugar (a spoon per unit; `sweet` is how far one per crop lifts the sweetness; `worth` what one adds to a dish), the set (a jam is set between setBand), the sugar works
-    sugar: { sweet: 0.8, worth: 1, grams: 15 }, setBand: [0.4, 0.8], sugarworks: { price: 1200, holds: 24, perHour: 6, perSugar: 4, out: 99, power: 2 },
+    sugar: { sweet: 0.8, worth: 1, grams: 15, heat: 2, star: 0.01 }, setBand: [0.4, 0.8], sugarworks: { price: 1200, holds: 24, perHour: 6, perSugar: 4, out: 99, power: 2 },
     // Build 248: the bakery. The mill; the crock (yeast: fruit, presses, cups of water, how long it ferments; then `start` spoons that grow by `grow` an hour on sugar, `perSugar` each, up to `cap`, `keep` always left in); the bowl; the oven
     egg: { inDough: 0.04, brioche: 0.03, pastry: 0.03, wash: 0.04, cup: 0.5 },   // Build 394: eggs in the kitchen: what an egg in a dough lifts its score by (with butter as well, a brioche crumb, more), in pastry; an egg wash before the oven; an egg is half a cup of liquid in a dough
     churn: { price: 900, holds: 12, per: 3, mins: 60, out: 24, power: 1, mult: 1.3, flaky: 0.06, rich: 0.05 }, bpaper: { pack: 12, price: 6 },   // Build 363: the butter churn: `per` bottles a block every `mins`, the block worth `mult` × that milk; butter in pastry lifts a pie by `flaky`, in a loaf by `rich`; butter paper
@@ -433,7 +433,7 @@ export const CONFIG = {
     meat: { soften: { breast: 1, leg: 0.75, bones: 0.5, mince: 1.2, beefbones: 0.5 }, dry: 1.9, stock: 2, marrowCream: 0.6, pink: 0.5, share: [0.08, 0.5] },   // Build 607: mince and marrow bones too; marrow's share of the pot times `marrowCream` counts as milk for creaminess. Build 355: chicken in the kitchen: how fast each cut cooks through in soup (as chunks), past `dry` a breast goes stringy, bones give `stock` times the richness, still pink takes `pink` off the balance; a soup with `share` of chicken is a chicken soup
     soup: { perTub: 2, water: 36, pour: 3, mults: [0.8, 1.5, 3.5, 5, 7], excellent: 0.95, lumpy: 0.3, depth: [0.82, 4], pairs: 0.3, fruit: [0.08, 1.6], flower: [0.05, 2.5], soak: [0.12, 0.3, 0.55], soften: 1 / 64, speed: [0.35, 1, 1.6, 2.6], raw: 0.6, mush: [0, 2.2, 1.8, 0], boil: [0, 0.02, 0.06, 0.15], dry: 0.3, rich: [0.9, 1.7], deepRich: 1.4, deepMins: 180, deep: 0.08, hearty: 0.06, crouton: { tubs: 2, mult: 0.5 } }, tubs: { pack: 12, price: 5 }, blender: { price: 150 },
     book: { keep: 12, log: 30, recent: 8 }, excellent: { score: 0.95, stars: 1 / 3 }, jamMults: [0.8, 1.5, 2, 3, 4], machineRest: 0.75,   // Build 261: recipes you can keep for the machines, and how many others the book remembers
-    // Build 612 (Cillian): mastery. What you have sold of a dish (the ladder's count: Good or better, at full price; ice cream, the tubs
+    // Build 612 (Cillian): mastery. What you have sold of a dish (the ladder's count: Good or better; ice cream, the tubs
     // its truck and store sold) earns a standing multiplier on every one made from then on: tiny at the first tier, more further up; never lost
     mastery: { tiers: [500, 2000, 5000, 10000], mults: [1.05, 1.1, 1.2, 1.3] },
     copyGrowth: 1.5, ladder: [

@@ -1,4 +1,5 @@
 // Browser glue: input, camera, the render loop and the world drawing. Rules live in sim.js.
+import { hoverTile } from './hover.js';   // Build 796
 import { outNow, titleOf, standPic, isGood, pawnOpen } from './dealer.js';   // Build 763
 import { realCanvas } from './render/offer.js';
 import { goodSmall } from './render/goodsmall.js';   // Build 774
@@ -920,6 +921,7 @@ export class Game {
     const Sg = B.sign; if (s.truck && parcels) out.push({ kind: 'sign', near: null, rect: [Sg.x * 16 - 10, (Sg.y + 1) * 16 - 22, 36, 12], label: `Collect ${parcels === 1 ? 'the parcel' : parcels + ' parcels'}` }); else out.push({ kind: 'sign', near: null, rect: [Sg.x * 16 - 10, (Sg.y + 1) * 16 - 22, 36, 12], label: s.orders.length ? `Catalogue  (${s.orders.length} ordered)` : this.flag ? 'Catalogue  (new: you can afford something)' : 'Catalogue' });
     return out;
   }
+  hoverTile() { const s = this.state; return s.market?.at || S.inCave(s) ? [this.mouse.tx, this.mouse.ty] : hoverTile(s, this.hit, this.mouse.tx, this.mouse.ty); }   // Build 796
   // What the mouse is over: an object, a ripe crop, or nothing.
   hitTest() {
     if (!this.mouse.inside) return null;
@@ -1335,6 +1337,11 @@ export class Game {
     if (t.tilled) { const under = t.pipe && t.line ? ' Pipe and line run under it.' : t.pipe ? ` Pipe runs under it${S.pipeFed(this.state, x, y) ? `, ${S.headAt(this.state, x, y)} of the flow left` : ', dry'}.` : t.line ? ` Line runs under it${S.linePowered(this.state, x, y) ? '' : ', dead'}.` : '';
       if (t.cover) return { title: 'Covered bed', sub: `A fleece over it: frost, hail and storm wind pass it by, rain and sprinklers still water it. ${t.crop && !t.crop.dead ? (sp => sp ? ` Growing at ${Math.round(S.weatherGrowth(this.state, sp.genome, true) * 100)}% speed today (${Math.round(S.weatherGrowth(this.state, sp.genome, false) * 100)}% without the cover).${S.weatherGrowth(this.state, sp.genome, false) > S.weatherGrowth(this.state, sp.genome, true) ? ' Fine weather: it grows faster uncovered.' : ''}` : '')(this.state.species[t.crop.speciesId]) : ''} The hoe takes the cover off.${under}` };
       return { title: 'Tilled soil', sub: ((S.moistureOf(t) > CONFIG.soil.soggyAbove ? 'Waterlogged. Turn it with the hoe to drain.' : t.crop?.dead ? 'Clear it with the hoe.' : t.crop ? '' : 'Ready for a seed. The hoe flattens it back to grass.') + under).trim() }; }
+    // Build 796 (Cillian: the stable read as grass): the two big houses' own cards, and no thing standing on a tile ever reads as the grass under it
+    if (t.obj?.kind === 'stable') { const o = t.obj, n = o.horses.length, HR = CONFIG.horses; return { title: 'Stable', sub: `${n} / ${HR.perStable} horses${n ? `: ${o.horses.map(h => S.horseName(this.state, h)).join(', ')}` : ': they come from the catalogue'}. Trough ${S.stableTroughIn(o)} / ${HR.troughHolds}.`, help: `Each horse eats ${HR.eats} grain a night. Click with grain to fill the trough, E to open it, hold to pick it up.` }; }
+    if (t.obj?.kind === 'barn') { const o = t.obj, n = o.herd.length, CW = CONFIG.cows, m = S.milkIn(o); return { title: o.big ? 'Big barn' : 'Barn', sub: `${n} / ${CW.perBarn} cattle${n ? '' : ': they come from the catalogue'}. Trough ${S.troughIn(o)} / ${CW.troughHolds}.${m ? ` ${m} ${m === 1 ? 'bottle' : 'bottles'} of milk to take.` : ''}`, help: `Each cow eats ${CW.eats} grain a night. Click with grain to fill the trough, with empty hands to take the milk, E to open it, hold to pick it up.` }; }
+    if (t.obj) return { title: t.obj.kind === 'presents' ? 'Presents' : itemName({ ...t.obj }, this.state.species) || 'Something set here', sub: '' };
+    if (t.path && CONFIG.deco.paths[t.path]) return { title: CONFIG.deco.paths[t.path].name, sub: 'The hoe lifts it.' };
     if (S.inYard(this.state, x, y) && !isOwnedFarmland(this.state.world, x, y)) return { title: 'The yard', sub: 'No beds here. Picture stands, machines and buildings can go on it.' };   // Build 777
     return { title: 'Grass', sub: 'Hoe it to make a bed.' };
   }
@@ -1614,7 +1621,7 @@ export class Game {
     this.hotbarHover = hbSlot;
     if (this.mouse.inside && !this.ui.openPanel && hbSlot >= 0 && s.inventory.slots[hbSlot] && !this.drag?.moved) this.ui.hoverItem(s.inventory.slots[hbSlot], this.mouse.x, this.mouse.y);
     else if (this.mouse.inside && !this.ui.openPanel && hbSlot < 0 && this.overHud()) { const R = this.overHud(); if (R.title) this.ui.hoverNote(R.title, R.text, this.mouse.x, this.mouse.y, R.good); else this.ui.hideHover(); }   // Build 369: the HUD sits over the farm: never the tile under it
-    else if (this.mouse.inside && !this.ui.openPanel && hbSlot < 0 && !this.stairs && !this.trip) { try { this.ui.hover(s.market?.at || S.inCave(s) ? { t: 'away' } : tileAt(s.world, this.mouse.tx, this.mouse.ty), this.mouse.tx, this.mouse.ty, this.mouse.x, this.mouse.y); } catch (e) { this.fault(e, 'hover'); this.ui.hideHover(); } }
+    else if (this.mouse.inside && !this.ui.openPanel && hbSlot < 0 && !this.stairs && !this.trip) { try { const at = this.hoverTile(); if (!at) this.ui.hideHover(); else this.ui.hover(s.market?.at || S.inCave(s) ? { t: 'away' } : tileAt(s.world, at[0], at[1]), at[0], at[1], this.mouse.x, this.mouse.y); } catch (e) { this.fault(e, 'hover'); this.ui.hideHover(); } }
     else if (!this.ui.panelHover) this.ui.hideHover();   // Build 152: away from the farm there are no farm tiles under the cursor; Build 284: this else was swallowed by the comment since Build 152
   }
   // what a co-op guest's farmer does this frame, on the host, as them (asGuest has swapped them in)

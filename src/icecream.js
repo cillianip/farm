@@ -2,6 +2,7 @@
 // sugar and fruit: a tub takes a bottle of milk, a sugar and `fruitG` grams of fruit (by weight, so a melon goes a long way
 // and it takes a handful of cherries). Churn it and stop it in the green: too soon it is icy, too late grainy. Out come tubs
 // named for the fruit, frozen; out of a freezer they melt within the day. They sell at the ice cream truck at the market.
+import { sugAdd, sugTake, sugarRaw, giveSugar } from './sugar.js';   /* 796 */
 import { masteryMult, masteryTier } from './ladder.js';   /* Build 612: mastery */
 import { CONFIG } from './config.js';
 import { tileAt } from './world.js';
@@ -29,7 +30,7 @@ export function icePut(state, x, y, slotIndex) {
   if (icePhase(o) !== 'fill') return fail('Not while it churns');
   if (it?.kind === 'milk') { if (isSpoiled(it, state.minutes)) return fail('It has gone off: that is for the compost'); const room = H - iceMilk(o); if (room <= 0) return fail(`It holds ${H} bottles`);
     const k = Math.min(room, it.qty); o.milk = o.milk || []; const h = o.milk.find(m => m.species === it.species && (m.q || 0) === (it.q || 0)); if (h) h.qty += k; else o.milk.push({ species: it.species, q: it.q || 0, qty: k }); removeFromSlot(state.inventory, slotIndex, k); return { ok: true, msg: '', float: `+${k} milk` }; }
-  if (it?.kind === 'sugar') { const room = H - (o.sugar || 0); if (room <= 0) return fail(`Sugar for ${H} tubs is plenty`); const k = Math.min(room, it.qty); o.sugar = (o.sugar || 0) + k; removeFromSlot(state.inventory, slotIndex, k); return { ok: true, msg: '', float: `+${k} sugar` }; }
+  if (it?.kind === 'sugar') { const room = H - (o.sugar || 0); if (room <= 0) return fail(`Sugar for ${H} tubs is plenty`); const k = Math.min(room, it.qty); o.sugar = (o.sugar || 0) + k; sugAdd(o, 'sugs', it, k); removeFromSlot(state.inventory, slotIndex, k); return { ok: true, msg: '', float: `+${k} sugar` }; }
   if (it?.kind === 'crop') { const g = gramsOf(state, it.species), want = H * Q().fruitG - iceFruitG(o); if (want <= 0) return fail(`Fruit for ${H} tubs is plenty`);
     const k = Math.min(it.qty, Math.max(1, Math.ceil(want / g))); o.fruit = o.fruit || []; const h = o.fruit.find(f => f.species === it.species && (f.q || 0) === (it.q || 0)); if (h) h.qty += k; else o.fruit.push({ species: it.species, q: it.q || 0, g, qty: k }); removeFromSlot(state.inventory, slotIndex, k);
     return { ok: true, msg: '', float: `+${k} ${state.species[it.species]?.name || 'fruit'}` }; }
@@ -68,12 +69,12 @@ const take = (list, n) => { const out = []; while (n > 0 && list.length) { const
 const takeFruit = (list, grams) => { const out = []; while (grams > 0.5 && list.length) { const e = list[0], k = Math.min(e.qty, Math.ceil(grams / e.g)); out.push({ ...e, qty: k }); e.qty -= k; grams -= k * e.g; if (!e.qty) list.shift(); } return out; };
 export function iceStop(state, x, y, auto = false) {
   const o = machineAt(state, x, y); if (!o || o.phase !== 'churn') return fail(''); const tex = iceTexture(state, o), grade = auto ? 1 : iceGrade(tex), n = iceBatch(o);
-  const milk = take(o.milk, n), fruit = takeFruit(o.fruit, n * Q().fruitG); o.sugar -= n; delete o.from; o.phase = 'fill';
+  const milk = take(o.milk, n), fruit = takeFruit(o.fruit, n * Q().fruitG); const zW = sugarRaw(state, o.sugs, n) / n; sugTake(o, 'sugs', n); o.sugar -= n; delete o.from; o.phase = 'fill';
   const lead = [...fruit].sort((a, b) => b.qty * b.g - a.qty * a.g)[0], fruitG = fruit.reduce((a, f) => a + f.qty * f.g, 0) || 1;
   const mW = milk.reduce((a, m) => a + salePrice(state, { kind: 'milk', species: m.species, q: m.q, made: state.minutes }) * m.qty, 0) / n;
   const fW = fruit.reduce((a, f) => a + salePrice(state, { species: f.species, q: f.q || 0 }) * f.qty, 0) / n, flav = fruit.reduce((a, f) => a + flavourOf(state, f.species) * f.qty * f.g, 0) / fruitG;
-  const each = tubPrice(mW + CONFIG.kitchen.sugar.worth + fW, grade, flav, richOf(mW));
-  o.out = o.out || []; o.out.push({ name: iceName(state, fruit), grade, each, raw: r2(mW + CONFIG.kitchen.sugar.worth + fW), species: lead?.species, q: 0, colours: [iceColour(state, fruit)], qty: n });   /* Build 546: the colour by share */
+  const each = tubPrice(mW + zW + fW, grade, flav, richOf(mW));
+  o.out = o.out || []; o.out.push({ name: iceName(state, fruit), grade, each, raw: r2(mW + zW + fW), species: lead?.species, q: 0, colours: [iceColour(state, fruit)], qty: n });   /* Build 546: the colour by share */
   return { ok: true, msg: auto ? 'Churned too long: grainy' : grade >= 4 ? `Smooth: ${n} ${n === 1 ? 'tub' : 'tubs'}` : `${textureWord(tex)[0].toUpperCase() + textureWord(tex).slice(1)}: ${n} ${n === 1 ? 'tub' : 'tubs'}` };
 }
 // left churning it runs on and goes grainy
@@ -85,7 +86,7 @@ export function iceEmpty(state, x, y) {
   const o = machineAt(state, x, y); if (!o) return fail(''); if (!inReach(state, x, y)) return fail('Too far'); if (icePhase(o) !== 'fill') return fail('Not while it churns');
   let got = 0, stuck = false; const give = (it, dec) => { const left = addItem(state.inventory, it); got += it.qty - left; if (left) { dec(left); stuck = true; } else dec(0); };
   for (const m of [...(o.milk || [])]) give({ kind: 'milk', species: m.species, q: m.q || 0, qty: m.qty, made: state.minutes }, left => { if (left) m.qty = left; else o.milk.splice(o.milk.indexOf(m), 1); });
-  if (o.sugar) give({ kind: 'sugar', qty: o.sugar }, left => { o.sugar = left; });
+  if (o.sugar) { got += giveSugar(state, o, 'sugar', 'sugs'); if (o.sugar) stuck = true; }
   for (const f of [...(o.fruit || [])]) give({ kind: 'crop', species: f.species, q: f.q || 0, qty: f.qty }, left => { if (left) f.qty = left; else o.fruit.splice(o.fruit.indexOf(f), 1); });
   return got ? { ok: true, msg: stuck ? 'Pockets full: the rest stays in' : '', float: `${got} back` } : fail(stuck ? 'Pockets full' : 'Nothing in it');
 }

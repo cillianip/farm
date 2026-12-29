@@ -279,11 +279,11 @@ export function sugarWorksSprite(fill = 0, sack = 0, on = false) {
 // a bag of sugar (16×16): white crystals heaped in a paper bag
 // Build 603: the raw goods at 24 pixels, to the dishes' rules (Cillian: the detailed things at 24, the rest stay 16).
 // Sugar: a sealed white paper bag, the top folded over, the farm's label, a few grains spilt at its foot
-export function sugarIcon() {
-  return sprite('sugar2', 24, 24, P => {
+export function sugarIcon(c = null) {   /* 796: the band under the label in its root's colour */
+  return sprite('sugar2' + (c ? ckey(c) : ''), 24, 24, P => {
     P.rect(5, 8, 14, 13, '#f1ece0'); P.rect(5, 8, 1, 13, '#fdfbf6'); P.rect(17, 9, 2, 12, '#cfc4ad'); P.rect(18, 9, 1, 12, '#bfb49c'); P.rect(6, 20, 12, 1, '#cfc4ad');   // the bag, lit left, shaded right
     P.rect(7, 5, 10, 1, '#e4dccb'); P.rect(6, 6, 12, 1, '#e4dccb'); P.rect(5, 7, 14, 2, '#dcd3bf'); P.rect(7, 5, 10, 1, '#f5f0e6'); P.rect(5, 8, 14, 1, '#b8ad94');   // the top folded over, its crease
-    LABEL(P, 7, 12); P.rect(5, 17, 12, 2, '#9ec0dc'); P.rect(5, 17, 1, 2, '#b8d4ea');   // the label, a blue band under it (so it is not the flour sack at 2x)
+    LABEL(P, 7, 12); P.rect(5, 17, 12, 2, c ? tint(c) : '#9ec0dc'); P.rect(5, 17, 1, 2, c ? tint(c, 0.1) : '#b8d4ea');   // the label, a blue band under it (so it is not the flour sack at 2x)
   }, 'own');
 }
 // ---------- the bakery (Build 248) ----------
@@ -1032,7 +1032,7 @@ export function kitchenIcon(it) {
     case 'tub': return tubSprite(null);   // Build 262
     case 'blender': return blenderIcon();   // Build 266
     case 'kfloor': return kfloorTile(1);
-    case 'sugar': return sugarIcon();
+    case 'sugar': return sugarIcon(it.tint);
     case 'sugarworks': return square('sugarworks', sugarWorksSprite(true, true));
     case 'stove': return square('stove', stoveSprite(0));
     case 'dispatch': return square('dispatch', dispatchSprite([[350, 0.7, 0.45], [230, 0.55, 0.4], [10, 0.7, 0.45]]));
