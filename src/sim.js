@@ -1,5 +1,6 @@
 // The rules of the game: time, growth, actions, the crate and the cart, sleep, breeding, compost. Pure JS, testable in Node.
-import { artNight } from './dealer.js';   // Build 763
+import { artNight } from './dealer.js';
+import { forumNight } from './forum.js';   // Build 763
 import { CONFIG } from './config.js';
 import { makeRng, randomSeed, hashString } from './rng.js';
 import { WH_RACKS, WH_DOCKS, isStoreRow } from './world.js';   // Build 421: the model farm's warehouse
@@ -332,6 +333,7 @@ export function migrate(state) {
   if ((state.build || 0) < 445) { const P = CONFIG.butcher.bands[CONFIG.butcher.bands.length - 1].meals, seen = new Set(), walk = v => { if (!v || typeof v !== 'object' || seen.has(v)) return; seen.add(v); if (Array.isArray(v)) { v.forEach(walk); return; } if (v.kind === 'coop' && Array.isArray(v.hens)) v.hens.forEach(b => { if ((b.meals || 0) > P && b.past == null) b.past = b.meals - P; }); if (v.kind === 'bcrate' && Array.isArray(v.birds)) v.birds.forEach(b => { if ((b.meals || 0) > P && b.past == null) b.past = b.meals - P; }); for (const k in v) if (v[k] && typeof v[k] === 'object') walk(v[k]); };   // Build 445: a bird past plump from before climbs only on the meals it eats from now (Build 444 counted them all)
     walk(state.world?.tiles); walk(state.inventory); walk(state.barrow); (state.carriedBirds?.birds || []).forEach(b => { if ((b.meals || 0) > P && b.past == null) b.past = b.meals - P; }); }
   if ((state.build || 0) < 440 && state.cave?.open) for (let k = 0; k < (state.cave.rooms || 0); k++) openJoin(state, k);   // Build 440: the pillars between rooms cut away
+  if ((state.build || 0) < 790 && !state.forum) state.forum = { marks: [], from: Math.floor((state.minutes || 0) / 1440) + 1 };   // Build 790: henforum starts talking the day you come back
   if ((state.build || 0) < 463) for (const sp of Object.values(state.species || {})) { const g = sp.genome; if (g && (g.spice || 0) >= 0.5 && !(g.corm >= 0.5)) { g.corm = 1; const f = makeSpecies(g); sp.rarity = f.rarity; sp.tier = f.tier; sp.value = f.value; sp.seedPrice = f.seedPrice; } }   // Build 463: saffron (and its spiced children) grows from a corm now, and sells for more
   if ((state.build || 0) < 474) { const F = state.forklift; if (F?.thing?.kind === 'cattle' && F.thing.b && !F.thing.bs) { F.thing.bs = [F.thing.b]; delete F.thing.b; } if (state.world?.tiles) for (const { t } of barnTiles(state)) for (const b of t.obj.herd || []) delete b.butcher; }   // Build 474: cattle on the forks as a list; the lorry is gone, a beast marked for it stays
   if ((state.build || 0) < 467 && state.world?.tiles) for (const { x, y, t } of barnTiles(state)) if (!t.obj.big) { growBarn(state, x, y); state.beltRev = (state.beltRev || 0) + 1; }   // Build 467: barns grow to four tiles where there is grass for it
@@ -3382,6 +3384,7 @@ export function sleep(state, opts = {}) {
   if (report.loan?.paid) report.lines.push(`The bank took ${formatMoney(report.loan.taken)} of the night's sales: the loan is paid off.`);
   else if (report.loan?.late) report.lines.push(`The loan is overdue: ${report.loan.taken ? `the bank took ${formatMoney(report.loan.taken)}, a quarter of the night's sales, and` : 'the bank'} added ${formatMoney(report.loan.interest)} interest. ${formatMoney(report.loan.owed)} still owed.`);
   else if (report.loan?.interest != null) report.lines.push(`The bank added ${formatMoney(report.loan.interest)} interest: ${formatMoney(report.loan.owed)} owed. Pay back at the Bank in the Exchange.`);
+  forumNight(state);   // Build 790
   for (const t of artNight(state)) note('town', t);   // Build 763: a fake you sold, found out
   { const said = crewNight(state); if (said) { report.crew = said; note('farm', said); } }   // Build 307: the crew's night
   // breeder

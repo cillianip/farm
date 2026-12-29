@@ -1,5 +1,9 @@
 // Build 760: what people say on henforum.com. Each thread: the board it is on, its title, posts as [name, words]; `about` a
 // painter it is about (a link under it). Some of the art ones are right: they give away what a painter always does.
+import * as A from './art.js';
+import { CONFIG } from './config.js';
+import { hashString } from './rng.js';
+import { known } from './known.js';
 export const THREADS = [
   { board: 'off-topic', about: 'quill', title: 'is my quill real??', posts: [['big_bantam', 'it says 63/50 on it. is that good'], ['maureen_h', 'There were only ever fifty of each, love.'], ['big_bantam', 'so mine is extra rare'], ['maureen_h', 'No.']] },
   { board: 'off-topic', about: 'varga', title: 'boat painting, blue sail', posts: [['coopdeville', 'Got this for $400. Signed TV and everything. Blue sail, very calm.'], ['old_ted', 'He never painted a blue one. Red, always red.'], ['coopdeville', 'Maybe it is a rare blue one'], ['old_ted', 'Maybe you have $400 less.']] },
@@ -21,3 +25,95 @@ export const THREADS = [
   { board: 'hens', title: 'Duck. Is this allowed', posts: [['coopdeville', 'A duck has moved in. The hens seem fine with it.'], ['maureen_h', 'Who pays the rent?'], ['coopdeville', 'Not the duck.']] },
   { board: 'hens', title: 'she laid an egg on my hat', posts: [['neat_freak', 'I was wearing the hat.'], ['featherbrain', 'Then it is her hat now.']] },
 ];
+
+// ---------- Build 790: henforum lives (Cillian: is it set, or does it change?) ----------
+// The threads above were there before you came. One of MORE is posted every few days, in an order of this farm's own; people
+// also talk about what happens: the art news, the weather, a new season, a picture you sold, how many know you. Replies come in
+// over the days after. Everything is worked out from the day, so nobody has to be told; only what the farm did not write down
+// before (`state.forum.marks`: the road shut, a number passed) is noted at night.
+
+export const MORE = [
+  { board: 'hens', title: 'what do they do at night', posts: [['nightlight', 'I went out with a torch to see. They were all asleep.'], ['maureen_h', 'What did you think they did?'], ['nightlight', 'I do not know. Cards?']] },
+  { board: 'hens', title: 'cockerel has opinions about 4am', posts: [['lane_end', 'He is very proud of it.'], ['old_ted', 'He thinks he makes the sun come up. Do not tell him.'], ['lane_end', 'I told him. He did it louder.']] },
+  { board: 'hens', title: 'naming hens after family', posts: [['dotty', 'My sister has asked me to rename Susan.'], ['maureen_h', 'The hen or the sister?'], ['dotty', 'She did not say.']] },
+  { board: 'hens', title: 'egg shaped wrong', posts: [['neat_freak', 'This one is almost round. Do I send it back?'], ['featherbrain', 'Back to where?'], ['neat_freak', 'I had not thought that far.']] },
+  { board: 'hens', title: 'they have learned the sound of the gate', posts: [['coopdeville', 'Nine hens running at me. Every time. For grain.'], ['old_ted', 'That is love, that is.'], ['coopdeville', 'It is grain.'], ['old_ted', 'Same thing to a hen.']] },
+  { board: 'hens', title: 'my hen won a staring contest', posts: [['big_bantam', 'against me. and then against my dad'], ['maureen_h', 'They only have to do one eye at a time.'], ['big_bantam', 'that is cheating']] },
+  { board: 'hens', title: 'UPDATE: the duck', posts: [['coopdeville', 'The duck has invited another duck.'], ['maureen_h', 'I did say. Rent.'], ['old_ted', 'Two is a pond.']] },
+  { board: 'hens', title: 'bath day', posts: [['featherbrain', 'Do hens need a bath?'], ['old_ted', 'They have theirs in the dirt.'], ['featherbrain', 'I have bought a tiny towel though.'], ['dotty', 'Post a picture of the towel.']] },
+  { board: 'hens', title: 'one of mine only walks backwards', posts: [['nightlight', 'Since Tuesday.'], ['maureen_h', 'Has she seen something?'], ['nightlight', 'If she has, she is still looking at it.']] },
+  { board: 'hens', title: 'who taught them to knock', posts: [['lane_end', 'Tap tap tap on the back door at breakfast.'], ['dotty', 'Do you answer it?'], ['lane_end', 'It would be rude not to.']] },
+  { board: 'growing', title: 'wet the bed first', posts: [['old_ted', 'Thirty years I have said it. Water the bed, THEN plant. Not after.'], ['big_bantam', 'is this about gardening'], ['old_ted', 'It is always about gardening.']] },
+  { board: 'growing', title: 'barrow full, road twice as long', posts: [['lane_end', 'It is an hour to market with nothing in it. With the barrow full I could have grown the carrots on the way.'], ['maureen_h', 'Take less.'], ['lane_end', 'Then I have to go twice.'], ['maureen_h', 'Get a horse.']] },
+  { board: 'growing', title: 'hiccups AGAIN', posts: [['big_bantam', 'ate two carrots one after the other. hiccups all the way down the row'], ['maureen_h', 'Then do not gulp them.'], ['big_bantam', 'they were good carrots']] },
+  { board: 'growing', title: 'crossing things that should not be crossed', posts: [['featherbrain', 'I put a pumpkin and a pepper on the bench last night. What have I done?'], ['old_ted', 'You will find out in the morning.'], ['featherbrain', 'It is orange and it is angry.']] },
+  { board: 'growing', title: 'garlic lunch, lonely afternoon', posts: [['coopdeville', 'Raw garlic. Everyone keeps stepping away from me.'], ['neat_freak', 'I can smell this post.']] },
+  { board: 'growing', title: 'spanner over my pipe', posts: [['neat_freak', 'A pipe burst. I fixed it with my own hands. There was mud on them.'], ['old_ted', 'Good for you.'], ['neat_freak', 'I have washed them four times.']] },
+  { board: 'growing', title: 'talking to plants', posts: [['nightlight', 'I say good night to the tomatoes. Does it help them?'], ['maureen_h', 'No.'], ['old_ted', 'Helps you, though.']] },
+  { board: 'growing', title: 'weeds: friend or foe', posts: [['dotty', 'This one has a lovely little flower on it.'], ['old_ted', 'FOE.']] },
+  { board: 'off-topic', title: 'person in front bought all the eggs', posts: [['dotty', 'At the market. All of them. Looked straight at me.'], ['maureen_h', 'You have hens, Dotty.'], ['dotty', 'That is not the point.']] },
+  { board: 'off-topic', title: 'lost: one glove', posts: [['lane_end', 'Left hand, green, somewhere between the farm and the fountain.'], ['nightlight', 'I found a right one.'], ['lane_end', 'How right?'], ['nightlight', 'Very.']] },
+  { board: 'off-topic', title: 'the fountain ate my coin', posts: [['big_bantam', 'i made a wish and nothing'], ['maureen_h', 'What did you wish for?'], ['big_bantam', 'my coin back']] },
+  { board: 'off-topic', title: 'my horse came last', posts: [['featherbrain', 'She stopped to look at a butterfly.'], ['old_ted', 'Was it a good butterfly?'], ['featherbrain', 'It was, to be fair.']] },
+  { board: 'off-topic', title: 'who keeps ringing the bank', posts: [['coopdeville', 'They say somebody rings every day to ask if it is still open.'], ['neat_freak', 'I like to be sure.']] },
+  { board: 'off-topic', title: 'bus was early', posts: [['nightlight', 'Two minutes early. I did not know what to do.'], ['maureen_h', 'Did you catch it?'], ['nightlight', 'No, I stood there and disagreed with it.']] },
+  { board: 'off-topic', title: 'soup too hot', posts: [['neat_freak', 'How long do you wait?'], ['big_bantam', 'wait??'], ['maureen_h', 'This is why you get hiccups.']] },
+  { board: 'off-topic', title: 'is anybody else\'s clock ticking louder', posts: [['nightlight', 'Bought it off a market stall. It was quieter in the shop.'], ['old_ted', 'It has settled in.'], ['dotty', 'At least it is going. Mine was sold to me asleep.']] },
+];
+// what people say about the news. $S a painter's surname, $P more than one of theirs, $N the whole name, $T the picture
+const TALK = [
+  [/^A museum hangs/, [['whole room of $P', [['dotty', 'I went. It was very quiet in there.'], ['old_ted', 'Did you touch one?'], ['dotty', 'I am not allowed back.']]], ['museum day', [['nightlight', 'Go and see the $P if you can. I stood there so long a guard asked me if I was all right.'], ['maureen_h', 'Were you?'], ['nightlight', 'I had missed the bus.']]], ['$P are on the wall now', [['coopdeville', 'So now my $S is worth more?'], ['old_ted', 'For a while. Museums do that.'], ['coopdeville', 'I am going to hang it in a better room.']]]]],
+  [/pays a record price/, [['HOW much for a $S', [['big_bantam', 'i have never seen that many noughts'], ['maureen_h', 'Count them again, slowly.'], ['big_bantam', 'oh no there is another one']]], ['somebody has money', [['lane_end', 'A record, for a $S. And they left by the kitchen door.'], ['dotty', 'I would, too. Your family would be out front.']]], ['selling my $S today then', [['coopdeville', 'Record price yesterday. Mine goes out this morning.'], ['old_ted', 'So does everyone else\'s.'], ['coopdeville', 'I will get there early.']]]]],
+  [/^A film puts/, [['did anyone see the film', [['featherbrain', 'The one with the $S on the wall. What happened in it?'], ['nightlight', 'I do not know. I was looking at the wall.']]], ['the $S film', [['maureen_h', 'Two hours. Nobody in it owned a hen.'], ['old_ted', 'Unrealistic.']]], ['everybody wants a $S now', [['neat_freak', 'Three people have asked where mine is from.'], ['maureen_h', 'It will pass. It was only a film.']]]]],
+  [/^Three fake/, [['CHECK YOUR $P', [['old_ted', 'Three fakes in one auction. Turn yours over. Look at the label. Look it up.'], ['big_bantam', 'mine says made in a shed'], ['old_ted', 'There you are.']]], ['nervous about my $S', [['neat_freak', 'How do I know mine is real?'], ['maureen_h', 'Count the things the painter always does. Then see where it is signed.'], ['neat_freak', 'I have counted nine times.']]], ['fakes about', [['dotty', 'A very nice person at my door has a $S for sale. Cheap.'], ['maureen_h', 'Dotty. No.'], ['dotty', 'They had a hat on.'], ['maureen_h', 'DOTTY.']]]]],
+  [/^A big collection/, [['cheap $P, if you are quick', [['old_ted', 'So many sold on one day that the price fell over.'], ['coopdeville', 'So I should buy?'], ['old_ted', 'I did not say that. I am only saying I did.']]], ['who sells ALL their $P at once', [['featherbrain', 'Imagine the walls.'], ['nightlight', 'All those little nails.']]], ['price of a $S has dropped', [['lane_end', 'I bought mine last week. LAST WEEK.'], ['maureen_h', 'Then do not look until next month.']]]]],
+  [/^Have we had enough/, [['no we have NOT had enough of $P', [['dotty', 'That critic has never liked anything.'], ['maureen_h', 'They liked soup once.'], ['dotty', 'Only the bowl.']]], ['is $S finished', [['big_bantam', 'paper says people are bored of $P'], ['old_ted', 'The paper said that last year. Then it went up.'], ['big_bantam', 'so it will go up'], ['old_ted', 'I did not say that either.']]], ['taking my $S down?', [['neat_freak', 'If nobody likes them any more, do I have to?'], ['maureen_h', 'Do YOU like it?'], ['neat_freak', 'Yes.'], ['maureen_h', 'Then sit down.']]]]],
+  [/^A million people queue/, [['the queue for $T', [['lane_end', 'Four hours. It is about as big as a tea tray.'], ['maureen_h', 'Was it good?'], ['lane_end', 'I could see most of a hat.']]], ['I was in the queue', [['featherbrain', 'I did not know what it was for. I just joined it.'], ['old_ted', 'And?'], ['featherbrain', '$T. Very nice. I was hoping for buns.']]], ['selling sandwiches outside $T', [['coopdeville', 'Best day I have ever had.'], ['maureen_h', 'Did you go in?'], ['coopdeville', 'Into what?']]], ['$T, my review', [['big_bantam', 'five out of five. it was the right way up'], ['maureen_h', 'High praise.']]]]],
+  [/sells for a record price/, [['$T, sold', [['nightlight', 'Two people wanted it so much that neither would sit down.'], ['old_ted', 'I would have sat down.']]], ['who bought $T', [['dotty', 'Nobody is saying.'], ['big_bantam', 'it was me'], ['maureen_h', 'It was not you.'], ['big_bantam', 'it was not me']]]]],
+  [/^Experts ask/, [['is $T a fake then', [['featherbrain', 'The experts want a few weeks with it.'], ['maureen_h', 'I would like a few weeks with it.']]], ['worried about $T', [['nightlight', 'What if it is not real?'], ['old_ted', 'Then it is a very good not real one.']]]]],
+  [/is real after all/, [['TOLD you $T was real', [['old_ted', 'A thumbprint in the corner. I said so.'], ['maureen_h', 'You said it was a horse, Ted.']]], ['phew, $T', [['dotty', 'I had stopped sleeping.'], ['neat_freak', 'I had stopped dusting.']]]]],
+  [/was painted by a pupil/, [['poor $T', [['nightlight', 'It is the same picture it was last week.'], ['maureen_h', 'Tell that to whoever paid for it.']]]]],
+  [/has died$/, [['$N', [['nightlight', 'I have put a lamp in the window.'], ['old_ted', 'A good long shelf of work, though.'], ['dotty', 'I am not selling mine. I do not care what they offer.'], ['maureen_h', 'They will offer, too. The telephone has not stopped.']]], ['sad news about $N', [['featherbrain', 'I always meant to write to them.'], ['maureen_h', 'What would you have said?'], ['featherbrain', 'Just thank you for the one in the hall.']]]]],
+  [/is ill and has stopped/, [['get well soon $N', [['dotty', 'I am sending eggs.'], ['old_ted', 'Send soup.'], ['dotty', 'I am sending egg soup.']]]]],
+  [/is well and painting/, [['$N is better!', [['dotty', 'It was the eggs.'], ['maureen_h', 'It was not the eggs, Dotty.']]]]],
+];
+const WX = {
+  gale: [['road shut, trees everywhere', [['lane_end', 'There is an oak where the track was.'], ['old_ted', 'Stay in. Mend something.'], ['lane_end', 'The roof is on that list now.']]], ['my hat has gone', [['big_bantam', 'the wind took it. it was going north'], ['maureen_h', 'Mine came down in the hen run. Yours?'], ['big_bantam', 'is there an egg in it']]]],
+  blizzard: [['cannot find my gate', [['neat_freak', 'It is all white. Everything is white. It is quite tidy, really.'], ['old_ted', 'Leave a broom sticking up next time.']]], ['snowed in, day one', [['coopdeville', 'I have eaten all the jam.'], ['maureen_h', 'It is nine in the morning.']]]],
+  ice: [['the road is a mirror', [['featherbrain', 'I went to market and arrived back at my own door.'], ['old_ted', 'Quickest trip you have ever made.']]], ['fell over. four times', [['big_bantam', 'the hens saw'], ['maureen_h', 'They will never let you forget it.']]]],
+};
+const SEASON = [[['spring!', [['dotty', 'It is raining on everything and I love it.'], ['old_ted', 'Good growing weather. Get them in.']]], ['mud', [['neat_freak', 'It is spring and there is mud.'], ['maureen_h', 'Those are the same sentence.']]]],
+  [['too hot for hats', [['lane_end', 'Everything wants a drink. Including me.'], ['old_ted', 'Check your beds twice a day in summer.']]], ['the hens are lying down', [['nightlight', 'All of them. Wings out. Is it the heat?'], ['maureen_h', 'It is summer. You should try it.']]]],
+  [['leaves', [['neat_freak', 'I swept. There are more.'], ['old_ted', 'There will be, until there are not.']]], ['pumpkin size, be honest', [['big_bantam', 'mine is as big as my head'], ['maureen_h', 'So a small one.']]]],
+  [['cold hands thread', [['nightlight', 'Post here if your hands are cold.'], ['lane_end', 'cold'], ['dotty', 'Cold.'], ['big_bantam', 'i am holding a hen']]], ['nothing is growing', [['featherbrain', 'Have I broken it?'], ['old_ted', 'It is winter. It is only slower.']]]]];
+const KNOWN = { 150: [['anyone been to $F', [['dotty', 'New stall at the market. The carrots are honest.'], ['maureen_h', 'What does that mean?'], ['dotty', 'You will see.']]]], 500: [['$F, that stall by the computer', [['lane_end', 'There was a queue this morning. I joined it, naturally.'], ['old_ted', 'They will talk to you, too. Good stall.']]]], 2000: [['my cousin over the valley has heard of $F', [['featherbrain', 'She lives two buses away!'], ['maureen_h', 'What did she hear?'], ['featherbrain', 'Only the name. She was very impressed with it.']]]], 10000: [['$F was in the paper', [['old_ted', 'I remember when there was no queue.'], ['big_bantam', 'i was there before you'], ['old_ted', 'You were asking the way to the bus.']]]], 50000: [['met someone from the coast who only came for $F', [['nightlight', 'They asked me if I knew the farmer. I said yes.'], ['maureen_h', 'Do you?'], ['nightlight', 'I have nodded.']]]], 150000: [['is there anyone who does NOT know $F', [['coopdeville', 'Asked my gran. She has the tea towel.'], ['dotty', 'There is a tea towel??']]]] };
+const SOLD = [['somebody sold a $S at the market', [['featherbrain', '$F had it hanging on the stall. It went for $M.'], ['maureen_h', 'At a vegetable stall?'], ['featherbrain', 'Between the turnips.']]], ['I nearly bought that $S', [['coopdeville', 'Went home for my money. Gone. $M, they said.'], ['old_ted', 'Who from?'], ['coopdeville', '$F. I will take the money with me next time.']]], ['$F has an eye', [['old_ted', 'Another $S out of that stall. $M.'], ['dotty', 'I only went in for a leek.']]]];
+
+const u = k => (hashString(k) % 10000) / 10000, pick = (L, k) => L[Math.floor(u(k) * L.length)], EVERY = 3, SHOWS = 0.6, BACK = 90;
+export const farmName = state => state.forum?.name ? `${state.forum.name}'s farm` : 'the new farm';
+const gap = [0, 0, 1, 1, 2];
+// every thread there is by today, the latest talk first: { url, board, title, posts: [[name, words, day]], start, last, about }
+export function forumNow(state) {
+  const C = A.artWorld(state), day = C.day, sd = state.seed || 1, from = state.forum?.from ?? 1, out = [];
+  const add = (T, start, id, fill = t => t) => {
+    if (start > day) return; let d = start; const key = `${sd}:${id}`, posts = []; T.posts.forEach(([n, x], j) => { if (j) d += pick(gap, `${key}:${j}`); if (d <= day) posts.push([n, fill(x), d]); });
+    const title = fill(T.title); out.push({ board: T.board, title, posts, about: T.about, start, last: posts.at(-1)[2], url: `henforum.com/${T.board}/${A.slug(title)}${id[0] === 'o' ? '' : '-' + id}` });
+  };
+  THREADS.forEach((T, i) => add(T, from - 9 - Math.floor(u(`${sd}:old${i}`) * 40), 'o' + i));
+  MORE.map((T, i) => [u(`${sd}:more${i}`), T, i]).sort((a, b) => a[0] - b[0]).forEach(([, T, i], k) => add(T, from + 1 + k * EVERY, 'm' + i));
+  for (const n of A.artNews(state, { n: 120 })) {
+    if (n.up == null || n.d < Math.max(from - 6, day - BACK)) continue; const P = A.painter(n.id), t = TALK.find(([re]) => re.test(n.head)), big = /has died$|pupil/.test(n.head); if (!t || (!big && u(`${sd}:talk${n.n}`) > SHOWS)) continue;
+    const [title, posts] = pick(t[1], `${sd}:say${n.n}`), S = P.name.split(' ')[1], T = n.key ? A.pictureOf(state, n.key).name : ''; add({ board: 'off-topic', title, posts, about: n.id }, n.d + (u(`${sd}:late${n.n}`) < 0.5 ? 0 : 1), 'n' + n.n, x => x.replaceAll('$P', A.plural(P)).replaceAll(/\ba \$S/g, `${/^[AEIOU]/.test(S) ? 'an' : 'a'} ${S}`).replaceAll('$S', S).replaceAll('$N', P.name).replaceAll('$T', T));
+  }
+  const len = CONFIG.races.seasonDays; for (let k = Math.max(0, Math.floor((day - BACK) / len)); k * len + 1 <= day; k++) { const d = k * len + 1; if (d < from) continue; const [title, posts] = SEASON[k % 4][Math.floor(k / 4) % 2]; add({ board: 'growing', title, posts }, d, 's' + k); }
+  (state.forum?.marks || []).forEach(m => { const L = m.k === 'known' ? KNOWN[m.n] : WX[m.k]; if (!L) return; const [title, posts] = pick(L, `${sd}:mark${m.d}`), F = farmName(state); add({ board: 'off-topic', title, posts }, m.d, `w${m.d}${m.n || ''}`, x => x.replaceAll('$F', F)); });
+  (state.art?.log || []).forEach((q, i) => { if (q.seller !== A.YOU || q.struck || q.d < day - BACK || u(`${sd}:sold${i}`) > SHOWS) return; const [title, posts] = pick(SOLD, `${sd}:soldsay${i}`), P = A.painter(q.key.split(':')[0]), S = P.name.split(' ')[1]; add({ board: 'off-topic', title, posts, about: P.id }, q.d + 1, 'y' + i, x => x.replaceAll(/\ba \$S/g, `${/^[AEIOU]/.test(S) ? 'an' : 'a'} ${S}`).replaceAll('$S', S).replaceAll('$F', farmName(state)).replaceAll('$M', A.money(q.price))); });
+  return out.sort((a, b) => b.last - a.last || b.start - a.start);
+}
+// each night, on the host: what the forum will want to have noticed
+export function forumNight(state) {
+  const F = state.forum = state.forum || { marks: [], from: 1 }, d = Math.floor(state.minutes / 1440) + 1, n = known(state); F.name = state.player?.name || F.name || null;
+  if (state.weather?.closed && state.weather.day === d) F.marks.push({ d, k: state.weather.closed });
+  const steps = Object.keys(KNOWN).map(Number), at = Math.max(0, ...steps.filter(q => n >= q)); if (F.top == null) F.top = at; else if (at > F.top) { F.top = at; F.marks.push({ d, k: 'known', n: at }); }
+  F.marks = F.marks.slice(-30);
+}

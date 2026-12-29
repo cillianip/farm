@@ -4,7 +4,7 @@
 // data-form (what is typed goes on its end); <canvas data-art="key"> is painted by the computer (render/computer.js; a ! after the key: a clean one, no wear), and data-graph is a
 // price line you can point at. Everything here is made of text: nothing is loaded from anywhere.
 import * as A from './art.js';
-import { THREADS } from './forum.js';
+import { forumNow } from './forum.js';
 import { ranking } from './known.js';
 import * as O from './goods.js';
 
@@ -66,10 +66,10 @@ function oddOne(s, K) { const G = O.GROUPS[K.group], P = O.goodPrice(s, K.id), a
 
 // ---------- henforum.com ----------
 const hen = (s, body) => `<div class="w-hen"><header>${go('henforum.com', 'henforum', 'w-logo')}<span class="mu">for people with hens, and other people</span></header>${body}</div>`;
-const when = (s, t, i) => { const n = (today(s) + i * 5) % 23; return n ? `${n} ${n === 1 ? 'day' : 'days'} ago` : 'today'; }, threadUrl = t => `henforum.com/${t.board}/${A.slug(t.title)}`;
-const threadRows = (s, L) => `<table class="w-tab">${L.map(t => `<tr data-go="${threadUrl(t)}"><td><a>${esc(t.title)}</a></td><td class="mu">${esc(t.posts[0][0])}</td><td class="mu">${t.posts.length - 1} ${t.posts.length === 2 ? 'reply' : 'replies'}</td><td class="mu">${when(s, t, THREADS.indexOf(t))}</td></tr>`).join('')}</table>`;
-const board = (s, b) => hen(s, (b ? [b] : ['hens', 'off-topic']).map(k => `<h1>${go(`henforum.com/${k}`, k === 'hens' ? 'Hens' : 'Off topic')}</h1>${threadRows(s, THREADS.filter(t => t.board === k))}`).join(''));
-const thread = (s, t) => hen(s, `<p class="w-trail">${go('henforum.com', 'henforum')} / ${go(`henforum.com/${t.board}`, t.board === 'hens' ? 'Hens' : 'Off topic')}</p><h1>${esc(t.title)}</h1>${t.posts.map(([n, x]) => `<div class="w-post"><b>${esc(n)}</b><p>${esc(x)}</p></div>`).join('')}${t.about ? `<p>${go(`artnut.com/${t.about}`, `${esc(A.painter(t.about).name)} on artnut`)}</p>` : ''}`);
+const BOARDS = { hens: 'Hens', growing: 'Growing', 'off-topic': 'Off topic' };   // Build 790: threads come and go with the days (forum.js)
+const threadRows = (s, L) => `<table class="w-tab">${L.map(t => `<tr data-go="${t.url}"><td><a>${esc(t.title)}</a></td><td class="mu">${esc(t.posts[0][0])}</td><td class="mu">${t.posts.length - 1} ${t.posts.length === 2 ? 'reply' : 'replies'}</td><td class="mu">${ago(s, t.last)}</td></tr>`).join('')}</table>`;
+const board = (s, b) => { const L = forumNow(s); return hen(s, (b ? [b] : Object.keys(BOARDS)).map(k => { const T = L.filter(t => t.board === k); return `<h1>${go(`henforum.com/${k}`, BOARDS[k])}</h1>${threadRows(s, T.slice(0, b ? 60 : 6))}${!b && T.length > 6 ? `<p>${go(`henforum.com/${k}`, `All ${T.length} threads`)}</p>` : ''}`; }).join('')); };
+const thread = (s, t) => hen(s, `<p class="w-trail">${go('henforum.com', 'henforum')} / ${go(`henforum.com/${t.board}`, BOARDS[t.board])}</p><h1>${esc(t.title)}</h1>${t.posts.map(([n, x, d]) => `<div class="w-post"><b>${esc(n)}</b> <span class="mu">${ago(s, d)}</span><p>${esc(x)}</p></div>`).join('')}${t.about ? `<p>${go(`artnut.com/${t.about}`, `${esc(A.painter(t.about).name)} on artnut`)}</p>` : ''}`);
 
 // ---------- honk.com ----------
 const STOP = new Set(['a', 'an', 'the', 'of', 'by', 'is', 'my', 'no', 'number', 'in', 'on', 'for', 'to', 'and', 'how', 'much', 'what', 'print', 'painting', 'picture', 'art', 'who', 'owns']);
@@ -89,8 +89,8 @@ export function search(s, q, artOnly = false) {
   if (!artOnly) {
     for (const K of O.KINDS) { const G = O.GROUPS[K.group]; add({ url: `oddments.com/${K.id}`, title: `${K.name} on oddments`, text: `In order, by ${G.makes[1]}: ${$(A.nice(O.goodPrice(s, K.id)))} today.`, find: `${K.name} ${G.name} ${G.makes.slice(1).join(' ')} oddments`, boost: 6 }); }
     for (const n of A.artNews(s, { n: 40 })) add({ url: newsUrl(n), title: n.head, text: `${ago(s, n.d)}. ${n.body}`, find: `${n.head} ${A.painter(n.id).name} ticker news`, boost: Math.max(0, 3 - (today(s) - n.d) / 10) });
-    for (const t of THREADS) add({ url: threadUrl(t), title: t.title, text: t.posts[0][1], find: `${t.title} ${t.posts.map(p => p[1]).join(' ')} ${t.about ? A.painter(t.about).name : ''} forum`, boost: 1 });
-    for (const [url, title, text, find] of [['oddments.com', 'oddments: old things and their prices', 'What they usually go for, and which names are worth more.', 'oddments odd tools toys clocks watches jewellery old prices pawn'], ['artnut.com', 'artnut: every picture, every price', 'Painters, sales and who owns what.', 'artnut art painters painting pictures prices sales nut'], ['theticker.com', 'The Ticker', 'The news in the valley.', 'theticker ticker news valley paper'], ['theticker.com/prices', 'Art prices today', 'All eight painters, and how each moved.', 'prices price art today painters ticker'], ['theticker.com/farms', 'The best known farms', 'Who is growing and who is slipping.', 'farms farm best known hollow oak ticker'], ['henforum.com', 'henforum', 'For people with hens, and other people.', 'henforum hen hens forum chicken chickens eggs'], ['artnut.com/famous', 'Famous works', 'The ones everybody has heard of.', 'famous works masterpiece expensive']]) add({ url, title, text, find, boost: 8 });
+    for (const t of forumNow(s)) add({ url: t.url, title: t.title, text: t.posts[0][1], find: `${t.title} ${t.posts.map(p => p[1]).join(' ')} ${t.about ? A.painter(t.about).name : ''} forum`, boost: 1 });
+    for (const [url, title, text, find] of [['oddments.com', 'oddments: old things and their prices', 'What they usually go for, and which names are worth more.', 'oddments odd tools toys clocks watches jewellery old prices pawn'], ['artnut.com', 'artnut: every picture, every price', 'Painters, sales and who owns what.', 'artnut art painters painting pictures prices sales nut'], ['theticker.com', 'The Ticker', 'The news in the valley.', 'theticker ticker news valley paper'], ['theticker.com/prices', 'Art prices today', 'Every painter, and how each moved.', 'prices price art today painters ticker'], ['theticker.com/farms', 'The best known farms', 'Who is growing and who is slipping.', 'farms farm best known hollow oak ticker'], ['henforum.com', 'henforum', 'For people with hens, and other people.', 'henforum hen hens forum chicken chickens eggs'], ['artnut.com/famous', 'Famous works', 'The ones everybody has heard of.', 'famous works masterpiece expensive']]) add({ url, title, text, find, boost: 8 });
   }
   const seen = new Set(); return out.sort((a, b) => b.score - a.score).filter(r => !seen.has(r.url) && seen.add(r.url));
 }
@@ -116,7 +116,7 @@ export function page(s, url) {
   }
   if (P[0] === 'oddments.com') { const K = P[1] && O.kindOf(P[1]); return !P[1] ? out('oddments', oddHome(s)) : K ? out(K.name, oddOne(s, K)) : lost(); }
   if (P[0] === 'theticker.com') { if (!P[1] || (P[1] === 'arts' && !P[2])) return out('The Ticker', arts(s)); if (P[1] === 'prices') return out('Art prices', prices(s)); if (P[1] === 'farms') return out('Farms', farms(s)); const n = P[1] === 'arts' ? A.artWorld(s).news[+(P[2].match(/-(\d+)$/)?.[1]) - 1] : null; return n && newsUrl(n) === path ? out(n.head, article(s, n)) : lost(); }
-  if (P[0] === 'henforum.com') { if (!P[1]) return out('henforum', board(s)); if (!P[2]) return ['hens', 'off-topic'].includes(P[1]) ? out('henforum', board(s, P[1])) : lost(); const t = THREADS.find(t => threadUrl(t) === path); return t ? out(t.title, thread(s, t)) : lost(); }
+  if (P[0] === 'henforum.com') { if (!P[1]) return out('henforum', board(s)); if (!P[2]) return BOARDS[P[1]] ? out('henforum', board(s, P[1])) : lost(); const t = forumNow(s).find(t => t.url === path); return t ? out(t.title, thread(s, t)) : lost(); }
   return /[\s]/.test(u) || !/\./.test(u) ? page(s, `honk.com/search?q=${encodeURIComponent(u)}`) : lost();   // words in the address bar are a search
 }
 export const agoOf = ago;

@@ -6695,6 +6695,16 @@ await test('Build 618: a drying crop back off the rack; Feeder II pictured; the 
   assert.ok(ui.includes("item.id === 'feeder' || item.id === 'feeder2' ? feederIcon(item.id === 'feeder2' ? 1 : 0) :"), 'Feeder II pictured'); assert.ok(ui.includes('S.takeTray(s, rack, k)') && ui.includes('Click the tray to take the crop back, undried.'), 'the panel takes a tray back');
   assert.ok(g.includes("const cd = this.stairs && /^course/.test(this.stairs.dir);") && g.includes('ctx.rect(sx0 + 44 * u1, sy0 + 36 * u1, 24 * u1, 44 * u1);') && g.includes("'Drying: take it back'"), 'the stand\'s way in clips the walk-in; the rack\'s label');
 });
+await test('Build 790: henforum: new threads and replies as days pass, nothing said is unsaid, no placeholder left, no two addresses alike', async () => {
+  const F = await import('../src/forum.js'), K = await import('../src/known.js'), W = await import('../src/web.js'), A = await import('../src/art.js'), s = newFarm(5); (await import('../src/market.js')).ensureMarket(s); let was = null; const kinds = new Set(), titles = new Set(); s.player.name = 'Robin';
+  for (let d = 1; d <= 70; d++) { s.minutes = (d - 1) * 1440 + 600; s.weather = { day: d, closed: { 9: 'gale', 20: 'blizzard', 31: 'ice' }[d] || null }; if (d === 12) K.addKnown(s, 160); if (d === 40) K.addKnown(s, 2000); F.forumNight(s); const L = F.forumNow(s), by = new Map(L.map(t => [t.url, t])); assert.equal(by.size, L.length, 'one address each');
+    for (const t of L) { titles.add(t.title); kinds.add(t.url.match(/-([a-z])\d+$/)?.[1]); assert.ok(!/\$[A-Z]|undefined|NaN/.test(JSON.stringify([t.title, t.posts]).replace(/\$[\d,]+/g, '')), t.title); assert.ok(t.posts.every(p => p[2] <= d)); }
+    if (was) for (const [url, t] of was) { const n = by.get(url); if (n) assert.deepEqual(n.posts.slice(0, t.posts.length), t.posts, 'what was said stays said'); else assert.ok(t.start < d - 80, url + ' vanished'); } was = by; }
+  assert.ok(titles.size > 55, String(titles.size)); for (const k of ['m', 'n', 's', 'w']) assert.ok(kinds.has(k), k); assert.ok([...titles].some(t => /Robin's farm/.test(t)), 'they know you');
+  const b = newFarm(6); b.minutes = s.minutes; assert.notDeepEqual(F.forumNow(b).slice(0, 8).map(t => t.title), F.forumNow(s).slice(0, 8).map(t => t.title), 'each farm its own');
+  for (const u of ['henforum.com', 'henforum.com/growing', F.forumNow(s)[0].url]) assert.ok(!/w-none|undefined/.test(W.page(s, u).html), u); const t0 = performance.now(); for (let i = 0; i < 20; i++) F.forumNow(s); assert.ok(performance.now() - t0 < 1000, 'quick');
+  const old = JSON.parse(JSON.stringify(s)); old.build = 789; delete old.forum; const o = S.migrate ? S.migrate(old) || old : old; if (o.forum) assert.equal(o.forum.from, 70, 'an older farm starts from today');
+});
 await test('Build 789: whoever serves a caller has them, with no clock; crop offers hold while nobody is free and go to a friend who is', async () => {
   const M = await import('../src/market.js'), D = await import('../src/dealer.js'), s = newFarm(5); M.ensureMarket(s); const m = s.market, W = CONFIG.art.deal; m.at = true; m.open = true; m.folk = [0]; s.minutes = 9 * 60;
   const still = id => ({ id, x: 9, y: 6, phase: 'do', t: 0, spot: { mins: 5, ring: 1 }, plan: [], route: [], ri: 1, qty: 1, want: null }); m.artDay = { day: S.dayOf(s), n: 9, next: 1e9 };
