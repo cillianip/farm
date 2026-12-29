@@ -7686,6 +7686,9 @@ await test('Build 783: every hairstyle is a whole map from every side, with and 
   const mk = (w, h) => ({ width: w, height: h, getContext: () => ({ fillRect() {}, clearRect() {}, drawImage() {} }) }), was = globalThis.document; globalThis.document = { createElement: () => mk(0, 0) };
   try { for (let i = 0; i < SP.LOOK_PARTS.style.length; i++) for (const hat of [0, 4]) { const code = SP.lookCode({ style: i, hat, face: i % 4 }); for (const d of ['down', 'right', 'up', 'left']) { for (const p of ['idle', 'carry', 'bow1', 'bow2', 'doze', 'facepalm']) assert.ok(SP.farmerSprite(code, d, 1, p)); assert.ok(SP.farmerRest(code, 'sit', d)); } assert.ok(SP.farmerRest(code, 'lie', 'left')); } } finally { globalThis.document = was; }
 });
+await test('Build 785: on the podium everyone on a step is drawn after their horse', async () => {
+  const src = (await import('node:fs')).readFileSync(new URL('../src/render/podium.js', import.meta.url), 'utf8'), h = src.match(/drawn\.push\(\{ y: hy \+ (\d+)/), f = src.match(/drawn\.push\(\{ y: py \+ (\d+), \/\* 785/); assert.ok(h && f); assert.ok(-32 + +h[1] < +f[1]);   // hy is py - 32
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

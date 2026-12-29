@@ -28,7 +28,7 @@ export function drawPodium(ctx, vw, vh, t, c, name = 'farmer', look = null) {
     const hx = x - 24, hy = py - 32, fy = (onStep ? py - P.st.h : py) - PLAYER_H + 2, horseImg = horseSprite(P.horse, walking ? HF : 0, 'mare');   // the horse on the lawn behind the step; the handler climbs it
     drawn.push({ y: hy + 26, draw: () => img(horseImg, hx, hy) });
     const f = P.you ? fig('right', walking ? walkF : 0, holding ? 'wave' : 'idle') : villagerSprite(P.vil, 'right', walking ? walkF : 0);
-    drawn.push({ y: fy + PLAYER_H + 2, draw: () => { img(f, x - 8, fy); if (P.silks) R(x - 5, fy + 7, 6, 4, P.silks); if (holding) img(cupSprite(), x - 6, fy - 13 + Math.round(Math.sin(t * 3))); } });
+    drawn.push({ y: py + 1, /* 785: always before the horse: on the top step it hid whoever held the Cup */ draw: () => { img(f, x - 8, fy); if (P.silks) R(x - 5, fy + 7, 6, 4, P.silks); if (holding) img(cupSprite(), x - 6, fy - 13 + Math.round(Math.sin(t * 3))); } });
   }
   { const k = (t - 6.2) / 1.6, sx = ease(px0 + 110, px0 + 22, k), walking = k > 0 && k < 1, sv = villagerSprite(7, 'left', walking ? walkF : 0), fy = py - PLAYER_H + 2;   // the steward, with the Cup until it is handed over
     drawn.push({ y: py + 3, draw: () => { img(sv, sx - 8, fy); if (t < 8.4) { const hk = Math.max(0, Math.min(1, (t - 7.8) / 0.6)); img(cupSprite(), ease(sx - 15, px0 - 10, hk), ease(fy + 6, py - steps[1].h - PLAYER_H - 11, hk)); } } }); }
