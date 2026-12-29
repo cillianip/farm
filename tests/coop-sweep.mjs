@@ -219,6 +219,16 @@ await step('market road: the barrow comes with the guest', async () => {
   const b = JSON.parse(await hs(`const b = window.farm.state.barrow, p = ${C}.player; return JSON.stringify([b.at || 'farm', b.by, !!b.going, Math.hypot(b.x - p.x, b.y - p.y) < 2.5, window.__ghost]);`)), gb = await gs(`return window.farm.state.barrow?.at || 'farm';`);
   check('market road: the barrow comes with the guest', b[0] === 'market' && b[1] === 1 && !b[2] && b[3] && b[4] === 0 && gb === 'market' && road === '[["road",true]]', JSON.stringify([r0, road, b, gb]));
 });
+// Build 789: the guest deals with a caller; the host cannot butt in, and gets the crop shopper instead
+await step('one customer each', async () => {
+  const r = JSON.parse(await hs(`const D = await import('/src/dealer.js'), I = await import('/src/items.js'), g = window.farm, s = g.state, m = s.market; g.ui.closePanel(); m.open = true; m.artDay = { day: Math.floor(s.minutes / 1440) + 1, n: 9, next: 1e9 };
+    const still = id => ({ id, x: 9 + id - 9001, y: 6, dir: 'up', variant: 1, phase: 'do', t: 0, spot: { mins: 5, ring: 1 }, plan: [], route: [], ri: 1, qty: 1, want: null, lane: 0, bubble: null }); m.npcs = [still(9001), still(9002)]; m.caller = { ...D.makeGood(s, 'x'), npc: 9001, until: s.minutes + 90 };
+    const it = { kind: 'crop', species: Object.keys(s.species)[0], q: 0, qty: 5 }; m.counter.slots[0] = it; await new Promise(q => setTimeout(q, 700)); g.asGuest(${C}, () => g.ui.openOffer()); await new Promise(q => setTimeout(q, 700));
+    m.haggle = { npc: 9002, key: I.itemKey(it), qty: 1, tag: 2, top: 1.5, offer: 1, patience: 3, until: s.minutes + 90, rounds: 0, v: 1, line: 'x' }; await new Promise(q => setTimeout(q, 700)); g.ui.openOffer(); await new Promise(q => setTimeout(q, 200)); return JSON.stringify([m.caller?.by, g.ui.openPanel?.key || '', !!document.querySelector('#haggle-card .haggle-slider')]);`));
+  const q = JSON.parse(await gs(`return JSON.stringify([window.farm.ui.openPanel?.key || '', !!document.querySelector('#haggle-card')]);`)); if (process.env.OUT) { await G.shot('serve-g.png'); fs.copyFileSync(path.join(DIR, 'serve-g.png'), path.join(process.env.OUT, 'serve-g.png')); await H.shot('serve-h.png'); fs.copyFileSync(path.join(DIR, 'serve-h.png'), path.join(process.env.OUT, 'serve-h.png')); }
+  await gs(`window.farm.ui.artDo('no'); return 1;`); await sleep(700); const end = await hs(`const m = window.farm.state.market; window.farm.ui.haggleDo('refuse'); const r = !m.caller; m.npcs = []; m.counter.slots[0] = null; m.open = false; return r;`);
+  check('one customer each', r[0] === 1 && r[1] === '' && r[2] && q[0] === 'artoffer' && !q[1] && end === true, JSON.stringify([r, q, end]));
+});
 await step('pawnshop: listing a thing closes it', async () => {
   await hs(`const D = await import('/src/dealer.js'), s = window.farm.state; D.mine(s).push({ id: 9001, key: 'g:train:2:0:0', fake: null, paid: 70 }); window.farm.coop.dirty = true; window.farm.asGuest(${C}, () => window.farm.ui.openPictures()); return 1;`); await sleep(1200);
   const a = await gs(`const c = document.querySelector('.ao-card'); if (!c) return 'no card'; c.click(); await new Promise(q => setTimeout(q, 200)); const b = document.querySelector('[data-a="out"]'); if (!b) return 'no button'; b.click(); return 'ok';`); await sleep(1500);

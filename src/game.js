@@ -646,7 +646,7 @@ export class Game {
         if (best) best.open(); return;
       }
       if (this.state.icecream?.truck) { const K = MARKET.icetruck; near({ x: K.x, y: K.y, w: K.w, h: K.h + 1 }, () => this.interact({ kind: 'icetruck' })); }   // Build 545: E at the truck too
-      for (const st of Object.values(MARKET.stalls)) near({ x: st.x, y: st.y, w: st.w, h: 2 }, () => st.key === 'yours' ? (this.state.market.caller ? this.ui.openOffer() : this.ui.openStall()) : this.ui.openMerchant(st.key));
+      for (const st of Object.values(MARKET.stalls)) near({ x: st.x, y: st.y, w: st.w, h: 2 }, () => st.key === 'yours' ? (this.state.market.caller && !this.ui.notMine('caller') ? this.ui.openOffer() : this.ui.openStall()) : this.ui.openMerchant(st.key));
       M.stallsToday(this.state).forEach((d, i) => near({ x: d.x, y: d.y, w: 2, h: 2 }, () => this.ui.openMerchant('deco' + i)));   // Build 135: every stall sells
       near({ ...MARKET.store, w: 1, h: 1 }, () => this.ui.openChest(this.state.market.store));
       if (barrowHere(this.state)) { const b = this.state.barrow; near({ x: b.x, y: b.y, w: 1, h: 1 }, () => this.ui.openChest(b.slots)); }   // Build 331: the barrow you brought
@@ -1429,6 +1429,7 @@ export class Game {
       return;
     }
     if (this.coop?.visiting && !this.intro && !this.arrive) { if (this.trip) this.updateTrip(dt); document.getElementById('game')?.classList.toggle('walking', !!this.trip?.walk); this.moving = false; if (this.stairs) this.updateStairs(dt); else if (!this.ui.openPanel && !this.trip) this.movePlayer(dt); this.quirkTick(performance.now()); this.coop.guessTick(dt); this.footsteps(s, dt); this.followCam(s); this.hoverTick(s); this.updateLoops(dt); this.ui.haggleCard(); this.ui.renderGuide(); for (const f of this.floats) f.t += dt; this.floats = this.floats.filter(f => f.t < 2.2); this.tickSnow(dt); return; }   /* Build 738: a guest's snowballs fly */   // Build 279: a guest watches: no time of their own, the view on the host
+    if (s.market) { const L = this.coop?.role === 'host' ? this.coop.atMarket() : s.market.at ? [0] : []; if (JSON.stringify(L) !== JSON.stringify(s.market.folk || [])) s.market.folk = L; }   // Build 789: who is there to serve
     if (s.stats && !this.sleeping) s.stats.played = (s.stats.played || 0) + dt;   // Build 202: time on the farm, for the stats panel
     if (this.trip) this.updateTrip(dt);
     document.getElementById('game')?.classList.toggle('walking', !!this.trip?.walk);   // Build 289: no co-op line over the road
@@ -1585,10 +1586,10 @@ export class Game {
     if (B?.held) s.barrow = { ...B, held: false, busy: true }; else if (B && B.by === C.slot) B.held = true;
     const cel = CZ.ensureCellar(s), cel0 = {}; for (const k of CZ.OWN_TABLES) { cel0[k] = cel[k]; if (C.own.cellar?.[k] != null) cel[k] = C.own.cellar[k]; else delete cel[k]; }   // Build 291: their own games at the tables
     Object.assign(mk, C.place || { at: false, room: 'square', farmPos: null });   // Build 289: where they are, on the real market (its shoppers and stall are everyone's)
-    const ui = this.ui, snd = this.sound, guest0 = this.guest; if (!this.guest && !snd?.guestProxy) { this.coop.realUI = ui; this.coop.realSound = snd; } this.ui = C.ui; this.sound = C.sound; this.guest = C; s.actor = C.name || 'a friend';   // Build 470: who is doing it, for whose parcel is whose
+    const ui = this.ui, snd = this.sound, guest0 = this.guest; if (!this.guest && !snd?.guestProxy) { this.coop.realUI = ui; this.coop.realSound = snd; } this.ui = C.ui; this.sound = C.sound; this.guest = C; s.actor = C.name || 'a friend'; s.actorSlot = C.slot;   // Build 470: who is doing it, for whose parcel is whose
     try { fn(); } catch (e) { DIAG.logError(e, 'co-op guest'); }
     finally {
-      this.ui = ui; this.sound = snd; this.guest = guest0 || null; if (!this.guest) delete s.actor; else s.actor = this.guest.name || 'a friend';   /* Build 738: one inside another gives the outer back */
+      this.ui = ui; this.sound = snd; this.guest = guest0 || null; if (!this.guest) { delete s.actor; delete s.actorSlot; } else { s.actor = this.guest.name || 'a friend'; s.actorSlot = this.guest.slot; }   /* Build 738: one inside another gives the outer back */
       if (s.forklift !== F) s.forklift = F; else if (F) { if (F.mounted) { F.by = C.slot; F.mounted = false; } else if (F.by === C.slot) F.by = null; }   // got on, or got off
       if (s.barrow !== B) s.barrow = B; else if (B) { if (B.held) { B.by = C.slot; B.held = false; } else if (B.by === C.slot) B.by = null; }
       C.place = { at: mk.at, room: mk.room, farmPos: mk.farmPos }; Object.assign(mk, place0);
@@ -3469,12 +3470,14 @@ export class Game {
     const bs = F.thing.bs || [], kind = 'cattle'; for (let k = bs.length - 1; k >= 0; k--) ctx.drawImage(itemSprite({ kind, level: bs[k].look || 0, qty: 1 }, s.species), x + k * 2 * u, y - k * 3 * u, w, h);   // Build 477: horses too
   }
   pushBarrow(ctx, s, cx, cy, drawables) {
-    if (!barrowHere(s)) return;
-    if (s.barrow.held && s.barrow.dx == null) placeBarrow(s.barrow, s.player);   // just arrived with it: in your hands, the way you face
-      const b = s.barrow, u = CONFIG.scale, full = b.slots.slots.some(Boolean), face = b.face || 'right', side = face === 'left' || face === 'right', view = side ? 'side' : face;
+    // Build 789 (Cillian: a friend's barrow lagged behind them): theirs goes where their figure is this frame, not where the last copy of the farm had it
+    const P = s.barrow && !this.title && this.coop?.others().find(q => q.bar && q.place !== 'road'); if (!P && !barrowHere(s)) return;
+    if (!P && s.barrow.held && s.barrow.dx == null) placeBarrow(s.barrow, s.player);   // just arrived with it: in your hands, the way you face
+      const b = P && !this.coop.visiting ? { ...s.barrow } : s.barrow; if (P) placeBarrow(b, P);
+      const u = CONFIG.scale, full = b.slots.slots.some(Boolean), face = b.face || 'right', side = face === 'left' || face === 'right', view = side ? 'side' : face;
       if (b.dx == null) { b.dx = b.x + 0.5 - BARROW_W[view] / 32; b.dy = b.y + 1 - BARROW_H[view] / 16; }
-      const sortY = b.held ? s.player.y + (face === 'down' ? 0.001 : -0.001) : b.dy + (BARROW_H[view] - 3) / 16;
-      drawables.push({ y: sortY, draw: () => drawFacing(ctx, barrowViewSprite(view, !!b.held || b.by != null, full), Math.round(b.dx * T) - cx - u, Math.round(b.dy * T) - cy - u, (BARROW_W[view] + 2) * u, (BARROW_H[view] + 2) * u, face === 'left') });
+      const sortY = P ? P.y + (face === 'down' ? 0.001 : -0.001) : b.held ? s.player.y + (face === 'down' ? 0.001 : -0.001) : b.dy + (BARROW_H[view] - 3) / 16;
+      drawables.push({ y: sortY, draw: () => drawFacing(ctx, barrowViewSprite(view, !!P || !!b.held || b.by != null, full), Math.round(b.dx * T) - cx - u, Math.round(b.dy * T) - cy - u, (BARROW_W[view] + 2) * u, (BARROW_H[view] + 2) * u, face === 'left') });
   }
   // Build 333: inside the butcher's: the tiled floor, white walls, the price board, the cold room's door, the counter with
   // its glass case and the butcher behind it, a block with a cleaver in it at the back

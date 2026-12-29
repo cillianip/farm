@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 788,
+  build: 789,
   emoteMs: 2200,   // Build 310: how long an emote's bubble stays over the head                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 56, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks. Build 613 (Cillian: more land, not cheaper land): 8 rows more to the south, two rows of plots (CHUNK_RANGE in world.js); an older save gets the rows put in above the cave's (migrate)
@@ -225,7 +225,7 @@ export const CONFIG = {
   // share nobody has seen for years; `lost`: the chance of a fire a night; `death`: not before `after` days, about `mean` after
   // that, and how far the price goes up for good; `sizes` with their share of the usual price
   // Build 761: pictures brought to your stall: how many must know you for each painter, and how the sellers bargain. ask, floor: shares of its worth [neighbours, professionals, a fake]
-  art: { deal: { people: { abara: 500, quill: 500, holt: 1000, pask: 1000, marlow: 1000, okoro: 1000, wren: 2500, calloway: 5000, varga: 10000, marsh: 10000, fen: 25000, mori: 1000, vural: 5000, lund: 10000, voss: 10000, costa: 25000, bakker: 50000 }, famous: 50000, fameChance: 0.1, perDay: 3, first: [10, 30], gap: [60, 130], wait: 90, fake: 0.22, attic: 0.5, ask: [[0.75, 1.15], [0.95, 1.2]], floor: [[0.45, 0.75], [0.6, 0.82], [0.35, 0.6]], patience: [3, 4], give: [0.3, 0.55], insult: 0.5, rudePeople: 3, fair: 0.6, buyPeople: 0.25,
+  art: { deal: { people: { abara: 500, quill: 500, holt: 1000, pask: 1000, marlow: 1000, okoro: 1000, wren: 2500, calloway: 5000, varga: 10000, marsh: 10000, fen: 25000, mori: 1000, vural: 5000, lund: 10000, voss: 10000, costa: 25000, bakker: 50000 }, famous: 50000, fameChance: 0.1, perDay: 3, first: [10, 30], gap: [60, 130], wait: 180, after: 25, fake: 0.22, attic: 0.5, ask: [[0.75, 1.15], [0.95, 1.2]], floor: [[0.45, 0.75], [0.6, 0.82], [0.35, 0.6]], patience: [3, 4], give: [0.3, 0.55], insult: 0.5, rudePeople: 3, fair: 0.6, buyPeople: 0.25,
     // Build 763: selling them: how many can be out, buyers a day (one more at each of `more` people), what they would pay as a share of its worth, how far over that still gets an offer, their first offer; a fake sold is found out this often, `foundDays` later, and costs `foundPeople` of all who know you; `copy`: a fake sold honestly
     sell: { out: 3, perDay: 2, more: [2000, 10000, 50000], first: [15, 45], gap: [40, 90], top: [0.85, 1.2], reach: 1.25, open: [0.72, 0.9], insult: 1.5, people: 1, found: 0.7, foundOwned: 0.95, foundDays: [1, 3], foundPeople: 0.05, copy: 0.03 } },
     before: 180, fresh: 40, keep: 30, sales: [4, 8], sales2: [3, 6], swing: [0.87, 1.15], often: { pask: 1.6, marlow: 1.4, okoro: 1.2, abara: 3, quill: 2, holt: 1.2, wren: 1.1, calloway: 1, marsh: 0.8, varga: 0.6, fen: 0.4, mori: 1.2, vural: 1.1, lund: 1, voss: 0.8, costa: 0.7, bakker: 0.4 }, worn: 0.45, unknown: 0.12, lost: 0.006,

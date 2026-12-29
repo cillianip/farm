@@ -6695,6 +6695,18 @@ await test('Build 618: a drying crop back off the rack; Feeder II pictured; the 
   assert.ok(ui.includes("item.id === 'feeder' || item.id === 'feeder2' ? feederIcon(item.id === 'feeder2' ? 1 : 0) :"), 'Feeder II pictured'); assert.ok(ui.includes('S.takeTray(s, rack, k)') && ui.includes('Click the tray to take the crop back, undried.'), 'the panel takes a tray back');
   assert.ok(g.includes("const cd = this.stairs && /^course/.test(this.stairs.dir);") && g.includes('ctx.rect(sx0 + 44 * u1, sy0 + 36 * u1, 24 * u1, 44 * u1);') && g.includes("'Drying: take it back'"), 'the stand\'s way in clips the walk-in; the rack\'s label');
 });
+await test('Build 789: whoever serves a caller has them, with no clock; crop offers hold while nobody is free and go to a friend who is', async () => {
+  const M = await import('../src/market.js'), D = await import('../src/dealer.js'), s = newFarm(5); M.ensureMarket(s); const m = s.market, W = CONFIG.art.deal; m.at = true; m.open = true; m.folk = [0]; s.minutes = 9 * 60;
+  const still = id => ({ id, x: 9, y: 6, phase: 'do', t: 0, spot: { mins: 5, ring: 1 }, plan: [], route: [], ri: 1, qty: 1, want: null }); m.artDay = { day: S.dayOf(s), n: 9, next: 1e9 };
+  const call = () => { m.npcs = [still(1), still(2)]; m.caller = { ...D.makeGood(s, 'x'), npc: 1, until: s.minutes + W.wait }; }, go = n => { for (let i = 0; i < n; i++) { s.minutes += 5; M.marketTick(s, 5); } };
+  call(); go(W.wait / 5 + 1); assert.equal(m.caller, null, 'nobody spoke to them: they go');
+  s.minutes = 9 * 60; call(); D.stay(s); assert.equal(m.caller.by, 0); assert.ok(!M.someoneFree(s));
+  const it = { kind: 'crop', species: Object.keys(s.species)[0], q: 0, qty: 5 }; m.counter.slots[0] = it; const h = m.haggle = { npc: 2, key: (await import('../src/items.js')).itemKey(it), qty: 1, tag: 2, top: 1.5, offer: 1, patience: 3, until: s.minutes + 10, rounds: 0, v: 1 };
+  go(100); assert.ok(m.caller, 'served, they wait hours'); assert.ok(m.haggle, 'and the crop shopper waits their turn');
+  m.folk = [0, 1]; assert.ok(M.someoneFree(s), 'a friend is free'); s.actorSlot = 1; M.counterOffer(s, 1.9); assert.equal(h.by, 1); delete s.actorSlot; assert.equal(M.talking(m, 0), 'caller'); assert.equal(M.talking(m, 1), 'haggle');
+  m.folk = [1]; M.marketTick(s, 0.1); assert.equal(m.caller.by, null, 'their server went home: anyone may take them');
+  const day = m.artDay = { day: S.dayOf(s), n: 0, next: s.minutes }; s.unlocks.pawn = true; m.known = 1e4; if (D.dealOpen(s)) { D.dueCaller(s); assert.ok(day.next >= s.minutes + W.after, 'a breather before the next'); }
+});
 await test('Build 788: the barrow comes with whoever took it, whoever arrives first; hiccups from gulping; friends on the road are not drawn here; the catalogue folds', async () => {
   const M = await import('../src/market.js'), F = await import('../src/food.js'), fs = await import('node:fs'), s = newFarm(5); M.ensureMarket(s); s.minutes = 600;
   // a friend (as the host runs them) sets off with the barrow, the host sets off empty-handed and is there first

@@ -234,6 +234,18 @@ function nextErrand(state, n) {
   }
   n.spot = null; n.route = [...ringPathOf(n, 4), [MARKET.entry[0] + (n.lane || 0) * 0.6, MARKET.entry[1]], [MARKET.spawn[0] + (n.lane || 0) * 0.6, MARKET.spawn[1]]]; n.phase = 'out';   // home, by the gate
 }
+// Build 789 (Cillian: one customer each): whoever answers a caller or a haggler has them (`by`, their slot, 0 the host or solo) till
+// it is settled; they talk to nobody else meanwhile. `folk`: who is at the market now (the game says, each tick)
+export const meAt = state => state.actorSlot ?? 0;
+const folkOf = m => m.folk?.length ? m.folk : [0];
+export const talking = (m, k) => (m.caller?.by ?? -1) === k ? 'caller' : (m.haggle?.by ?? -1) === k ? 'haggle' : null;
+export const someoneFree = state => { const m = ensureMarket(state); return folkOf(m).some(k => !talking(m, k)); };
+function talkTick(state) {
+  const m = state.market, now = state.minutes, F = folkOf(m), c = m.caller, h = m.haggle;
+  if (c?.by != null) { if (!F.includes(c.by)) c.by = null; c.until = now + CONFIG.art.deal.wait; }   /* talked to, they wait as long as it takes: looking a picture up is slow */
+  if (h?.by != null && !F.includes(h.by)) { h.by = null; h.until = now + CONFIG.market.sell.waitMinutes; }
+  if (h && h.by == null && !someoneFree(state)) h.until = Math.max(h.until, now + CONFIG.market.sell.waitMinutes);   /* nobody free to answer: they stand and wait */
+}
 export function marketTick(state, dtMinutes) {
   const m = ensureMarket(state); if (!m.at) return;
   const C = CONFIG.market, now = state.minutes;
@@ -242,6 +254,7 @@ export function marketTick(state, dtMinutes) {
     if (m.nextAt == null) { const r = makeRng(state.seed ^ hashString('shopper' + m.count)); m.nextAt = now + r.range(C.arrivalMinutes[0], C.arrivalMinutes[1]) / k; }
     if (now >= m.nextAt) { spawnShopper(state); const r = makeRng(state.seed ^ hashString('next' + m.count)); m.nextAt = now + r.range(C.arrivalMinutes[0], C.arrivalMinutes[1]) / k; }
   } else m.nextAt = null;
+  talkTick(state);
   { const o = marketOpen(state) && (dueCaller(state) || dueBuyer(state)); if (o) bringArt(state, o); } callerTick(state);   // Build 761
   if (m.haggle && (now >= m.haggle.until || !haggler(state))) endHaggle(state, haggler(state), 'walk', '"Never mind."');   // Build 131: they waited long enough
   if (m.haggle && !m.counter.slots.some(it => it && itemKey(it) === m.haggle.key)) endHaggle(state, haggler(state), 'walk', '"Oh, it\'s gone."');   // Build 182: taken back: no more bargaining over it
@@ -374,7 +387,7 @@ function buy(state, n) {
     m.haggle = { npc: n.id, key: itemKey(it), qty, tag, top, offer, patience: r.int(S.patience[0], S.patience[1]) + knownPatience(state), until: state.minutes + S.waitMinutes, match, rounds: 0, v: 1, line: qty > 1 ? r.pick([`"I'll take ${qty} at ${formatMoney(offer)} each?"`, `"${qty} of them, ${formatMoney(offer)} a piece?"`, `"Seeing as I'm having ${qty}: ${formatMoney(offer)} each?"`]) : r.pick([`"Would you take ${formatMoney(offer)}?"`, `"${formatMoney(tag)}? I'll give you ${formatMoney(offer)}."`, `"Bit steep. ${formatMoney(offer)}?"`]) };
     n.bubble = { kind: 'offer' }; return;
   }
-  n.bubble = { kind: 'dear' }; m.events.push({ type: 'pass', x: n.x, y: n.y }); bumpRep(state, -S.rep.dear);   // too dear: they walk on, and say so to others
+  n.bubble = { kind: 'dear' }; m.events.push({ type: 'pass', x: n.x, y: n.y }); if (tag > top * S.reach || someoneFree(state)) bumpRep(state, -S.rep.dear);   /* 789: not when you were only busy */   // too dear: they walk on, and say so to others
 }
 export const _buy = buy;   // for the tests
 // The bargain at your stall (Build 131): they made an offer for what you have priced too high. You accept it, name your
@@ -400,7 +413,7 @@ export function counterOffer(state, price) {
   price = r2(price); if (price <= h.offer) return acceptOffer(state);
   if (price <= h.top) return closeDeal(state, price);
   const S = CONFIG.market.sell, r = makeRng((state.seed || 1) ^ hashString(`counter:${h.npc}:${h.rounds}`));
-  h.rounds++; h.patience -= price > h.top * S.insult ? 2 : 1; h.v++;
+  h.by = meAt(state); h.rounds++; h.patience -= price > h.top * S.insult ? 2 : 1; h.v++;
   if (h.patience <= 0) { bumpRep(state, -(price > h.top * S.insult ? S.rep.insult : S.rep.dear)); endHaggle(state, haggler(state), 'walk', price > h.top * S.insult ? '"You\'re having a laugh. Good day."' : '"Too rich for me."'); return { ok: true, msg: '', walked: true }; }
   h.offer = r2(Math.min(h.top, h.offer + (Math.min(h.top, price) - h.offer) * r.range(0.35, 0.6)));
   h.until = state.minutes + S.waitMinutes;

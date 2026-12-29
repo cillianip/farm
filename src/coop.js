@@ -310,6 +310,7 @@ export class Coop {
     return this.roster().map(P => { const mine = P.slot === (this.role === 'host' ? 0 : this.slot), l = this.guests.find(q => q.slot === P.slot), place = mine ? this.myPlace() : this.role === 'host' ? (l?.C ? this.placeOfC(l.C) : 'farm') : this.peers.get(P.slot)?.place || 'farm'; return { ...P, mine, place }; });
   }
   placeOfC(C) { return C.trip || this.inRun(C.slot) ? 'road' : C.place?.at ? C.place.room || 'square' : 'farm'; }   // Build 381: out on the freight run
+  atMarket() { const g = this.game, L = this.ctxs.filter(C => !C.trip && C.place?.at).map(C => C.slot); if (g.state.market?.at && !g.trip) L.unshift(0); return L; }   // Build 789
   myPlace() { const g = this.game; if (this.role === 'guest') return this.myGuestPlace(); if (g.guest) return this.hostPlace || 'farm'; return this.hostPlace = (g.trip && !g.inWatch) || g.drive || g.station || g.jail ? 'road' : this.placeOf(g.state); }
   // in co-op a trip to or from the market is walked: the hour passes for everyone as it does
   get together() { return (this.role === 'host' && this.phase === 'play' && this.guests.length > 0) || this.visiting; }

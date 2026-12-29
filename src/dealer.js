@@ -62,6 +62,7 @@ export function dueCaller(state) {
   const m = state.market, C = D(), day = dayOf(state); if (!m.open || !dealOpen(state)) return null;
   const T = m.artDay?.day === day ? m.artDay : (m.artDay = { day, n: 0, next: null }), r = makeRng(hashString(`${state.seed || 1}:artday:${day}:${T.n}`));
   if (T.next == null) T.next = state.minutes + r.range(...(T.n ? C.gap : C.first));
+  if (m.caller) T.next = Math.max(T.next, state.minutes + C.after);   /* 789: a breather after the last one, however long that took */
   if (T.n >= C.perDay || state.minutes < T.next || m.caller || m.npcs.some(n => n.art)) return null;
   const at = `${day}:${T.n}`, o = makeRng(hashString(`${state.seed || 1}:which:${at}`))() < goodsShare(known(state)) ? makeGood(state, at) : makeOffer(state, at); T.n++; T.next = null; return o;
 }
@@ -72,7 +73,7 @@ export function endCaller(state, how, line) { const m = state.market, c = m.call
 export function callerTick(state) { const c = state.market.caller; if (!c) return; if (!state.market.npcs.some(n => n.id === c.npc)) state.market.caller = null; else if (state.minutes >= c.until) endCaller(state, 'late', '"I can\'t wait all day."'); }
 
 // ---------- the bargain ----------
-export const stay = state => { const c = callerOf(state); if (c) c.until = Math.max(c.until, state.minutes + D().wait); return { ok: !!c, msg: '' }; };   // looking takes as long as it takes
+export const stay = state => { const c = callerOf(state); if (c) { c.by = state.actorSlot ?? 0; c.until = Math.max(c.until, state.minutes + D().wait); } return { ok: !!c, msg: '' }; };   // looking takes as long as it takes
 export const peopleFor = price => Math.max(1, Math.round(Math.sqrt(price) * D().buyPeople));
 function take(state, price) {
   const c = callerOf(state); if (state.money < price) return no('Not enough money');
@@ -136,7 +137,7 @@ const income = (state, v) => { const t = state.market.today; state.money = r2(st
 export function sellCopy(state, id) { const o = picById(state, id); if (!o) return no('You no longer have it'); if (isGood(o.key)) return no('Only a picture can be a copy'); const v = copyPrice(state, o), was = !o.known && o.fake !== 'owned' && o.fake !== 'number'; if (callerOf(state)?.buy === id) endCaller(state, 'no', '"Oh. A copy?"'); mine(state).splice(mine(state).indexOf(o), 1); if (was) strike(state, o.key); income(state, v); return { ok: true, msg: '', copy: true, total: v, float: `+${money(v)}` }; }
 const strike = (state, key) => (ensureArt(state).log = state.art.log || []).push({ d: dayOf(state), key, price: 0, struck: true });
 export function dueBuyer(state) {
-  const m = state.market, C = X(), day = dayOf(state), L = outNow(state); if (!m.open || !L.length || m.caller || m.npcs.some(n => n.art)) return null;
+  const m = state.market, C = X(), day = dayOf(state), L = outNow(state); if (m.caller && m.buyDay?.next != null) m.buyDay.next = Math.max(m.buyDay.next, state.minutes + D().after); if (!m.open || !L.length || m.caller || m.npcs.some(n => n.art)) return null;
   const T = m.buyDay?.day === day ? m.buyDay : (m.buyDay = { day, n: 0, next: null }), r = makeRng(hashString(`${state.seed || 1}:artbuy:${day}:${T.n}`)); if (T.n >= buyersADay(state)) return null;
   if (T.next == null) T.next = state.minutes + r.range(...(T.n ? C.gap : C.first)); if (state.minutes < T.next) return null;
   T.n++; T.next = null; const o = r.pick(L), w = worthToday(state, o.key), names = isGood(o.key) && w < LOOKS[1].at ? TOWN : COLLECTORS.filter(n => n !== o.from), patience = r.int(...D().patience) + knownPatience(state);

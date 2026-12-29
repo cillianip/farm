@@ -114,8 +114,8 @@ textarea { width: 100%; height: 90px; background: #1a1428; color: var(--text); b
 .info-box { margin-top: 10px; padding: 8px 10px; background: #efdcb0; border: 2px solid #c9a86c; line-height: 1.8; }
 
 /* catalogue */
-.cat-head { display: flex; justify-content: space-between; align-items: center; margin: 2px 40px 8px 0; color: #8a6a44; }
-.cat-money { color: #8a5a10; font-size: 11px; }
+.cat-head { display: flex; justify-content: space-between; align-items: center; gap: 20px; margin: 2px 40px 8px 0; color: #8a6a44; }
+.cat-money { flex: none; color: #8a5a10; font-size: 11px; }
 .cart-box { padding: 8px 10px; background: #efdcb0; border: 2px solid #c9a86c; margin-bottom: 6px; }
 .cat-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 6px 8px; border: 2px solid #c9a86c; background: #f9efd6; margin: 6px 0; }
 .cat-row .cat-head-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
@@ -1331,3 +1331,6 @@ html, body { overscroll-behavior: none; touch-action: manipulation; -webkit-text
 #panel-box[data-key="bench"] { width: 800px; max-width: 96vw; max-height: 88vh; } #panel-box[data-key="bench"] .station-row > div:first-child { flex: 1; min-width: 0; } #panel-box[data-key="bench"] .station-row > .details { flex: 0 0 330px; height: 480px; box-sizing: border-box; overflow-y: auto; } #panel-box[data-key="bench"] .bench-go { min-width: 200px; } #panel-box[data-key="bench"] .info-btn { position: static; float: none; margin: 0 0 0 8px; }
 /* Build 788: the catalogue's kinds, folded */
 #panel-body .cat-fold { display: flex; align-items: center; gap: 10px; width: 100%; margin: 6px 0 0; padding: 10px; text-align: left; font-size: 10px; background: #ecdcb0; } #panel-body .cat-fold:hover { background: #f6e7bf; } .cat-fold i { width: 12px; font-style: normal; color: #8c5a2b; } .cat-fold b { flex: 1; font-weight: normal; } .cat-fold span { font-size: 8px; color: #6b4e2e; } #panel-body .cat-fold.on { background: #f6c453; margin-bottom: 6px; }
+.ao-seen .ao-wait { color: #8a6a44; }
+/* Build 789: the crop offer in the reading font, dark on cream */
+.haggle-card { font: 22px/1.1 VT323, monospace; color: #3b2314; } .haggle-card .haggle-say { font: 24px/1.1 VT323, monospace; color: #3b2314; } .haggle-card .haggle-pat, .haggle-card .muted { font: 20px/1.15 VT323, monospace; color: #6b4e2e; } .haggle-card b { font-weight: normal; color: #3b2314; }

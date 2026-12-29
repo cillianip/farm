@@ -2758,7 +2758,10 @@ export class UI {
   // Build 760: the computer in the square: a browser, on the screen of whoever sits at it
   openComputer() { this.show('Computer', body => drawComputer(this, body), 'computer'); }
   // Build 761: a picture at your counter, and the ones you have bought (each on the screen of whoever opened it)
-  openOffer() { if (!this.state.market?.caller) return this.toast('They have gone'); this.artDo('stay'); const c = this.state.market.caller; this.show(c.buy ? `${c.name} wants to buy` : `${c.name} has ${DL.isGood(c.key) ? 'something' : 'a picture'} to sell`, body => drawOffer(this, body), 'artoffer'); }
+  // Build 789: one customer each. Who I am at the market, and why I may not answer this one now (or '')
+  meSlot() { const g = this.game; return g.coop?.visiting ? g.coop.slot : g.guest ? g.guest.slot : 0; }
+  notMine(kind) { const m = this.state.market, X = m?.[kind], me = this.meSlot(), mine = m ? M.talking(m, me) : null; if (!X) return ''; if (X.by != null && X.by !== me) return `${this.game.coop?.nameOf(X.by) || 'A friend'} is dealing with them`; return mine && mine !== kind ? 'Finish with the one you are talking to first' : ''; }
+  openOffer() { if (!this.state.market?.caller) return this.toast('They have gone'); { const no = this.notMine('caller'); if (no) return this.toast(no, 'warn'); } this.artDo('stay'); const c = this.state.market.caller; this.show(c.buy ? `${c.name} wants to buy` : `${c.name} has ${DL.isGood(c.key) ? 'something' : 'a picture'} to sell`, body => drawOffer(this, body), 'artoffer'); }
   // Build 782: mending what broke, by hand (render/faultart.js); done, the panel closes itself so you see it work again
   openFault(x, y) {
     const g = this.game, s = () => g.state, look = S.faultLook(s()); if (!look || look.x !== x || look.y !== y) return; let stop = null;
@@ -2779,6 +2782,7 @@ export class UI {
   // your answer: stay (you are looking), pay, offer, no; 763: accept, ask (a buyer); out, in, copy (one of your pictures, by id). A guest's goes to the host, who gives it as them
   artDo(act, price, id) {
     const g = this.game, s = g.state; if (g.coop?.visiting) return g.coop.input('art', { act, price, id });
+    if (['stay', 'pay', 'offer', 'no', 'accept', 'ask'].includes(act)) { const no = this.notMine('caller'); if (no) return g.ui.toast(no, 'warn'); }
     const r = act === 'pay' ? DL.payAsk(s) : act === 'offer' ? DL.offerFor(s, price) : act === 'no' ? DL.sendOff(s) : act === 'accept' ? DL.acceptBuyer(s) : act === 'ask' ? DL.askBuyer(s, price) : act === 'out' ? DL.putOut(s, id, price) : act === 'in' ? DL.takeIn(s, id) : act === 'copy' ? DL.sellCopy(s, id) : act === 'hang' ? DL.hangUp(s, price, id) : act === 'off' ? DL.takeDown(s, price) : DL.stay(s); if (act === 'stay') return;
     if (!r.ok) return g.ui.toastRes(r);
     if (r.hung) { g.sound.play('rackPlace'); g.coop?.markDirty(); g.save(); if (this.openPanel?.key === 'easel') this.refresh(); return; }   // Build 768
@@ -3775,8 +3779,8 @@ export class UI {
   // Build 131: a shopper bargaining at your stall: what they want, your price, their offer; accept, counter or refuse.
   // Rebuilt only when the bargain changes (game.js calls this every frame).
   haggleCard() {
-    const s = this.state, h = s.market?.at ? s.market.haggle : null, c = !h && !this.openPanel && s.market?.at && (s.market.room || 'square') === 'square' ? s.market.caller : null, key = h ? `${h.npc}:${h.v}` : c ? `art${c.npc}` : '';
-    { const a = s.market?.caller, k = a ? `${a.npc}:${a.v}` : '', w = this.openPanel?.key === 'pictures' ? (s.art?.own || []).map(o => `${o.id}${o.out ? o.out.price : ''}`).join() : ''; if (w !== (this.artOwn || '')) { const was = this.artOwn; this.artOwn = w; if (w && was) this.refresh(); } if (k !== this.artKey) { this.artKey = k; if (this.openPanel?.key === 'artoffer') { if (a) this.refresh(); else this.closePanel(); } } }   // Build 761: the bargain moved on, or they left
+    const s = this.state, h = s.market?.at && s.market.haggle && !this.notMine('haggle') ? s.market.haggle : null, c = !h && !this.openPanel && !this.notMine('caller') && s.market?.at && (s.market.room || 'square') === 'square' ? s.market.caller : null, key = h ? `${h.npc}:${h.v}` : c ? `art${c.npc}` : '';
+    { const a = s.market?.caller, k = a ? `${a.npc}:${a.v}` : '', w = this.openPanel?.key === 'pictures' ? (s.art?.own || []).map(o => `${o.id}${o.out ? o.out.price : ''}`).join() : ''; if (w !== (this.artOwn || '')) { const was = this.artOwn; this.artOwn = w; if (w && was) this.refresh(); } if (a && this.openPanel?.key === 'artoffer' && a.by != null && a.by !== this.meSlot()) { this.closePanel(); this.toast(this.notMine('caller'), 'warn'); }   /* 789: a friend was quicker */ if (k !== this.artKey) { this.artKey = k; if (this.openPanel?.key === 'artoffer') { if (a) this.refresh(); else this.closePanel(); } } }   // Build 761: the bargain moved on, or they left
     if (key === this.haggleKey) return; this.haggleKey = key;
     let card = document.getElementById('haggle-card');
     if (!h && !c) { card?.remove(); return; }
@@ -3800,6 +3804,7 @@ export class UI {
   // Build 290: an answer to the shopper. A co-op guest's goes to the host, who gives it as them (words and coins to them)
   haggleDo(act, price) {
     const g = this.game, s = g.state; if (g.coop?.visiting) return g.coop.input('haggle', { act, price });
+    { const no = this.notMine('haggle'); if (no) return g.ui.toast(no, 'warn'); }
     const r = act === 'accept' ? M.acceptOffer(s) : act === 'counter' ? M.counterOffer(s, +price) : M.refuseOffer(s);
     if (!r.ok) { g.ui.toastRes(r); return; } if (r.total) { g.sound.play('coins'); g.addFloat(r.float, s.player.x, s.player.y - 1.6, '#f6c453'); } g.ui.refresh();
   }
