@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 779, lines: ['Three young painters can turn up, one at a time, after another painter dies.', 'If one makes it, an early picture goes famous and takes all their others up.', 'Painters get a year older every 7 days. Nobody knows if a young one will last.', 'Famous works have their own prices, their own news and their own graph.'] },
   { build: 778, lines: ['Art prices: news comes first now, and the price follows for one to four weeks.', 'Some stories last, some wear off, and a few turn out wrong. Farm 101 has each.', 'A living painter can fall ill. Some get well; if not, the price stays up.'] },
   { build: 777, lines: ['Online: every 10,000 people who know your farm add 0.01 to what buyers pay.', 'That takes the place of the extra order a day. The shop\'s desk shows it.', 'Picture stands go in the yard by the house: the cards say so now.'] },
   { build: 776, lines: ['Far buyers order food too now, and it goes on the freight train.', 'Food sold online counts for the kitchen\'s next dishes and for mastery.'] },

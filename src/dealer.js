@@ -7,9 +7,8 @@
 // bought is `art.own`, and `art.log` is the art world's record of it, so nobody sells what is yours.
 import { CONFIG } from './config.js';
 import { makeRng, hashString } from './rng.js';
-import { PAINTERS } from './painters.js';
 import { isGood, goodOf, goodWorth, goodPrice, timesOf, goodsShare, kindOf, kindsFor, GROUPS } from './goods.js';   // Build 773
-import { artWorld, ensureArt, painter, parseKey, picKey, pictureOf, ownerOf, isLost, exists, worthToday as artWorth, salesOf, allFamous, nice, money, YOU, COLLECTORS } from './art.js';
+import { painters, artWorld, ensureArt, painter, parseKey, picKey, pictureOf, ownerOf, isLost, exists, worthToday as artWorth, salesOf, allFamous, nice, money, YOU, COLLECTORS } from './art.js';
 import { known, addKnown, knownPatience } from './known.js';
 import { earn } from './economy.js';
 
@@ -32,7 +31,7 @@ export const callerOf = state => state.market?.caller || null;
 function anyKey(state, A, r) { const M = artWorld(state).made[A.id]; let w = r() * M.reduce((a, b) => a + b, 0), set = 0; for (; set < M.length - 1; set++) { if (w < M[set]) break; w -= M[set]; } return `${A.id}:${set}:${1 + Math.floor(r() * M[set])}${A.print ? ':' + (1 + Math.floor(r() * A.print)) : ''}`; }
 function findKey(state, A, r, ok) { for (let i = 0; i < 400; i++) { const k = anyKey(state, A, r); if (!isLost(state, k) && !pictureOf(state, k).fame && ok(k)) return k; } return null; }
 export function makeOffer(state, seed) {
-  const r = makeRng(hashString(`${state.seed || 1}:art:${seed}`)), C = D(), P = PAINTERS.filter(A => painterOpen(state, A.id)); if (!P.length) return null;
+  const r = makeRng(hashString(`${state.seed || 1}:art:${seed}`)), C = D(), P = painters(state).filter(A => painterOpen(state, A.id)); if (!P.length) return null;
   P.sort((a, b) => C.people[a.id] - C.people[b.id]); let w = r() * P.length * (P.length + 1) / 2, A = P[0]; for (let i = 0; i < P.length; i++) { A = P[i]; w -= i + 1; if (w < 0) break; }   /* the ones you have just reached come more */
   const roll = r(), fakeRoll = r(), kindRoll = r(), today = dayOf(state), held = k => ownerOf(state, k), settled = k => today - (salesOf(state, { key: k, n: 1 })[0]?.d ?? -1e9) >= CONFIG.art.keep;
   let fake = null, key = null, from = null;
