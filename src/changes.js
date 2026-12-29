@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 782, lines: ['Once you have 10 parts (pipes, belts, line, machines), one breaks each day.', 'A spanner hangs over it. Click it and mend it by hand: ten different repairs.', 'Only parts that are running break, and dry plants wait while the water is off.'] },
   { build: 781, lines: ['Six more painters: Lund, Mori, Costa, Bakker, Vural and Voss, all known already.', 'Each has famous works, prices and sales to look up, and turns up at the stall.', 'The first eight, and what you own of theirs, are just as they were.'] },
   { build: 780, lines: ['New painters: 7 in 10 now fade away, and their pictures end up worth little.', '2 in 10 do all right and 1 in 10 becomes one of the great ones.'] },
   { build: 779, lines: ['Three young painters can turn up, one at a time, after another painter dies.', 'If one makes it, an early picture goes famous and takes all their others up.', 'Painters get a year older every 7 days. Nobody knows if a young one will last.', 'Famous works have their own prices, their own news and their own graph.'] },

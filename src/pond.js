@@ -2,6 +2,7 @@
 // group opens at `fish.gate` sold. The water meadow, west of the house, is bought once and cleared overnight: ground for ponds and
 // their pumps and pipes, never beds, so it is no cheap land. Pond plan: click open grass to mark the shape you want, Enter digs it,
 // paid by the tile; overnight the hole is dug and lined, the stone lip drawn round it. Water (build two) and fish (build three) come after.
+import { broken } from './faults.js';   // Build 782
 import { CONFIG } from './config.js';
 import { tileAt, isOwnedFarmland, inMeadow, inOakGround } from './world.js';
 import { formatMoney } from './economy.js';
@@ -66,7 +67,7 @@ export const clarityWord = c => c >= 60 ? 'clear' : c >= 40 ? 'cloudy' : c >= 20
 export function pondInlets(state, pond) {
   const w = state.world, set = new Set(pond.tiles), out = new Map();
   for (const i of pond.tiles) { const x = i % w.w, y = Math.floor(i / w.w); for (const [dx, dy] of N4) { const nx = x + dx, ny = y + dy, t = tileAt(w, nx, ny); if (!t || set.has(ny * w.w + nx)) continue;
-    if (t.pipe && !t.obj && !out.has(ny * w.w + nx)) { const L = pressure(state).lab.get(ny * w.w + nx) || {}; out.set(ny * w.w + nx, { x: nx, y: ny, dx: -dx || 0, dy: -dy || 0, fed: pipeFed(state, nx, ny), loop: L.D != null, clean: L.F != null }); } } }   /* 719: loop, the water came round from a drain (free); clean, it passed a running filter */
+    if (t.pipe && !t.obj && !out.has(ny * w.w + nx)) { const L = pressure(state).lab.get(ny * w.w + nx) || {}; out.set(ny * w.w + nx, { x: nx, y: ny, dx: -dx || 0, dy: -dy || 0, fed: pipeFed(state, nx, ny) && !broken(state, nx, ny, 'inlet'), loop: L.D != null, clean: L.F != null }); } } }   /* 719: loop, the water came round from a drain (free); clean, it passed a running filter */
   return [...out.values()];
 }
 export function pondDrains(state, pond) {
@@ -94,13 +95,13 @@ export function pondTick(state, dtMinutes) {
     const W = pondWater(state, P), fedIns = pondInlets(state, P).filter(q => q.fed), Ds = pondDrains(state, P); let L = W.L, C = W.raw ?? 100;
     if (pondFrozen(state, P)) { for (const d of Ds) { const o = w.tiles[d.y * w.w + d.x].obj; if (o.over) { o.over = false; state.pipeRev = (state.pipeRev || 0) + 1; } } continue; }   /* 728: under ice nothing flows in or out */
     if (rainy) { const r = FC.rain * W.n * h; C = (C * L + 100 * r) / (L + r || 1); L += r; }
-    const full = L >= W.cap - 0.5, through = full ? Ds.length * FC.drainLph * h : 0, room = Math.max(0, W.cap - L) + through;
+    const working = Ds.filter(d => !broken(state, d.x, d.y, 'drain')), full = L >= W.cap - 0.5, through = full ? working.length * FC.drainLph * h : 0, room = Math.max(0, W.cap - L) + through;
     /* Build 719: water come round from a drain goes in first (it is free, and only as much as the drains let out); then the well's, billed */
     const loopIns = fedIns.filter(q => q.loop), wellIns = fedIns.length - loopIns.length, takeL = Math.min(loopIns.length * FC.inletLph * h, loopLeft, room), takeW = Math.min(wellIns * FC.inletLph * h, room - takeL);
     loopLeft -= takeL; const ff = loopIns.length ? loopIns.filter(q => q.clean).length / loopIns.length : 0, cL = 100 * ff + C * (1 - ff);   /* filtered comes back fresh; unfiltered, as murky as it left */
     if (takeL + takeW > 0) { C = (C * L + cL * takeL + 100 * takeW) / (L + takeL + takeW); L += takeL + takeW; if (takeW > 0) { state.water = state.water || { pours: 0 }; state.water.pours += takeW / L_PER_POUR(); } }
     const outflow = L > W.cap ? L - W.cap : 0; if (L > W.cap) L = W.cap;   /* what came in past the top went out through the drains */
-    for (const d of Ds) { const o = w.tiles[d.y * w.w + d.x].obj, over = outflow > 0.01; if (!!o.over !== over) { o.over = over; state.pipeRev = (state.pipeRev || 0) + 1; } }   /* 719: an overflowing drain feeds its pipe */
+    for (const d of Ds) { const o = w.tiles[d.y * w.w + d.x].obj, over = outflow > 0.01 && working.includes(d); if (!!o.over !== over) { o.over = over; state.pipeRev = (state.pipeRev || 0) + 1; } }   /* 719: an overflowing drain feeds its pipe */
     loopNext += outflow;
     if (L > 0.5) C = Math.max(0, C - FC.still * h - FC.fishFoul * h * pondFoul(state, P) / P.tiles.length);   /* 726: and the fish cloud it, by how stocked it is */
     for (const i of P.tiles) { const t = w.tiles[i]; t.pw = Math.round(L / W.n * 100) / 100; t.pc = Math.round(C * 1000) / 1000; }

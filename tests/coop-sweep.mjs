@@ -164,7 +164,8 @@ await step('computer: a guest browses on their own screen', async () => {
   await hs(`${C}.ui.openComputer(); return 1;`); await sleep(900);
   const r = JSON.parse(await gs(`const g = window.farm, P = g.ui.openPanel; [...document.querySelectorAll('.wb-site [data-go]')].find(e => e.textContent === 'artnut')?.click(); await new Promise(r => setTimeout(r, 700)); const A = await import('/src/art.js'), w = { key: P?.key, remote: !!P?.remote, url: document.querySelector('.wb-url')?.value, cards: document.querySelectorAll('.w-card').length, hung: document.querySelectorAll('.w-art.hung').length, price: A.priceOf(g.state, 'fen') }; g.ui.closePanel(); return JSON.stringify(w);`));
   const p = await hs(`const A = await import('/src/art.js'); return A.priceOf(window.farm.state, 'fen');`);
-  check('computer: opens on the guest\'s own screen, eight painters hung', r.key === 'computer' && !r.remote && r.url === 'artnut.com' && r.cards === 8 && r.hung === 8, JSON.stringify(r)); check('computer: the same price on both screens', p === r.price, `${p} ${r.price}`);
+  const n = await hs(`const A = await import('/src/art.js'); return A.painters(window.farm.state).length;`);
+  check('computer: opens on the guest\'s own screen, every painter hung', r.key === 'computer' && !r.remote && r.url === 'artnut.com' && n >= 8 && r.cards === n && r.hung === n, JSON.stringify(r)); check('computer: the same price on both screens', p === r.price, `${p} ${r.price}`);
 });
 // Build 761: a picture at the counter: a guest looks at it on their own screen, and buys it with the farm's money
 await step('art: a guest looks at a picture and buys it', async () => {
@@ -188,6 +189,14 @@ await step('eat: Not hungry reaches the guest', async () => {
   await gs(`window.__tl = []; new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.textContent) window.__tl.push(n.textContent); }).observe(document.getElementById('toasts'), { childList: true, subtree: true }); return 1;`); await hs(`const C = ${C}, sl = C.own.inventory.slots; if (!sl.some(q => !q)) sl[sl.length - 1] = null; C.own.hunger = 100; window.farm.coop.dirty = true; return 1;`); await gs(`window.farm.state.hunger = 100; return 1;`);   /* a free pocket for the crop (earlier steps fill them) */   /* full on both screens (the guest's own needs come back to the host); every toast as it comes: they fade before a look afterwards */
   const i = await give({ kind: 'crop', species: setup.grain, q: 0, qty: 2 }); await sleep(600); const p = JSON.parse(await gs(`const p = window.farm.state.player; return JSON.stringify([p.x, p.y]);`)); await clickAt(p[0], p[1] - 0.6, +i, 2200); await sleep(800);
   const toasts = JSON.parse(await gs(`return JSON.stringify(window.__tl);`)); check('eat: the refusal shows', toasts.some(t => /not hungry/i.test(t)), JSON.stringify(toasts));
+});
+// Build 782: a broken part: the guest sees the same one, opens the repair on their own screen, and mending it mends the farm
+await step('machine fault: a guest mends it', async () => {
+  const q = JSON.parse(await hs(`const S = await import('./src/sim.js'), g = window.farm, s = g.state, w = s.world; delete s.fault; s.faultDay = 1e6; const i = w.tiles.findIndex((t, k) => t.t === 'grass' && !t.obj && !t.pipe && !t.line && !t.belt && k % w.w > 24 && k % w.w < 34 && k > w.w * 24); w.tiles[i].pipe = true; const x = i % w.w, y = Math.floor(i / w.w); S.breakPart(s, x, y, 'pipe'); g.coop.markDirty(); return JSON.stringify([x, y]);`)); await sleep(1500);
+  const open = JSON.parse(await gs(`const g = window.farm, F = g.state.fault; g.ui.closePanel(); g.ui.openFault(${q[0]}, ${q[1]}); await new Promise(r => setTimeout(r, 200)); return JSON.stringify([F?.kind, F?.x, F?.y, g.ui.openPanel?.key, !!document.querySelector('.fault-cv')]);`)), hostKey = await hs(`return window.farm.ui.openPanel?.key || '';`);
+  await gs(`const g = window.farm; g.ui.closePanel(); g.ui.faultDo(${q[0]}, ${q[1]}); return 1;`); await sleep(1500);
+  const after = JSON.parse(await hs(`const s = window.farm.state; const n = !!s.fault; s.world.tiles[${q[1]} * s.world.w + ${q[0]}].pipe = false; s.pipeRev++; return JSON.stringify([n]);`)), g2 = await gs(`return !!window.farm.state.fault;`);
+  check('machine fault: guest sees, opens and mends it', open[0] === 'pipe' && open[1] === q[0] && open[2] === q[1] && open[3] === 'fault' && open[4] && hostKey !== 'fault' && !after[0] && !g2, JSON.stringify([open, hostKey, after, g2]));
 });
 // last: a pond opens the fish market, which the door step above needs shut
 await step('pond: a guest marks and digs one', async () => {

@@ -213,6 +213,7 @@ const FX = {
   seeds(t) { this.ticks(t, 9, 0.018, 0.048, 3200, 3, 0.2, 0.012); },
   seedsBred(t) { this.ticks(t, 9, 0.018, 0.048, 3200, 3, 0.2, 0.012); this.osc('sine', 1760, t + 0.12, 0.2, 0.05, null, { decay: 0.3 }); },
   glass(t) { this.osc('sine', 2200, t, 0.12, 0.08, null, { decay: 0.3 }); this.osc('sine', 3300, t, 0.08, 0.04); this.noise(t, 0.015, 0.1, null, { type: 'highpass', f: 5000 }); },
+  clank(t) { this.clank(t, 420, 0.16); this.clank(t + 0.09, 310, 0.12); },   // Build 782: something broke
   drop(t) { this.osc('sine', 190, t, 0.1, 0.35, null, { to: 120 }); this.noise(t, 0.04, 0.25, null, { f: 1200 }); },
   scoop(t) { this.noise(t, 0.16, 0.25, null, { f: 800, to: 300, attack: 0.02 }); this.ticks(t + 0.02, 6, 0.012, 0.03, 1500, 2, 0.08, 0.012); },
   crateFull(t) { for (const d of [0, 0.12]) { this.noise(t + d, 0.03, 0.25, null, { f: 900, to: 400 }); this.osc('sine', 120, t + d, 0.09, 0.2, null, { to: 100 }); } },

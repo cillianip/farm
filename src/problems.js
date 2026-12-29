@@ -5,11 +5,12 @@
 import { CONFIG } from './config.js';
 import { itemName } from './items.js';
 import { BUILDINGS, vanSpotOf } from './world.js';
-import { pumpWet, machineTiles, machinePowered, linePowered, machineStatus, generatorTiles, generatorTier, generatorBurn, fuelOf, genFed, chargeOf, genBattery, pumpTiles, pumpTier, pipeFed, objTiles, chestTiles, heldCount, beltNet } from './sim.js';
+import { pumpWet, machineTiles, machinePowered, linePowered, machineStatus, generatorTiles, generatorTier, generatorBurn, fuelOf, genFed, chargeOf, genBattery, pumpTiles, pumpTier, pipeFed, objTiles, chestTiles, heldCount, beltNet, stackedOf } from './sim.js';
 import { FACTORY, factoryTiles } from './factory.js';
 import { plantingPlan } from './planting.js';
 import { keepOf, ageOf, isFrozen, isSpoiled, coldTiles, coldOn } from './cold.js';
 import { dispatchCount } from './kitchen.js';
+import { FAULTS, broken } from './faults.js';   // Build 782
 import { coopTiles, coopFeed, happyHens } from './hens.js';
 import { barnTiles, barnFeed, happyCows } from './cows.js';
 import { stableTiles, stableFeed, happyHorses } from './horses.js';   // Build 477
@@ -18,8 +19,9 @@ const sum = list => (list || []).reduce((a, it) => a + it.qty, 0);
 export function problems(state) {
   const net = beltNet(state), W = state.world.w, beltBeside = (x, y) => [[0, 0], [0, -1], [1, 0], [0, 1], [-1, 0]].some(([dx, dy]) => net.dist.has((y + dy) * W + x + dx));
   const out = [], add = (k, icon, name, msg, x, y, key = name + msg) => { const have = out.find(p => p.key === key && Math.hypot(p.x - x, p.y - y) < 14); if (have) have.n++; else out.push({ k, icon, name, msg, x, y, n: 1, key }); };
+  if (state.fault) { const F = state.fault, D = FAULTS[F.kind], o = stackedOf(state.world.tiles[F.y * W + F.x], F.kind); add('stop', F.kind === 'picker' || F.kind === 'planter' ? o : state.world.tiles[F.y * W + F.x].obj || { kind: F.kind === 'inlet' ? 'pipe' : F.kind }, D.name, `${D.says}: click it to mend it`, F.x, F.y); }   // Build 782: what broke, before all it stops
   // power and fuel first: they explain most of the rest
-  for (const { x, y, t } of generatorTiles(state)) { const o = t.obj; if (o.off) continue; const nm = generatorTier(o).name; if (!genFed(state, x, y, o)) add('stop', o, nm, 'out of fuel', x, y); else if (fuelOf(o) && !chargeOf(genBattery(state, x, y)) && fuelOf(o) <= generatorBurn(state, x, y)) add('soon', o, nm, `fuel for tonight only (${Math.round(fuelOf(o) * 4) / 4} left)`, x, y, nm + 'low'); }
+  for (const { x, y, t } of generatorTiles(state)) { const o = t.obj; if (o.off || broken(state, x, y, 'generator')) continue; const nm = generatorTier(o).name; if (!genFed(state, x, y, o)) add('stop', o, nm, 'out of fuel', x, y); else if (fuelOf(o) && !chargeOf(genBattery(state, x, y)) && fuelOf(o) <= generatorBurn(state, x, y)) add('soon', o, nm, `fuel for tonight only (${Math.round(fuelOf(o) * 4) / 4} left)`, x, y, nm + 'low'); }
   for (const { x, y, t } of pumpTiles(state)) { const o = t.obj; if (pumpTier(o).fuelPerDay && pumpWet(state, x, y) && !fuelOf(o) && !o.onBat) add('stop', o, pumpTier(o).name, 'out of fuel', x, y); }   // Build 392: not while its battery runs it
   for (const { x, y, t } of machineTiles(state)) {
     const o = t.obj, nm = itemName(o, state.species); if (o.off || FACTORY.includes(o.kind) || (o.kind === 'stove' || o.kind === 'oven') && !o.heat) continue;

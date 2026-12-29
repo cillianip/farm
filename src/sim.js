@@ -36,6 +36,8 @@ export { buyAle, sellCask } from './course.js';   // Build 485: the snack stall,
 import { COURSE as RACECOURSE } from './course.js';
 import { churnTick, churnTake, churnBlocks, churnTiles } from './dairy.js';
 import { brewTick, tipsyNow, caskOff, caskFull } from './brewing.js';
+import { broken, faultTick, faultDry } from './faults.js';   // Build 782
+export * from './faults.js';
 import { digPonds, pondTick, drainWhy, meadowOnly, MEADOW_SAYS, coverPond } from './pond.js';
 import { fishNight, releaseTub, feederWhy, fishFeederTake } from './fishes.js';   // Build 723 (724: the van takes tubs)   // Build 717 (718: water)   // Build 650 (652: tipsyNow; 657: casks)
 import { stationTick, arriveStation, atStation, isTrainDay, trainEvery } from './station.js';   // Build 376
@@ -627,7 +629,7 @@ export function tick(state, dtMinutes, opts = {}) {
   M.PITCH.truck = !!state.icecream?.truck; if (state.icecream?.truck) truckTick(state, dtMinutes, { open: M.marketOpen(state), here: !!state.market?.at, wet: !!weatherToday(state)?.rain, hot: !!weatherToday(state)?.heat, season: seasonIndex(state), MK: M.MARKET, earn });   // Build 451: the ice cream truck sells while the market is open
   if (state.icecream?.store?.open) makerTick(state);   // Build 453: the maker at the machines
   if (state.icecream?.store?.open) storeTick(state, dtMinutes, { open: M.marketOpen(state), wet: !!weatherToday(state)?.rain, hot: !!weatherToday(state)?.heat, season: seasonIndex(state), earn });   // Build 452: and the store
-  const season = seasonIndex(state), thirstK = CONFIG.seasons.thirst[season] * (weatherToday(state)?.heat ? CONFIG.weatherEvents.heat.thirst : 1);
+  const spare = faultDry(state), season = seasonIndex(state), thirstK = CONFIG.seasons.thirst[season] * (weatherToday(state)?.heat ? CONFIG.weatherEvents.heat.thirst : 1);
   for (let y = 0; y < w.h; y++) for (let x = 0; x < w.w; x++) {
     const t = w.tiles[y * w.w + x];
     const c = t.crop; if (!c || c.dead) continue;
@@ -646,9 +648,9 @@ export function tick(state, dtMinutes, opts = {}) {
     { const TD = CONFIG.tend;   // Build 322: now and then it wants a hand; left alone, the want passes
       if (c.need && (c.need !== 'weed' || c.growth >= 100 || now - (c.needAt || 0) > TD.lastHours * 60 || planterBeds(state).has(y * state.world.w + x))) { delete c.need; delete c.needAt; }   // Build 328: never on a planter's beds
       else if (!c.need && c.growth > TD.minGrowth && c.growth < TD.maxGrowth && Math.floor((now - dtMinutes) / 30) !== Math.floor(now / 30) && !planterBeds(state).has(y * state.world.w + x)) { const r = makeRng(state.seed ^ hashString(`tend${x},${y},${Math.floor(now / 30)}`)); if (r.chance(TD.perHalfHour)) { c.need = 'weed'; c.needAt = now; } } }
-    if (m < CONFIG.soil.droughtBelow) {            // drought stress
+    if (m < CONFIG.soil.droughtBelow) { if (!spare) {            // drought stress (782: not while a broken part is why)
       const loss = C.dryHealthLossPerHour * (0.5 + g.thirst) * (1 - 0.6 * Math.min(1, g.hardiness + (f.hardiness || 0)));
-      c.health -= loss * dtH;
+      c.health -= loss * dtH; }
     } else if (m > CONFIG.soil.soggyAbove) {       // waterlogged: roots can't breathe
       c.health -= C.soggyHealthLossPerHour * (1 - 0.5 * Math.min(1, g.hardiness + (f.hardiness || 0))) * dtH;
     } else c.health = Math.min(100, c.health + C.wetHealthGainPerHour * dtH);
@@ -663,6 +665,7 @@ export function tick(state, dtMinutes, opts = {}) {
   pondTick(state, dtMinutes);   // Build 718: ponds fill and clear, awake or asleep
   if (opts.asleep) cisternTick(state, dtMinutes);   // Build 446: the filters fill the tanks all night too (no sprinklers run while you sleep, so a filter's whole rate goes to its tanks)
   if (!opts.asleep) {
+    faultTick(state);   // Build 782: one part a day goes wrong
     { const fb = filterBudgets(state, dtMinutes); sprinklerPass(state, dtMinutes, fb); cisternTick(state, dtMinutes, fb); } const hr0 = hourOf(state);
     if (Math.floor((now - dtMinutes) / 60) !== Math.floor(now / 60) && hr0 >= CONFIG.time.wakeHour && hr0 < 20) machinePass(state);   // planters work once an hour
     planterTick(state, dtMinutes);   // planters swing a drill out to one bed at a time (Build 98)
@@ -1705,7 +1708,7 @@ export function pipeNet(state) {
   for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) { const t = tileAt(w, W.x + dx, W.y + dy); if (t?.pipe) { const i = idx(W.x + dx, W.y + dy); set.add(i); dist.set(i, 1); queue.push([W.x + dx, W.y + dy]); } }
   for (let k = 0; k < w.tiles.length; k++) { const o = w.tiles[k].obj; if (o?.kind !== 'drain' || !o.over) continue; const x0 = k % w.w, y0 = (k - x0) / w.w;   // Build 719: an overflowing drain feeds the pipe beside it, like the well
     for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) { const t = tileAt(w, x0 + dx, y0 + dy); if (!t?.pipe) continue; const i = idx(x0 + dx, y0 + dy); if (!set.has(i)) { set.add(i); dist.set(i, 1); queue.push([x0 + dx, y0 + dy]); } if (!drainExits.has(i)) drainExits.set(i, k); } }
-  while (queue.length) { const [x, y] = queue.shift(), d = dist.get(idx(x, y)); for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) { const nx = x + dx, ny = y + dy, t = tileAt(w, nx, ny); if (t?.pipe && !set.has(idx(nx, ny))) { set.add(idx(nx, ny)); dist.set(idx(nx, ny), d + 1); queue.push([nx, ny]); } } }
+  while (queue.length) { const [x, y] = queue.shift(), d = dist.get(idx(x, y)); if (broken(state, x, y, 'pipe')) continue; /* 782: the water goes no further */ for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) { const nx = x + dx, ny = y + dy, t = tileAt(w, nx, ny); if (t?.pipe && !set.has(idx(nx, ny))) { set.add(idx(nx, ny)); dist.set(idx(nx, ny), d + 1); queue.push([nx, ny]); } } }
   const net = { rev, w, set, dist, drainExits, pressure: null, pressureH: null }; FED.set(state, net);
   return net;
 }
@@ -1719,7 +1722,7 @@ export const headAt = (state, x, y) => pressure(state).head.get(y * state.world.
 export const isPump = t => t?.obj?.kind === 'pump';
 export const pumpTier = obj => obj?.wt ? CONFIG.pump.tower : CONFIG.pump.tiers[obj?.level || 0];
 // turning: fuelled and in wind; whether it is in the flow is pressure()'s business
-export function pumpRunning(state, t) { if (!isPump(t)) return false; const tier = pumpTier(t.obj); if (tier.fuelPerDay && !fuelOf(t.obj) && !t.obj.onBat) return false; return true; }   // Build 392: or on its battery
+export function pumpRunning(state, t) { if (!isPump(t)) return false; if (state.fault?.kind === 'engine' && tileAt(state.world, state.fault.x, state.fault.y) === t) return false; const tier = pumpTier(t.obj); if (tier.fuelPerDay && !fuelOf(t.obj) && !t.obj.onBat) return false; return true; }   // Build 392: or on its battery
 // A windmill in calm air (humidity under its stillBelow) turns slowly: calmHead instead of head.
 export const pumpCalm = (state, obj) => { const tier = pumpTier(obj); return tier.stillBelow != null && humidityOf(state) < tier.stillBelow; };
 export const pumpHead = (state, obj) => pumpCalm(state, obj) ? pumpTier(obj).calmHead : pumpTier(obj).head;
@@ -1748,7 +1751,7 @@ export function pressure(state) {
   const w = state.world, idx = (x, y) => y * w.w + x, head = new Map(), on = new Set(), wet = new Set(), pumpsOn = new Set(), filters = new Set(), tanks = new Set(), lab = new Map(), outLab = new Map();   // Build 411: lab, where a tile's water comes from: the tank (T) or the filter (F) it passed last
   let pumps = 0, running = 0, fed = 0;
   const order = [...net.set].sort((a, b) => net.dist.get(a) - net.dist.get(b));
-  const next = i => { const x = i % w.w, y = (i - x) / w.w, d = net.dist.get(i), out = []; for (const [dx, dy] of N4) { const k = idx(x + dx, y + dy); if (net.dist.get(k) === d + 1) out.push(k); } return out; };
+  const next = i => { const x = i % w.w, y = (i - x) / w.w, d = net.dist.get(i), out = []; if (broken(state, x, y, 'pipe')) return out; for (const [dx, dy] of N4) { const k = idx(x + dx, y + dy); if (net.dist.get(k) === d + 1) out.push(k); } return out; };
   // What has to arrive at a tile for everything beyond it to run: its sprinkler's draw, a tile for the step on, and the
   // needs of every branch it feeds; a pump there pays for part of that, but something must still reach it to turn it.
   // Build 308: the pump on a tile: its own, or the water tower any of whose tiles it is (its head joins once, where the water first reaches it)
@@ -1763,7 +1766,7 @@ export function pressure(state) {
   for (const i of order) {
     const t = w.tiles[i], hIn = head.get(i) || 0; let r = hIn;
     if (hIn > 0) wet.add(i);
-    if (isSprinkler(t)) { fed++; const d = sprinklerTier(t.obj).draw; if (hIn >= d) { on.add(i); r -= d; } }
+    if (isSprinkler(t)) { fed++; const d = sprinklerTier(t.obj).draw; if (hIn >= d && !broken(state, i % w.w, Math.floor(i / w.w), 'sprinkler')) { on.add(i); r -= d; } }
     { const Dk = desalOn(i); if (Dk != null && !filters.has(Dk) && hIn >= CONFIG.clean.desal.draw) { filters.add(Dk); r -= CONFIG.clean.desal.draw; } }   // Build 350: a filter pushes the water through with the flow's own pressure; short of it, the water goes past it as it came
     { const x = i % w.w, y = (i - x) / w.w, d = net.dist.get(i); let L0 = null; for (const [dx, dy] of N4) { const k = idx(x + dx, y + dy); if (net.dist.get(k) === d - 1 && outLab.has(k)) { L0 = outLab.get(k); if (wet.has(k)) break; } }   // Build 411: the water's source, from the tile it came from
       L0 = L0 || (net.drainExits.has(i) ? { T: null, F: null, D: net.drainExits.get(i) } : { T: null, F: null }); lab.set(i, L0); outLab.set(i, isCistern(t) && !t.obj.pass ? { T: i, F: null, D: L0.D } : desalOn(i) != null && filters.has(desalOn(i)) ? { T: L0.T, F: desalOn(i), D: L0.D } : L0); }   /* 719: D, the drain it came round from */
@@ -1923,7 +1926,7 @@ export function solarTick(state, dtMinutes) {
     while (left > 1e-9 && list.length) { const each = left / list.length; left = 0; for (const b of list) { const take = Math.min(each, H - chargeOf(b)); if (!chargeOf(b) && take > 0) state.lineRev = (state.lineRev || 0) + 1; b.charge = Math.round((chargeOf(b) + take) * 1000) / 1000; b.got = Math.round(((b.got || 0) + take) * 1000) / 1000; left += each - take; } list = list.filter(b => chargeOf(b) < H - 1e-6); } }
 }
 // a generator runs while it has fuel or its battery has charge
-export const genFed = (state, x, y, o = tileAt(state.world, x, y)?.obj) => !!o && (fuelOf(o) > 0 || chargeOf(genBattery(state, x, y)) > 0);
+export const genFed = (state, x, y, o = tileAt(state.world, x, y)?.obj) => !!o && !broken(state, x, y, 'generator') && (fuelOf(o) > 0 || chargeOf(genBattery(state, x, y)) > 0);
 export function generatorNight(state, x, y) { const o = tileAt(state.world, x, y)?.obj; if (!o?.runMins) return o?.off ? 0 : generatorBurn(state, x, y); return Math.ceil(generatorTier(o).fuelPerDay * Math.min(1, (o.run || 0) / o.runMins) * 4 - 1e-6) / 4; }
 // Build 247: the fuel tank tops up its generator whenever it has room. Build 315: it hooks to one generator beside it (a
 // Power Station by any of its four tiles), and a generator takes one tank: tanks claim in tile order, each the first free
@@ -2157,22 +2160,22 @@ const POW = new WeakMap();
 export function lineNet(state) {
   const w = state.world, rev = state.lineRev || 0, hit = POW.get(state);
   if (hit && hit.rev === rev && hit.w === w) return hit;
-  const idx = (x, y) => y * w.w + x, comp = new Map(); let nComp = 0;
+  const idx = (x, y) => y * w.w + x, comp = new Map(), bad = state.fault?.kind === 'line' ? idx(state.fault.x, state.fault.y) : -1; let nComp = 0;   /* 782: a blown fuse: that tile is no line at all */
   for (let i = 0; i < w.tiles.length; i++) {
-    if (!w.tiles[i].line || comp.has(i)) continue;
+    if (!w.tiles[i].line || i === bad || comp.has(i)) continue;
     const c = nComp++; comp.set(i, c); const q = [i];
-    while (q.length) { const j = q.pop(), x = j % w.w, y = (j - x) / w.w; for (const [dx, dy] of N4) { const t = tileAt(w, x + dx, y + dy); if (t?.line && !comp.has(idx(x + dx, y + dy))) { comp.set(idx(x + dx, y + dy), c); q.push(idx(x + dx, y + dy)); } } }
+    while (q.length) { const j = q.pop(), x = j % w.w, y = (j - x) / w.w; for (const [dx, dy] of N4) { const t = tileAt(w, x + dx, y + dy); if (t?.line && idx(x + dx, y + dy) !== bad && !comp.has(idx(x + dx, y + dy))) { comp.set(idx(x + dx, y + dy), c); q.push(idx(x + dx, y + dy)); } } }
   }
   const cap = new Array(nComp).fill(0), dist = new Map(), queue = [], stations = [], gives = new Map();
   for (const { x, y, t } of generatorTiles(state)) {
     if (t.obj.off || !genFed(state, x, y, t.obj)) continue;   // switched off, or out of fuel and charge: no power
     const seen = new Set(), gen = t.obj;
-    for (const [X, Y] of genReach(gen, x, y)) { const t = tileAt(w, X, Y), k = idx(X, Y); if (!t?.line) continue; seen.add(comp.get(k)); if (!dist.has(k)) { dist.set(k, 1); queue.push(k); } }
+    for (const [X, Y] of genReach(gen, x, y)) { const t = tileAt(w, X, Y), k = idx(X, Y); if (!t?.line || k === bad) continue; seen.add(comp.get(k)); if (!dist.has(k)) { dist.set(k, 1); queue.push(k); } }
     if (isStation(gen)) { stations.push({ k: idx(x, y), comps: [...seen], P: generatorTier(gen).power }); continue; }   // Build 307: shared out below, once the lines' draw is known
     gives.set(idx(x, y), [...seen].map(c => [c, generatorTier(gen).power / seen.size]));
     for (const c of seen) cap[c] += generatorTier(gen).power / seen.size;   // Build 235: touching two separate runs, it splits its power between them (it gave each all of it)
   }
-  while (queue.length) { const j = queue.shift(), x = j % w.w, y = (j - x) / w.w, d = dist.get(j); for (const [dx, dy] of N4) { const t = tileAt(w, x + dx, y + dy), k = idx(x + dx, y + dy); if (t?.line && !dist.has(k)) { dist.set(k, d + 1); queue.push(k); } } }
+  while (queue.length) { const j = queue.shift(), x = j % w.w, y = (j - x) / w.w, d = dist.get(j); for (const [dx, dy] of N4) { const t = tileAt(w, x + dx, y + dy), k = idx(x + dx, y + dy); if (t?.line && k !== bad && !dist.has(k)) { dist.set(k, d + 1); queue.push(k); } } }
   const used = new Array(nComp).fill(0), on = new Set();
   const machines = machineTiles(state).filter(({ x, y, t }) => t.line && dist.has(idx(x, y))).sort((a, b) => dist.get(idx(a.x, a.y)) - dist.get(idx(b.x, b.y)));
   const demand = new Map(); for (const { x, y, t } of machines) { if (t.obj.off) continue; const k = idx(x, y); demand.set(k, (demand.get(k) || 0) + machinePower(t.obj)); }   // a tower's machines draw together
@@ -2355,6 +2358,7 @@ export function beltStep(state) {
   REC = { before: new Map(tiles.map(([k]) => [k, heldCount(w.tiles[k].load)])), out: new Map(), ev: [] };
   for (const [k, d] of tiles) {
     const x = k % w.w, y = (k - x) / w.w, t = w.tiles[k]; if (!t.load?.length) continue;
+    if (broken(state, x, y, 'belt')) continue;   // Build 782: slipped: what is on it stays, and the belts behind it fill up
     if ((state.beltTick || 0) % beltEvery(t)) continue;   // Build 217: not this tile's beat
     if (isSorter(t.obj?.kind)) { splitStep(state, t, x, y, net); continue; }
     const nx = net.next.get(k); if (!nx) continue; const n = w.tiles[nx.k];   // Build 183: on the way it points, only
@@ -2714,7 +2718,7 @@ export function pickerTick(state, dtMinutes = 0) {
   const pickers = machineTiles(state, 'picker'), reserved = new Set(pickers.map(p => p.t.obj.job).filter(j => j && !j.taken).map(j => j.y * w.w + j.x));
   for (const { x, y, t } of pickers) {
     const o = t.obj, P = machineTier(o), held = o.held = o.held || [];
-    if (o.off || !net.on.has(y * w.w + x)) { if (o.job && !o.job.taken) o.job = null; continue; }   // no power: the boom folds back, a crop already cut is kept
+    if (o.off || !net.on.has(y * w.w + x) || broken(state, x, y, 'picker')) { if (o.job && !o.job.taken) o.job = null; continue; }   // no power: the boom folds back, a crop already cut is kept
     for (let guard = 0; guard < 64; guard++) {
       const j = o.job;
       if (j) {
@@ -2792,7 +2796,7 @@ export function planterTick(state, dtMinutes = 0) {
   const planters = machineTiles(state, 'planter'), reserved = new Set(planters.map(p => p.t.obj.job).filter(j => j && !j.sown).map(j => j.y * w.w + j.x));
   for (const { x, y, t } of planters) {
     const o = t.obj, P = machineTier(o); o.seeds = o.seeds || []; o.bags = o.bags || [];
-    if (o.off || !net.on.has(y * w.w + x)) { o.job = null; continue; }   // no power: the boom folds back
+    if (o.off || !net.on.has(y * w.w + x) || broken(state, x, y, 'planter')) { o.job = null; continue; }   // no power: the boom folds back
     for (let guard = 0; guard < 64; guard++) {
       const j = o.job;
       if (j) {

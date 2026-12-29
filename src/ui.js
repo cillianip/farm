@@ -3,6 +3,7 @@ import { watchZoom } from './render/zoom.js';   // Build 765
 import { drawSide as fishSide, fishLook, tubSprite } from './render/fish.js';   // Build 723
 import { drainIcon, fishCatIcon, fishFeederIcon, pondMatIcon } from './render/pond.js';
 import { pawnSignSprite } from './render/sprites.js';   // Build 773
+import { repair } from './render/faultart.js';   // Build 782
 import { easelIcon } from './render/easel.js';   // Build 768
 import { stockBoardIcon } from './render/stockboard.js';   // Build 734   // Build 718 (725)
 import * as ST from './station.js';   // Build 376
@@ -431,7 +432,7 @@ export class UI {
   }
 
   // ---------- panels ----------
-  closePanel() { if (this.openPanel?.remote && ROOT === document) { this.game.coop?.uiClose(); if (this.panelHover) this.hideHover(); } else if (this.game.coop?.visiting && ROOT === document && /^(wheel|basket|race|egg|crash|bj|pk|plinko|cutboard|computer|artoffer|pictures)$/.test(this.openPanel?.key || '')) this.game.coop.uiClose(true);   // Build 291: a table closed on a guest's screen   // Build 285; Build 290: its card goes with it
+  closePanel() { if (this.openPanel?.remote && ROOT === document) { this.game.coop?.uiClose(); if (this.panelHover) this.hideHover(); } else if (this.game.coop?.visiting && ROOT === document && /^(wheel|basket|race|egg|crash|bj|pk|plinko|cutboard|computer|artoffer|pictures|fault)$/.test(this.openPanel?.key || '')) this.game.coop.uiClose(true);   // Build 291: a table closed on a guest's screen   // Build 285; Build 290: its card goes with it
     $('panel-body').style.minHeight = ''; if (this.onClosePanel) { this.onClosePanel(); this.onClosePanel = null; } if (this.openPanel) this.game.sound.play(this.openPanel.key === 'chest' ? 'chestClose' : 'close'); const pn = $('panel'); pn.classList.remove('open'); setTimeout(() => { if (!this.openPanel) pn.classList.add('hidden'); }, 220); this.openPanel = null; this.held = null; this.renderHotbar(); }
   // Build 194: hold a slot that loads or takes back (data-hold) and after a moment it goes on, one at a time, until you let
   // go or move off it. The panel is rebuilt after each one, so each repeat clicks whatever slot is now under the cursor.
@@ -2733,6 +2734,21 @@ export class UI {
   openComputer() { this.show('Computer', body => drawComputer(this, body), 'computer'); }
   // Build 761: a picture at your counter, and the ones you have bought (each on the screen of whoever opened it)
   openOffer() { if (!this.state.market?.caller) return this.toast('They have gone'); this.artDo('stay'); const c = this.state.market.caller; this.show(c.buy ? `${c.name} wants to buy` : `${c.name} has ${DL.isGood(c.key) ? 'something' : 'a picture'} to sell`, body => drawOffer(this, body), 'artoffer'); }
+  // Build 782: mending what broke, by hand (render/faultart.js); done, the panel closes itself so you see it work again
+  openFault(x, y) {
+    const g = this.game, s = () => g.state, look = S.faultLook(s()); if (!look || look.x !== x || look.y !== y) return; let stop = null;
+    this.show(S.FAULTS[look.kind].name, body => {
+      const c = document.createElement('canvas'), say = el('div', 'fault-say'); c.className = 'fault-cv'; body.append(c, say); stop?.();
+      stop = repair(c, look, { say: h => { say.innerHTML = h; }, sound: n => g.sound.play(n), fixed: () => { this.closePanel(); this.faultDo(x, y); } });
+      const watch = () => { if (this.openPanel?.key !== 'fault' || !c.isConnected) return stop?.(); if (!S.faultAt(s(), x, y)) { this.closePanel(); return this.toast('Mended already.'); } setTimeout(watch, 300); }; setTimeout(watch, 300);   /* a friend got there first */
+    }, 'fault');
+    this.onClosePanel = () => stop?.();
+  }
+  faultDo(x, y) {
+    const g = this.game; if (g.coop?.visiting) return g.coop.input('mend', { x, y });
+    const r = S.mendFault(g.state, x, y); if (!r.ok) return this.toastRes(r);
+    g.sound.play('pumpSet'); g.addFloat(r.float, x + 0.5, y - 0.3, '#f6c453'); g.coop?.markDirty(); g.save();
+  }
   openEasel(x, y) { this.artPage = 0; this.standPick = false; this.show('Picture stand', body => drawStand(this, body, x, y), 'easel'); this.openPanel.watch = () => JSON.stringify([this.state.world.tiles[y * this.state.world.w + x]?.obj?.pic ?? null, (this.state.art?.own || []).map(o => [o.id, !!o.out])]); }   // Build 768
   openPictures() { this.artPage = 0; this.artSel = null; this.show('Your pawnshop', body => drawPictures(this, body), 'pictures'); }
   // your answer: stay (you are looking), pay, offer, no; 763: accept, ask (a buyer); out, in, copy (one of your pictures, by id). A guest's goes to the host, who gives it as them

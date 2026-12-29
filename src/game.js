@@ -688,6 +688,7 @@ export class Game {
     for (const { x, y, t } of S.coldTiles(s)) out.push([t.obj.kind, { x, y, w: 1, h: 1 }, () => this.ui.openCold(x, y), x, y]);   // Build 252
     for (const { x, y } of S.cutboardTiles(s)) out.push(['cutboard', { x, y, w: 1, h: 1 }, () => this.ui.openCutboard(x, y), x, y]);   // Build 251
     for (const { x, y } of S.ovenTiles(s)) out.push(['oven', { x, y, w: 1, h: 1 }, () => this.ui.openOven(x, y), x, y]);
+    if (s.fault) out.push(['fault', { x: s.fault.x, y: s.fault.y, w: 1, h: 1 }, () => this.ui.openFault(s.fault.x, s.fault.y), s.fault.x, s.fault.y]);   // Build 782
     for (const { x, y } of S.objTiles(s, 'easel')) out.push(['easel', { x, y, w: 1, h: 1 }, () => this.ui.openEasel(x, y), x, y]);   // Build 768
     for (const { x, y } of S.objTiles(s, 'stockboard')) out.push(['stockboard', { x, y, w: 1, h: 1 }, () => this.ui.openStockBoard(), x, y]);   // Build 734
     for (const { x, y } of S.objTiles(s, 'ksign')) out.push(['ksign', { x, y, w: 1, h: 1 }, () => { markKitchenSeen(s); this.ui.openCatalogue('kitchen'); }, x, y]);
@@ -917,6 +918,7 @@ export class Game {
   hitTest() {
     if (!this.mouse.inside) return null;
     const mx = (this.mouse.x + this.cam.x) / CONFIG.scale, my = (this.mouse.y + this.cam.y) / CONFIG.scale;
+    { const F = !this.state.market?.at && !S.inCave(this.state) && this.state.fault; if (F) { const up = this.faultTop(F), x = F.x * 16, y = F.y * 16 - up; if (mx >= x && mx < x + 16 && my >= y && my < y + 16 + up) return { kind: 'fault', x: F.x, y: F.y, near: { x: F.x, y: F.y, w: 1, h: 1 }, rect: [x, y, 16, 16 + up], label: `${S.FAULTS[F.kind].name}: ${S.FAULTS[F.kind].says}. Click to mend it` }; } }   // Build 782: what broke, whatever is stacked or growing there
     for (const o of this.interactables()) { const [x, y, w, h] = o.rect; if (mx >= x && mx < x + w && my >= y && my < y + h) return o; }
     const away = !!this.state.market?.at;   // Build 154: at the market and in the cellar there are no beds to harvest, but you can still eat and drink
     const t = away ? null : tileAt(this.state.world, this.mouse.tx, this.mouse.ty);
@@ -936,8 +938,20 @@ export class Game {
   // Click on an interactable. Returns true when handled.
   // Build 207: the hoe in hand over a placed machine (a dryer, pusher, hopper, picker, planter, extra rack or bin):
   // the click goes to the hoe, which takes it back into a pocket if it is empty. Chests and crates lift by holding.
+  // Build 782: how far what stands on the broken part's tile rises over it, in pixels; and the mark over it: a spanner in a tag, with what is wrong shown there
+  faultTop(F) { const t = tileAt(this.state.world, F.x, F.y); return S.isTower(t) ? 14 : t?.obj && t.obj.kind !== 'drain' && t.obj.kind !== 'sprinkler' ? 5 : 0; }
+  drawFault(ctx, F, cx, cy, now) {
+    const u = CONFIG.scale, X = F.x * T - cx, Y = F.y * T - cy, up = this.faultTop(F) * u, k = F.kind, dot = (x, y, c, w = 1, h = w) => { ctx.fillStyle = c; ctx.fillRect(X + Math.round(x) * u, Y - up + Math.round(y) * u, w * u, h * u); };
+    if (['pipe', 'sprinkler'].includes(k)) for (let i = 0; i < 9; i++) { const q = (now / 620 + i * 0.37) % 1, a = -0.5 - i * 0.27, v = 6 + (i % 3) * 2; dot(8 + Math.cos(a) * v * q * 1.2, 9 + Math.sin(a) * v * q * 1.6 + q * q * 12, ['#8cc8f0', '#4f9ad4', '#e0f6ff'][i % 3]); }
+    if (k === 'line' && now % 1700 < 260) for (let i = 0; i < 5; i++) dot(8 + Math.sin(i * 2.4 + Math.floor(now / 70)) * 5, 8 + Math.cos(i * 1.7 + Math.floor(now / 70)) * 4, i & 1 ? '#fff8c0' : '#ffd040');
+    if (k === 'engine' || k === 'generator') for (let i = 0; i < 3; i++) { const q = (now / 2100 + i / 3) % 1; ctx.globalAlpha = 0.6 * (1 - q); dot(11 + Math.sin(q * 5 + i) * 2, 2 - q * 11, '#4a4648', 2 + (q > 0.5 ? 1 : 0)); ctx.globalAlpha = 1; }
+    const by = -13 - (Math.floor(now / 700) & 1); dot(2, by, '#3b2314', 12, 11); dot(6, by + 11, '#3b2314', 4, 1); dot(7, by + 12, '#3b2314', 2, 1); dot(3, by + 1, '#f6e7c4', 10, 9); dot(7, by + 10, '#f6e7c4', 2, 1);
+    for (const [x, y] of [[8, 2], [11, 5], [8, 3], [9, 4], [10, 5], [8, 4], [8, 5], [9, 5], [7, 6], [6, 7], [5, 8], [7, 5], [6, 6], [5, 7], [8, 6], [7, 7], [6, 8]]) dot(x, by + y, '#b43a2c');
+  }
+  // a toast the moment something breaks, on every screen; one there when the farm opens says nothing
+  faultNote() { const F = this.state.fault, k = F ? `${F.x},${F.y},${F.kind},${F.day}` : ''; if (this.faultSeen === undefined || this.faultFarm !== this.state.seed) { this.faultSeen = k; this.faultFarm = this.state.seed; return; } if (k === this.faultSeen) return; this.faultSeen = k; if (F) { this.ui.toast(`${S.FAULTS[F.kind].name} ${/^(has|is) /.test(S.FAULTS[F.kind].says) ? '' : 'is '}${S.FAULTS[F.kind].says}. A spanner hangs over it.`, 'warn'); this.sound.play('clank'); } }
   hoeTakes(o) {
-    const it = this.hotbarItem(); if (!(it?.kind === 'tool' && it.tool === 'hoe') || o.x == null || this.state.market?.at) return false;
+    if (o.kind === 'fault') return false; const it = this.hotbarItem(); if (!(it?.kind === 'tool' && it.tool === 'hoe') || o.x == null || this.state.market?.at) return false;
     const t = tileAt(this.state.world, o.x, o.y); return !!(t && ((t.obj && !['chest', 'dcrate', 'rack', 'whdesk'].includes(t.obj.kind)) || t.stack?.length));   // Build 398: not the warehouse's own
   }
   // Build 218: how far down the road the truck is (tiles): 0 parked, sliding out over the first minutes of the midday run
@@ -1001,6 +1015,7 @@ export class Game {
       case 'stove': { if (it?.tool === 'can' || it?.kind === 'salt' || it?.kind === 'slice') { const r = it.tool === 'can' ? S.addWater(s, o.x, o.y, 1) : it.kind === 'salt' ? S.addSalt(s, o.x, o.y, 1) : S.addCroutons(s, o.x, o.y, this.selected); if (r.msg) this.ui.toastRes(r); if (r.ok) { this.addFloat(r.float, o.x + 0.5, o.y - 0.6, it.tool === 'can' ? '#8cc6f0' : '#f6c453'); this.sound.play(it.tool === 'can' ? 'water' : 'rackPlace'); this.save(); } else this.ui.openStove(o.x, o.y); return true; }   // Build 262: water from the can, salt, croutons
         if (S.isIngredient(it) || S.meatRefusal(it, true)) { const r = S.addToPot(s, o.x, o.y, this.selected, Infinity); if (r.msg) this.ui.toastRes(r); if (r.ok) { this.addFloat(r.float, o.x + 0.5, o.y - 0.6, '#f6c453'); this.sound.play('rackPlace'); this.save(); } return true; } this.ui.openStove(o.x, o.y); return true; }   // Build 242
       case 'dispatch': { if (it?.kind === 'dish') { const r = S.putInDispatch(s, o.x, o.y, this.selected); if (r.msg) this.ui.toastRes(r); if (r.ok) { this.addFloat(r.float, o.x + 0.5, o.y - 0.2, '#f6c453'); this.sound.play('drop'); this.save(); } return true; } this.ui.openDispatch(o.x, o.y); return true; }
+      case 'fault': { this.ui.openFault(o.x, o.y); return true; }   // Build 782
       case 'easel': { this.ui.openEasel(o.x, o.y); return true; }   // Build 768
       case 'stockboard': { this.ui.openStockBoard(); return true; }   // Build 734
       case 'ksign': { markKitchenSeen(s); this.ui.openCatalogue('kitchen'); return true; }   // Build 462: seen
@@ -1203,6 +1218,7 @@ export class Game {
     if (S.inCave(this.state)) return this.caveInfo(x, y);   // Build 435
     const w = this.state.world, t = tileAt(w, x, y);
     if (!t) return { title: '' };
+    { const F = S.faultAt(this.state, x, y), D = F && S.FAULTS[F.kind]; if (D) return { title: D.name, sub: `Broken: ${D.says}. ${D.stops} Click it to mend it.` }; }   // Build 782
     if (t.t === 'rock') return { title: '' };   // Build 452
     if (t.t === 'shop' || t.t === 'shopwall' || t.t === 'shopdoor') { const o = t.obj; if (o?.kind === 'icecounter') return { title: 'The counter', sub: `Customers come to it while the market is open. Stand behind it to serve (quicker, and they tip), or hire servers.`, help: 'Tubs in the freezers on the work floor sell over it.' }; if (o?.kind === 'iceboard') return { title: 'The menu board', sub: 'Ice cream machines, freezers and fridges, straight into your pockets.' };
       if (!o) return { title: 'Your ice cream store', sub: t.kfloor ? 'The work floor: set ice cream machines, freezers and fridges here. The store is on the mains: no line needed.' : t.t === 'shopdoor' ? 'Out to the market.' : 'Where customers wait at the counter.' }; }
@@ -1386,7 +1402,7 @@ export class Game {
     P.frames = 0; P.since = now; P.worst = 0; P.spikes = 0;
   }
   update(dt, now) {
-    const s = this.state;
+    const s = this.state; this.faultNote();
     if (this.jail || this.station || this.drive || this.trainCut || this.race || this.podium) this.runBehind(dt);   /* 772: the podium too: friends' work stood still while the host watched it */   // Build 381: in co-op the farm goes on meanwhile
     if (this.podium) { const C = this.podium; C.t = (performance.now() - C.at) / 1000; if (C.t > PODIUM_LEN || (C.skip && C.t > 1.5)) this.endPodium(); return; }   // Build 542
     if (this.trainCut) { const C = this.trainCut; C.t = (performance.now() - C.at) / 1000; if (C.t > 9.5) this.endTrainCut(); else if (C.skip && C.t > 1) { C.skip = false; this.skipCut('train', () => this.endTrainCut()); } this.ui.renderGuide(); return; }   // Build 386 (387: a vote in co-op)
@@ -2213,8 +2229,9 @@ export class Game {
     this.feedDawn(); this.drawPondFish(ctx, now, cx, cy);   // Build 723: the fish under the water, before what stands over it (725: the morning's feed)
     drawables.sort((a, b) => a.y - b.y);
     for (const d of drawables) d.draw();
+    if (s.fault) this.drawFault(ctx, s.fault, cx, cy, now);   // Build 782
     { // the E marker (Build 88): a key cap over the station E opens. It fades in and out and slides when the station changes
-      const t = !this.ui.openPanel && !this.action && !this.title && !this.cut && !this.intro && !this.arrive ? this.eTarget() : null, show = t && !(this.hit && this.hit.kind === t.key) && !(t.key === 'barrow' && this.state.barrow?.held) && !(t.key === 'forklift' && this.state.forklift?.mounted), u = CONFIG.scale;
+      const t = !this.ui.openPanel && !this.action && !this.title && !this.cut && !this.intro && !this.arrive ? this.eTarget() : null, show = t && t.key !== 'fault' /* 782: its spanner is the mark */ && !(this.hit && this.hit.kind === t.key) && !(t.key === 'barrow' && this.state.barrow?.held) && !(t.key === 'forklift' && this.state.forklift?.mounted), u = CONFIG.scale;
       const M = this.eMark = this.eMark || { x: 0, y: 0, a: 0 }, dt = Math.min(0.1, (now - (M.t || now)) / 1000); M.t = now;
       if (show) { const gx = t.b.x + t.b.w / 2, gy = t.b.y - (t.key === 'easel' ? EASEL_H / 16 - 0.98 : 0.02);   /* 769: over the picture, not on it */ if (M.a < 0.05) { M.x = gx; M.y = gy; } else { const k = Math.min(1, dt * 14); M.x += (gx - M.x) * k; M.y += (gy - M.y) * k; } }
       M.a = Math.max(0, Math.min(1, M.a + (show ? 6 : -6) * dt));
