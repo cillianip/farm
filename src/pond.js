@@ -31,6 +31,7 @@ export function pondMarkWhy(state, x, y) {
   if (t.track) return 'The track runs there';
   if (t.belt || t.line || t.pipe) return `A ${t.belt ? 'belt' : t.line ? 'line' : 'pipe'} runs there: take it up first`;
   if (t.kfloor) return 'Kitchen floor is there';
+  if (t.path) return 'A path is there: lift it with the hoe first';   // Build 791
   return null;
 }
 // the marked tiles, dug tonight: one connected shape (marked tiles touching each other or the pond they extend), paid now

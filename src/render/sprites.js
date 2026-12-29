@@ -2412,3 +2412,4 @@ function vaultChipSprite(value, face, ink) {
     let x = Math.round(10 - w / 2); for (const ch of t) { drawText(ctx, ch, ch === '.' ? x - 1 : x, 7, ink, 1, null); x += adv(ch); }
   });
 }
+export { sprite as cachedSprite };   // Build 791: for deco.js

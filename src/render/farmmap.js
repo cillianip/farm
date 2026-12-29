@@ -26,6 +26,7 @@ function tileLook(state, x, y) {
   if (isTree(w, x, y)) { const { cx, cy } = chunkOfTile(x, y), buy = chunkInRange(cx, cy) && !ownsChunk(w, cx, cy); return { c: shade(buy ? C['Land to buy'] : C['Forest'], wob), area: buy ? 'buy' : null }; }
   if (t.t === 'pond' || t.t === 'pondplan') return { c: t.t === 'pond' ? ((t.pw || 0) >= 1 ? C['Ponds'] : '#8a857b') : '#b8c8a0', area: 'meadow' };   // Build 722
   if (w.meadow && x >= MEADOW.x0 && x <= MEADOW.x1 && y >= MEADOW.y0 && y <= MEADOW.y1 && !t.obj && !t.belt) return { c: shade(C['Water meadow'], wob), area: 'meadow' };
+  if (t.path && !t.obj && !t.belt) return { c: shade({ gravel: '#b0a283', step: '#a19e94', board: '#94724c', brick: '#9c543f', flag: '#92958c' }[t.path], wob), area: null };   // Build 791
   if (t.kfloor) return { c: t.obj ? C['Stoves and stations'] : shade(C['Kitchen floor'], (x + y) % 2 ? 1 : 0.92), area: 'kitchen' };
   if (S.inVanPadOf(state, x, y)) return { c: t.obj ? '#6a5a48' : shade(C['Gravel'], 1.05), area: 'van' };
   if (state.truck && S.inBayOf(state, x, y)) return { c: t.obj ? '#6a5a48' : shade(C['Gravel'], wob), area: 'bay' };

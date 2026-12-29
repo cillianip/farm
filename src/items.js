@@ -6,7 +6,7 @@ import { pieceWord } from './board.js';
 import { meatBand } from './economy.js';
 
 export const madeKey = it => (it.made == null ? '' : ':' + Math.floor(it.made / 1440)) + (it.fz ? 'f' : '');   // Build 252: food that goes off stacks by the day it was made (a frozen one by itself)
-export const itemKey = it => it.kind === 'cup' ? `cup:${it.sk ?? ''}:${it.season || ''}` : it.kind === 'chopped' ? `chopped:${it.species}:${it.q || 0}${it.size > 1 ? ':z' + it.size : ''}${madeKey(it)}` : it.kind === 'slice' ? `slice:${it.name}:${it.grade}:${it.w}${madeKey(it)}` : it.kind === 'dish' || it.kind === 'loose' ? `${it.kind}:${it.name}:${it.grade}:${it.each}${madeKey(it)}` : it.kind === 'bottle' ? `bottle:${it.sips ?? 0}` : it.kind === 'fert' ? `fert:${it.fert.id || it.fert.name}` : `${it.kind}:${it.species || ''}:${it.q || 0}:${it.tool || ''}${it.level ? ':' + it.level : ''}${it.product ? ':' + it.product : ''}${it.f != null && it.f !== 1 ? ':f' + it.f : ''}${it.u ? ':u' : ''}${it.kind === 'meat' || it.kind === 'milk' || it.kind === 'butter' ? madeKey(it) : ''}`;
+export const itemKey = it => it.kind === 'path' ? `path:${it.path}` : it.kind === 'lamp' ? `lamp:${it.lamp}` : it.kind === 'cup' ? `cup:${it.sk ?? ''}:${it.season || ''}` : it.kind === 'chopped' ? `chopped:${it.species}:${it.q || 0}${it.size > 1 ? ':z' + it.size : ''}${madeKey(it)}` : it.kind === 'slice' ? `slice:${it.name}:${it.grade}:${it.w}${madeKey(it)}` : it.kind === 'dish' || it.kind === 'loose' ? `${it.kind}:${it.name}:${it.grade}:${it.each}${madeKey(it)}` : it.kind === 'bottle' ? `bottle:${it.sips ?? 0}` : it.kind === 'fert' ? `fert:${it.fert.id || it.fert.name}` : `${it.kind}:${it.species || ''}:${it.q || 0}:${it.tool || ''}${it.level ? ':' + it.level : ''}${it.product ? ':' + it.product : ''}${it.f != null && it.f !== 1 ? ':f' + it.f : ''}${it.u ? ':u' : ''}${it.kind === 'meat' || it.kind === 'milk' || it.kind === 'butter' ? madeKey(it) : ''}`;
 // Build 316: an item as a pile on a belt or in a crate: crops and dried goods as they are, an egg as its grain with product 'egg'
 export const asPile = it => ({ species: it.species, q: it.q || 0, qty: it.qty, ...(it.u ? { u: 1 } : {}), ...(it.kind === 'egg' ? { product: 'egg' } : it.kind === 'milk' ? { product: 'milk', ...(it.made != null ? { made: it.made } : {}) } : it.kind === 'meat' ? { product: `m:${it.product}:${it.level ?? 1}${it.f != null && it.f !== 1 ? ':' + it.f : ''}`, ...(it.made != null ? { made: it.made } : {}) } : it.product ? { product: it.product } : {}) });   // Build 333: meat as 'm:' and its cut
 export const isFood = it => !!it && (it.kind === 'crop' || it.kind === 'product');   // what sells as food: at the cart, on the counter
@@ -94,6 +94,8 @@ export function itemName(it, species) {
   if (it.kind === 'cistern') return 'Water tank';
   if (it.kind === 'drain') return 'Drain';   // Build 718
   if (it.kind === 'fishfeeder') return 'Fish feeder';   // Build 725
+  if (it.kind === 'path') return CONFIG.deco.paths[it.path].name;   // Build 791
+  if (it.kind === 'lamp') return CONFIG.deco.lamps[it.lamp].name;
   if (it.kind === 'easel') return 'Picture stand';   // Build 768
   if (it.kind === 'stockboard') return 'Stock board';   // Build 734
   if (it.kind === 'pondmat') return it.qty === 1 ? 'Reed mat' : 'Reed mats';   // Build 728
