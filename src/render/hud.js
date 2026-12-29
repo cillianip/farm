@@ -9,7 +9,7 @@ import { breedBenchIcon, cupSprite, birdCrateSprite, eggLook, barnIcon, cowIcon,
 import { produceSprite, cropSprite, driedSprite } from './crops.js';
 import { kitchenIcon, aleBottleIcon, aleBottleHeld, BAR_ALE, drinkBottleHeld } from './kitchen.js';
 import { drainIcon, fishFeederIcon, pondMatIcon } from './pond.js';   // Build 718 (725)
-import { easelIcon } from './easel.js';
+import { easelIcon, pictureIcon, pictureState } from './easel.js';
 import { decoIcon } from './deco.js';   // Build 791
 import { stockBoardIcon } from './stockboard.js';   // Build 734
 import { meatIcon } from './butcher.js';
@@ -147,6 +147,7 @@ export function itemSprite(it, species, sized = false) {   // sized: drawn at th
   if (it.kind === 'fishfeeder') return fishFeederIcon();   // Build 725
   if (it.kind === 'path' || it.kind === 'lamp') return decoIcon(it);   // Build 791
   if (it.kind === 'easel') return easelIcon();
+  if (it.kind === 'picture') return pictureIcon(it);   // Build 795
   if (it.kind === 'stockboard') return stockBoardIcon();   // Build 734
   if (it.kind === 'pondmat') return pondMatIcon();   // Build 728
   if (it.kind === 'pipe') return pipeSprite(10);
@@ -178,7 +179,7 @@ export function itemSprite(it, species, sized = false) {   // sized: drawn at th
 
 // Build 621: the sheds' worth, counted once a game minute and when something is moved, not every frame
 export function drawHud(ctx, state, vw, vh, selected = 0, extra = {}) {
-  const pad = 4 * U;
+  const pad = 4 * U; pictureState(state);
   // money (top-left) with the two numbers that move: last night's sale and what is planted
   const money = formatMoney(extra.money ?? state.money);
   const y = S.yesterday(state), rate = S.fieldValue(state);

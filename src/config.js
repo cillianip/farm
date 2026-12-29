@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 794,
+  build: 795,
   emoteMs: 2200,   // Build 310: how long an emote's bubble stays over the head                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 56, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks. Build 613 (Cillian: more land, not cheaper land): 8 rows more to the south, two rows of plots (CHUNK_RANGE in world.js); an older save gets the rows put in above the cave's (migrate)
@@ -498,7 +498,7 @@ export const CONFIG = {
   coop: { maxPlayers: 6, server: 'https://farm-coop.cillianip.workers.dev', poll: 2000, codeMs: 600000 },   // Build 281: you and three friends on one farm (745, Cillian: six)   // Build 659: `server`: the code server's address (worker/), empty until it is deployed; the host asks it for the reply every `poll` ms while a code keeps (`codeMs`, the Worker's ten minutes)
   player: { speed: 5.5, reach: 1.7, carrySpeed: 0.55, crateSpeed: [0.5, 0.3], pickUpSeconds: 0.5,     // tiles per second, tiles; carrying slows you; hold LMB this long to lift
     heavyAt: 40, heavySpeed: 0.75 },                                           // this many crops in your pockets and you walk slower
-  inventory: { slots: 5, hotbar: 5, stack: 99, cropStack: [12, 24, 36], fertStack: 10 },   // pockets hold few crops (Build 85): a basket raises the stack; seeds are light and stack to 99; chests and counters stack to 99
+  inventory: { slots: 5, hotbar: 5, stack: 99, cropStack: [24], fertStack: 10 },   // pockets hold few crops (Build 85): a basket raises the stack; seeds are light and stack to 99; chests and counters stack to 99
   basket: { prices: [60], slots: [0, 3] },    // Build 742 (Cillian: too good, five feels better): no longer sold; `prices` is what a bought one is paid back. Build 605 (Cillian): one basket, 5 pockets to 8. Build 212: more pocket slots (kinds of thing at once), not bigger stacks
   barrow: { price: 120, slots: 6, stack: 48, speed: 0.75 },
   // Build 644: Christmas things, a look and a laugh: the presents stand on your grass; snowballs come twenty to a pack and fly `range` tiles

@@ -5,7 +5,8 @@ import { drainIcon, fishCatIcon, fishFeederIcon, pondMatIcon } from './render/po
 import { pawnSignSprite } from './render/sprites.js';   // Build 773
 import { repair } from './render/faultart.js';   // Build 782
 import { decoIcon } from './render/deco.js';   // Build 791
-import { easelIcon } from './render/easel.js';   // Build 768
+import { pictureOf } from './art.js';
+import { easelIcon, pictureIcon } from './render/easel.js';   // Build 768
 import { stockBoardIcon } from './render/stockboard.js';   // Build 734   // Build 718 (725)
 import * as ST from './station.js';   // Build 376
 import { freightIcon } from './render/station.js';   // Build 378
@@ -109,6 +110,7 @@ export function itemIcon(item, species, size = 48) {
   else if (item.kind === 'fishfeeder') src = fishFeederIcon();   // Build 725
   else if (item.kind === 'path' || item.kind === 'lamp') src = decoIcon(item);   // Build 791
   else if (item.kind === 'easel') src = easelIcon();
+  else if (item.kind === 'picture') src = pictureIcon(item);   // Build 795
   else if (item.kind === 'stockboard') src = stockBoardIcon();   // Build 734
   else if (item.kind === 'pondmat') src = pondMatIcon();   // Build 728
   else if (['desal', 'cistern', 'solar', 'battery', 'cable', 'bin'].includes(item.kind)) src = stationIcon(item.kind);   // Build 384: and the bulk bin   // Build 349 (Build 358: solar)
@@ -391,6 +393,9 @@ export class UI {
     } else if (it.kind === 'fert') {
       const n = fertGrade(it.fert);
       html += `<div class="pc-row"><span>Grade</span><span>${'●'.repeat(n)}${'○'.repeat(3 - n)} ${GRADE_WORD[n]}</span></div><div class="pc-note">${esc(fertDescribe(it.fert))}</div><div class="pc-note">Click a tilled bed to work it in. One bag, one harvest: a regrowing plant wants a fresh bag each time.</div>`;
+    } else if (it.kind === 'picture') {   // Build 795
+      const o = DL.yours(s).find(q => q.id === it.pic), X = pictureOf(s, it.key); html += `<div class="pc-sub">${esc(it.by || '')}</div>`; if (o) html += `<div class="pc-row"><span>You paid</span><span>${formatMoney(o.paid)}</span></div><div class="pc-row"><span>Usual price today</span><span>${o.known ? 'none: a known fake' : formatMoney(o.worth)}</span></div>`;
+      html += `<div class="pc-row"><span>Condition</span><span>${X.wear ? `${esc(X.wear.name)}, ${Math.round(X.wear.worth * 100)}% of the price` : 'Good'}</span></div><div class="pc-note">Click a picture stand with it in your hand to hang it. To sell it, carry it to your stall.</div>`;
     } else if (it.kind === 'sprinkler') {
       const tier = CONFIG.sprinkler.tiers[it.level || 0], R = tier.radius, n = (2 * R + 1) ** 2 - 1;
       html += `<div class="pc-row"><span>Waters</span><span>the ${n} beds around it</span></div><div class="pc-row"><span>Flow</span><span>drinks ${tier.draw} ${tier.draw === 1 ? 'tile' : 'tiles'} of it</span></div><div class="pc-row"><span>Water bill</span><span>${formatMoney(CONFIG.sprinkler.pricePerPour)} a pour</span></div><div class="pc-note">Set it on pipe the flow reaches with at least that much left. While you are awake it tops up any bed around it the moment it dries below the band. The hoe picks it up.</div>`;
@@ -2803,16 +2808,17 @@ export class UI {
     const r = S.mendFault(g.state, x, y); if (!r.ok) return this.toastRes(r);
     g.sound.play('pumpSet'); g.addFloat(r.float, x + 0.5, y - 0.3, '#f6c453'); g.coop?.markDirty(); g.save();
   }
-  openEasel(x, y) { this.artPage = 0; this.standPick = false; this.show('Picture stand', body => drawStand(this, body, x, y), 'easel'); this.openPanel.watch = () => JSON.stringify([this.state.world.tiles[y * this.state.world.w + x]?.obj?.pic ?? null, (this.state.art?.own || []).map(o => [o.id, !!o.out])]); }   // Build 768
+  openEasel(x, y) { this.artPage = 0; this.standPick = false; this.show('Picture stand', body => drawStand(this, body, x, y), 'easel'); this.openPanel.watch = () => JSON.stringify([this.state.world.tiles[y * this.state.world.w + x]?.obj?.pic ?? null, (this.state.art?.own || []).map(o => [o.id, !!o.out, !!o.item, !!o.hung]), this.state.inventory.slots.map(it => it?.pic ?? 0)]); }   // Build 768
   openPictures() { this.artPage = 0; this.artSel = null; this.show('Your pawnshop', body => drawPictures(this, body), 'pictures'); }
   // your answer: stay (you are looking), pay, offer, no; 763: accept, ask (a buyer); out, in, copy (one of your pictures, by id). A guest's goes to the host, who gives it as them
   artDo(act, price, id) {
     const g = this.game, s = g.state; if (g.coop?.visiting) return g.coop.input('art', { act, price, id });
     if (['stay', 'pay', 'offer', 'no', 'accept', 'ask'].includes(act)) { const no = this.notMine('caller'); if (no) return g.ui.toast(no, 'warn'); }
-    const r = act === 'pay' ? DL.payAsk(s) : act === 'offer' ? DL.offerFor(s, price) : act === 'no' ? DL.sendOff(s) : act === 'accept' ? DL.acceptBuyer(s) : act === 'ask' ? DL.askBuyer(s, price) : act === 'out' ? DL.putOut(s, id, price) : act === 'in' ? DL.takeIn(s, id) : act === 'copy' ? DL.sellCopy(s, id) : act === 'hang' ? DL.hangUp(s, price, id) : act === 'off' ? DL.takeDown(s, price) : DL.stay(s); if (act === 'stay') return;
+    const r = act === 'pay' ? DL.payAsk(s) : act === 'offer' ? DL.offerFor(s, price) : act === 'no' ? DL.sendOff(s) : act === 'accept' ? DL.acceptBuyer(s) : act === 'ask' ? DL.askBuyer(s, price) : act === 'out' ? DL.putOut(s, id, price) : act === 'in' ? DL.takeIn(s, id) : act === 'copy' ? DL.sellCopy(s, id) : act === 'home' ? DL.takeHome(s, id) : act === 'hang' ? DL.hangUp(s, price, id) : act === 'off' ? DL.takeDown(s, price) : DL.stay(s); if (act === 'stay') return;
     if (!r.ok) return g.ui.toastRes(r);
     if (r.hung) { g.sound.play('rackPlace'); g.coop?.markDirty(); g.save(); if (this.openPanel?.key === 'easel') this.refresh(); return; }   // Build 768
-    if (r.bought) { g.sound.play('coins'); g.addFloat(r.float, s.player.x, s.player.y - 1.6, '#f6c453'); g.ui.toast(`Yours: ${DL.titleOf(s, r.bought)}, for ${formatMoney(r.paid)}.${r.people ? ` ${r.people} more ${r.people === 1 ? 'person knows' : 'people know'} your farm.` : ''} ${DL.isGood(r.bought) ? 'It is in your pawnshop, at your stall.' : 'It comes home with you: click a picture stand on the farm to put it up, or sell it from your pawnshop.'}`); }
+    if (r.home) { g.sound.play('move'); g.ui.toast('In your pocket: click a picture stand at home to hang it'); g.coop?.markDirty(); g.save(); return; }   // Build 795
+    if (r.bought) { g.sound.play('coins'); g.addFloat(r.float, s.player.x, s.player.y - 1.6, '#f6c453'); g.ui.toast(`Yours: ${DL.titleOf(s, r.bought)}, for ${formatMoney(r.paid)}.${r.people ? ` ${r.people} more ${r.people === 1 ? 'person knows' : 'people know'} your farm.` : ''} ${DL.isGood(r.bought) ? 'It is in your pawnshop, at your stall.' : r.pocket ? 'It is in your pocket: hang it on a picture stand at home, or sell it from your pawnshop.' : 'Your pockets are full, so it waits at your pawnshop.'}`); }
     else if (r.sold) { g.sound.play('coins'); g.addFloat(r.float, s.player.x, s.player.y - 1.6, '#f6c453'); g.ui.toast(`Sold: ${DL.titleOf(s, r.sold)}, to ${r.who} for ${formatMoney(r.total)}. ${r.people} more ${r.people === 1 ? 'person knows' : 'people know'} your farm.`); }
     else if (r.copy) { g.sound.play('coins'); g.addFloat(r.float, s.player.x, s.player.y - 1.6, '#f6c453'); }
     else if (r.walked) g.ui.toast('They gave up and left.', 'warn'); else if (r.rude) g.ui.toast('That was an insult. People will hear about it.', 'warn'); g.save();
