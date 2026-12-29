@@ -7624,12 +7624,17 @@ await test('Build 779: a famous picture has its own price and news: a third of t
 });
 await test('Build 779: a young painter who makes it has an early picture go famous: it runs far ahead and all the others go up after it; one who does not has none; yours is still yours', async () => {
   const A = await import('../src/art.js'), W = await import('../src/web.js'), { PAINTERS } = await import('../src/painters.js'); let rose = 0, none = 0;
-  for (let seed = 1; seed <= 15; seed++) { const s = { seed, minutes: 800 * 1440 + 600, art: { from: 20 } }, C = A.artWorld(s);
+  for (let seed = 1; seed <= 26; seed++) { const s = { seed, minutes: 800 * 1440 + 600, art: { from: 20 } }, C = A.artWorld(s);
     for (const p of PAINTERS.filter(q => q.young && C.start[q.id] != null)) { const L = C.life[p.id], X = C.risen[p.id]; if (!L.luck) { none++; assert.ok(!X && !A.allFamous(s).some(f => f.key.startsWith(p.id))); continue; } if (C.day < L.rise + 60) continue; rose++;
       const i = L.rise - C.start[p.id], all = C.price[p.id], up = all[i + 60] / all[i - 1], own = X.line[60] / X.line[0]; assert.ok(up > 1.5, `${p.id} the others follow: ${up}`); assert.ok(own > up * 2.5, `and it runs ahead: ${own} against ${up}`); assert.ok(A.parseKey(X.key).n <= p.made[p.rise[0]][1], 'one of the first'); assert.equal(A.pictureOf(s, X.key).name, p.rise[1]); assert.match(W.page(s, A.urlOf(s, X.key)).html, /data-graph/);
       const early = { seed, minutes: (L.rise - 2) * 1440, art: { from: 20 } }; assert.notEqual(A.pictureOf(early, X.key).name, p.rise[1], 'nobody knows beforehand'); assert.equal(A.pictureOf(early, X.key).size.name, A.pictureOf(s, X.key).size.name, 'the same picture');
       const mine = { ...s, art: { from: 20, log: [{ d: L.rise - 1, key: X.key, price: 50, seller: 'x' }] } }, k = A.artWorld(mine).risen[p.id].key; assert.equal(k, X.key); assert.equal(A.ownerOf(mine, k), A.YOU, 'bought before, still yours'); A.artWorld(s); } }
   assert.ok(rose >= 8 && none >= 8, `${rose} ${none}`);
+});
+await test('Build 780: most new painters fade: the unlucky end below what their first pictures cost, the rest above', async () => {
+  const P = await import('../src/artprice.js'), { PAINTERS } = await import('../src/painters.js'), n = [0, 0, 0], young = PAINTERS.filter(p => p.young);
+  for (let i = 0; i < 1500; i++) { const L = P.lifeOf('k' + i, young[i % young.length], 100), now = P.careerOn(L, 100), end = P.careerOn(L, L.mid + 200); n[L.luck]++; assert.ok(L.luck ? end > now * 1.5 : end < now, `${L.luck}: ${now} to ${end}`); }
+  assert.ok(Math.abs(n[0] / 1500 - 0.7) < 0.05 && Math.abs(n[2] / 1500 - 0.1) < 0.04, n.join(' '));
 });
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);

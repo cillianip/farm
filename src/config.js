@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 779,
+  build: 780,
   emoteMs: 2200,   // Build 310: how long an emote's bubble stays over the head                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 56, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks. Build 613 (Cillian: more land, not cheaper land): 8 rows more to the south, two rows of plots (CHUNK_RANGE in world.js); an older save gets the rows put in above the cave's (migrate)
@@ -231,7 +231,7 @@ export const CONFIG = {
     // Build 778: news and what follows (artprice.js): `first` of a move comes that day; what does not stay wears off over `fade` days and the rest is forgotten slowly; `often` times each painter's own rate; deaths and illness, of living painters
     news: { first: 0.2, fade: 35, forget: 120, often: 1.5, far: 1.1, ill: { often: 0.004, days: [14, 30], up: 0.22 }, death: { up: 0.5, days: 40 },
       // Build 779: lives (a year every `year` days; a young painter's luck: chance, and the usual price times from, to) and the famous
-      life: { year: 7, end: [58, 91], start: 0.35, luck: [[0.5, 0.5, 1.3], [0.35, 2.5, 5], [0.15, 10, 22]], gallery: 0.45, come: [20, 60], rise: { before: 18, days: 45, settle: 90, times: [null, [6, 10], [12, 20]] } }, fame: { with: 0.33, creep: 0.0004, fade: 0.004, often: 0.03, ask: 0.15, real: 0.8 } },
+      life: { year: 7, end: [58, 91], start: 0.35, luck: [[0.7, 0.05, 0.25], [0.2, 1, 2.5], [0.1, 10, 22]], gallery: 0.45, come: [20, 60], rise: { before: 18, days: 45, settle: 90, times: [null, [6, 10], [12, 20]] } }, fame: { with: 0.33, creep: 0.0004, fade: 0.004, often: 0.03, ask: 0.15, real: 0.8 } },
     sizes: [{ name: 'Small', k: 0.6 }, { name: 'Medium', k: 1 }, { name: 'Large', k: 1.7 }] },
   // Build 757: how many people know your farm: `full` of them are the old 0 to 100; the words by the number; a haggler's patience
   // grows by one at each of `patience`; online, each `per` people add `pay` to the shop's rate (777), and a crate delivered brings `crate` (late, missed)
