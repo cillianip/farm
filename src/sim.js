@@ -327,6 +327,7 @@ export function migrate(state) {
     if (o && !FORK_LIFTS.has(o.kind) && o.kind !== 'cattle' && o.kind !== 'horses') { f.thing = null; if (o.ax != null) { const a = tileAt(w, o.ax, o.ay)?.obj; if (a?.kind === 'barn') setBarnParts(state, o.ax, o.ay); if (a?.kind === 'stable') setStableParts(state, o.ax, o.ay); } }
     for (const t of w.tiles) { const q = t.obj; if ((isBarnPart(q) || isStablePart(q)) && tileAt(w, q.ax, q.ay)?.obj?.kind !== (isBarnPart(q) ? 'barn' : 'stable')) t.obj = null; }
   }
+  if ((state.build || 0) < 792) mendParts(state);
   if (!state.south613 && state.world?.tiles && state.world.tiles.length === state.world.w * state.world.h && state.world.h >= 48 && (state.world.h === 48 || state.world.tiles[48 * state.world.w].tilled === undefined)) {   // Build 613: two rows of plots south of the farm: 8 rows of ground put in above the cave's and the store's rows (an old farm ends at row 48: nothing, or rock, below it), which slide down with whoever stands in them
     const w = state.world, OLD = 48, add = CONFIG.world.h - OLD; state.south613 = true; if (add > 0) { const r = makeRng(613), rows = []; for (let k = 0; k < add * w.w; k++) rows.push({ t: 'grass', tilled: false, wetUntil: 0, crop: null, obj: null, fert: null, v: r.int(0, 2), jx: r.int(-3, 3), jy: r.int(-2, 2) }); w.tiles.splice(OLD * w.w, 0, ...rows); w.h += add; if ((state.player?.y ?? 0) >= OLD) state.player.y += add; state.beltRev = (state.beltRev || 0) + 1; state.lineRev = (state.lineRev || 0) + 1; }
   }
@@ -1105,6 +1106,16 @@ export function canTiles(state, x, y) {
 }
 
 // Use the selected hotbar item on tile (x,y). Returns {ok, msg, float?}
+// Build 792 (Cillian: 'stablepart' x3 in a pocket, and red tiles where the stable stood): the hoe took a stable's corners up by
+// themselves. An old farm is put right: corners with no building over them go, a building missing a corner gets it back, and
+// the 'stablepart' items go from every pocket, chest and barrow (they were never worth anything: the stable is the item)
+export function mendParts(state) {
+  const w = state.world, bad = it => it && typeof it === 'object' && (it.kind === 'stablepart' || it.kind === 'barnpart') && it.ax == null; if (!w?.tiles) return;
+  for (const t of w.tiles) { const q = t?.obj; if ((isBarnPart(q) || isStablePart(q)) && tileAt(w, q.ax, q.ay)?.obj?.kind !== (isBarnPart(q) ? 'barn' : 'stable')) t.obj = null; }
+  for (let y = 0; y < w.h; y++) for (let x = 0; x < w.w; x++) { const o = w.tiles[y * w.w + x]?.obj; if (!o?.big || !['barn', 'stable'].includes(o.kind)) continue; for (const [dx, dy] of STABLE_TILES) { const t = (dx || dy) && tileAt(w, x + dx, y + dy); if (t && !t.obj && !t.crop) { t.tilled = false; t.fert = null; t.obj = { kind: o.kind + 'part', ax: x, ay: y }; } } }
+  const seen = new Set(), walk = v => { if (!v || typeof v !== 'object' || seen.has(v)) return; seen.add(v); if (Array.isArray(v.slots)) v.slots.forEach((it, i) => { if (bad(it)) v.slots[i] = null; }); for (const k of Object.keys(v)) walk(v[k]); }; walk(state);
+  if (Array.isArray(state.drops)) state.drops = state.drops.filter(d => !bad(d?.item)); if (bad(state.carriedThing)) { state.carriedThing = null; state.carrying = null; }
+}
 export function useItem(state, slotIndex, x, y) {
   const item = state.inventory.slots[slotIndex];
   let t = tileAt(state.world, x, y);
@@ -1154,11 +1165,11 @@ export function useItem(state, slotIndex, x, y) {
       t.stack.pop(); if (!t.stack.length) delete t.stack; state.lineRev = (state.lineRev || 0) + 1; state.beltRev = (state.beltRev || 0) + 1;
       return { ok: true, msg: '', float: 'Picked up' };
     }
-    if (isBarnPart(t.obj)) return useItem(state, slotIndex, t.obj.ax, t.obj.ay);   // Build 467: the hoe on any tile of a barn
+    if ((isBarnPart(t.obj) || isStablePart(t.obj)) && ['barn', 'stable'].includes(tileAt(state.world, t.obj.ax, t.obj.ay)?.obj?.kind)) return useItem(state, slotIndex, t.obj.ax, t.obj.ay);   /* 792: and of a stable; its corners came up by themselves as 'stablepart' */   // Build 467: the hoe on any tile of a barn
     if (t.obj && (isBig(t.obj) || isBigPart(t.obj))) return fail(`The crew moves the ${BIG[bigKind(bigAt(state, x, y)?.o)]?.().name || 'it'}: click it`);   // Build 307
     if (['rack', 'whdesk'].includes(t.obj?.kind)) return fail('Built into the warehouse');   // Build 398
-    if (t.obj) { if (t.obj.kind === 'chest') return fail('Hold on it to pick it up'); if (t.obj.hens?.length || t.obj.herd?.length || t.obj.milk?.length || t.obj.pot?.length || t.obj.ready || t.obj.burnt || t.obj.made || t.obj.held?.length || t.obj.out?.length || t.obj.doing || t.obj.items?.length || t.obj.seeds?.length || t.obj.bags?.length || t.obj.trays?.some(T => T.item) || t.obj.inputs?.length || t.obj.running || t.obj.flour?.length || t.obj.tray || t.obj.fruit?.length || (t.obj.stage && t.obj.stage !== 'empty')) return fail('Empty it first'); const it = { kind: t.obj.kind, qty: 1 }; if (it.kind === 'cup') Object.assign(it, { season: t.obj.season, name: t.obj.name, sk: t.obj.sk }); if (it.kind === 'lamp') it.lamp = t.obj.lamp; if (t.obj.level != null) it.level = t.obj.level; { const trial = { ...state.inventory, slots: state.inventory.slots.map(x => x && { ...x }) }; if (addItem(trial, { ...it }) || (fuelOf(t.obj) && addItem(trial, { kind: 'fuel', qty: t.obj.fuel })) || (t.obj.covers > 0 && addItem(trial, { kind: 'cover', qty: t.obj.covers })) || (t.obj.feed || []).some(f => addItem(trial, { kind: 'crop', species: f.species, q: f.q || 0, qty: f.qty }))) return fail(fuelOf(t.obj) ? 'No pocket free for it and its fuel' : t.obj.covers > 0 ? 'No pocket free for it and its covers' : t.obj.feed?.length ? 'No pocket free for it and the grain inside: take some out first' : 'No pocket free'); }   /* Build 637: a feeder's or a coop's grain comes back with it */   // Build 390: a cover rail's covers come back with it   // Build 171: the fuel in its tank comes back with it, or it stays put
-      if (!spend(state, E.clear)) return fail('Too tired'); addItem(state.inventory, it); const spilt = fuelOf(t.obj) ? addItem(state.inventory, { kind: 'fuel', qty: t.obj.fuel }) : 0; if (t.obj.covers > 0) addItem(state.inventory, { kind: 'cover', qty: t.obj.covers }); let grain = 0; for (const f of t.obj.feed || []) { grain += f.qty; addItem(state.inventory, { kind: 'crop', species: f.species, q: f.q || 0, qty: f.qty }); } t.obj = null; clearBarnParts(state, x, y); state.pipeRev = (state.pipeRev || 0) + 1; state.lineRev = (state.lineRev || 0) + 1; state.beltRev = (state.beltRev || 0) + 1; return { ok: true, msg: spilt ? `${spilt} ${spilt === 1 ? 'can' : 'cans'} of fuel spilt: no pocket for it` : grain ? `${grain} grain back in your pockets` : '', float: 'Picked up' }; }
+    if (t.obj) { if (t.obj.kind === 'chest') return fail('Hold on it to pick it up'); if (t.obj.horses?.length) return fail('Horses are in it: ride them out first'); if (t.obj.hens?.length || t.obj.herd?.length || t.obj.milk?.length || t.obj.pot?.length || t.obj.ready || t.obj.burnt || t.obj.made || t.obj.held?.length || t.obj.out?.length || t.obj.doing || t.obj.items?.length || t.obj.seeds?.length || t.obj.bags?.length || t.obj.trays?.some(T => T.item) || t.obj.inputs?.length || t.obj.running || t.obj.flour?.length || t.obj.tray || t.obj.fruit?.length || (t.obj.stage && t.obj.stage !== 'empty')) return fail('Empty it first'); const it = { kind: t.obj.kind, qty: 1 }; if (it.kind === 'cup') Object.assign(it, { season: t.obj.season, name: t.obj.name, sk: t.obj.sk }); if (it.kind === 'lamp') it.lamp = t.obj.lamp; if (t.obj.level != null) it.level = t.obj.level; { const trial = { ...state.inventory, slots: state.inventory.slots.map(x => x && { ...x }) }; if (addItem(trial, { ...it }) || (fuelOf(t.obj) && addItem(trial, { kind: 'fuel', qty: t.obj.fuel })) || (t.obj.covers > 0 && addItem(trial, { kind: 'cover', qty: t.obj.covers })) || (t.obj.feed || []).some(f => addItem(trial, { kind: 'crop', species: f.species, q: f.q || 0, qty: f.qty }))) return fail(fuelOf(t.obj) ? 'No pocket free for it and its fuel' : t.obj.covers > 0 ? 'No pocket free for it and its covers' : t.obj.feed?.length ? 'No pocket free for it and the grain inside: take some out first' : 'No pocket free'); }   /* Build 637: a feeder's or a coop's grain comes back with it */   // Build 390: a cover rail's covers come back with it   // Build 171: the fuel in its tank comes back with it, or it stays put
+      if (!spend(state, E.clear)) return fail('Too tired'); addItem(state.inventory, it); const spilt = fuelOf(t.obj) ? addItem(state.inventory, { kind: 'fuel', qty: t.obj.fuel }) : 0; if (t.obj.covers > 0) addItem(state.inventory, { kind: 'cover', qty: t.obj.covers }); let grain = 0; for (const f of t.obj.feed || []) { grain += f.qty; addItem(state.inventory, { kind: 'crop', species: f.species, q: f.q || 0, qty: f.qty }); } t.obj = null; clearBarnParts(state, x, y); clearStableParts(state, x, y); state.pipeRev = (state.pipeRev || 0) + 1; state.lineRev = (state.lineRev || 0) + 1; state.beltRev = (state.beltRev || 0) + 1; return { ok: true, msg: spilt ? `${spilt} ${spilt === 1 ? 'can' : 'cans'} of fuel spilt: no pocket for it` : grain ? `${grain} grain back in your pockets` : '', float: 'Picked up' }; }
     // the belt sits over pipe and line, so the hoe lifts it first
     if (t.belt) { if (t.load?.length) return fail('Empty it first'); if (!hasRoom(state.inventory, { kind: 'belt', qty: 1, ...(beltTier(t) ? { level: beltTier(t) } : {}) })) return fail('No pocket free'); if (!spend(state, E.clear)) return fail('Too tired'); addItem(state.inventory, { kind: 'belt', qty: 1, ...(beltTier(t) ? { level: beltTier(t) } : {}) }); t.belt = false; delete t.bt; t.load = null; state.beltRev = (state.beltRev || 0) + 1; return { ok: true, msg: '', float: 'Belt up' }; }
     if (t.path) { const it = { kind: 'path', path: t.path, qty: 1 }; if (!hasRoom(state.inventory, it)) return fail('No pocket free'); addItem(state.inventory, it); delete t.path; state.beltRev = (state.beltRev || 0) + 1; return { ok: true, msg: '', float: 'Path up' }; }   // Build 791: no energy, like the floor
@@ -1476,7 +1487,10 @@ export function ripenInChests(state) {
 }
 export function harvestYield(state, t, x, y) {
   const c = t.crop, sp = state.species[c.speciesId];
-  if (c.left) return { ...c.left };   // Build 771: a tree half picked: what is still on it, as it was
+  if (c.left) {   // Build 771: a tree half picked: what is still on it. Build 792: it goes on ripening, and rotting, with the tree
+    const { of: _of, ...L } = c.left; if (L.u && ripeness(state, c) >= 1) { delete L.u; L.q = Math.min(CONFIG.crop.starMax, (L.q || 0) + 1); }
+    const rl = rotFactor(state, c); if (rl < 0.5) L.qty = Math.max(1, Math.round(L.qty * rl * 2)); return L;
+  }
   const r = makeRng(state.seed ^ hashString(`${x},${y},${state.minutes},${state.stats.harvests}`));
   const f = t.fert?.stats || {};
   const g = sp.genome;
@@ -1494,6 +1508,8 @@ export function harvestYield(state, t, x, y) {
 // After the fruit is taken: a regrowing plant drops back, anything else is gone. The harvest spends the fertiliser
 // either way: one bag, one harvest, so a regrowing bed wants a fresh bag each time.
 export function clearReaped(t, g, way = false, state = null, x = 0, y = 0) { if ((g.regrow || hasCorm(g)) && !way) {   /* Build 463: a corm regrows */ t.crop.growth = CONFIG.crop.regrowResetTo; t.crop.ripeAt = null; t.crop.bruised = 0; delete t.crop.left; t.crop.cs = 0; t.crop.ch = 0; } else { if (state) unlinkParts(state, x, y, t.crop); t.crop = null; } t.fert = null; }
+// Build 792: how much of its fruit a half-picked tree still has, 0 to 1, for the picture
+export const leftShare = (state, c) => c?.left ? Math.min(1, c.left.qty / Math.max(1, c.left.of || (speciesOfCrop(state, c)?.genome.count || 1) * bedsOf(c))) : 1;
 export function harvest(state, t, x, y) {
   const c = t.crop, sp = state.species[c.speciesId];
   if (!spend(state, CONFIG.energy.harvest)) return fail('Too tired');
@@ -1503,7 +1519,7 @@ export function harvest(state, t, x, y) {
   const B = state.barrow?.held ? state.barrow.slots : null, fitP = roomFor(state.inventory, produce), fitB = B ? roomFor(B, produce) : 0;
   if (bedsOf(c) > 1 && fitP + fitB > 0 && fitP + fitB < count) {   // Build 771 (Cillian: could not harvest a tree): 32 cherries and room for 24: take what fits, the rest stays on the tree
     if (fitP) addItem(state.inventory, { ...produce, qty: fitP }); if (fitB) addItem(B, { ...produce, qty: fitB });
-    const got = fitP + fitB, rest = count - got; c.left = { ...produce, qty: rest }; tally(state, sp.id, 'harvested', got); takeCO2(state, sp, got);
+    const got = fitP + fitB, rest = count - got; c.left = { ...produce, qty: rest, of: Math.max(rest, c.left?.of || count) }; tally(state, sp.id, 'harvested', got); takeCO2(state, sp, got);
     return { ok: true, msg: `${rest} still on the tree: make room and pick again`, float: `+${got} ${sp.name}${fitB ? ' (' + fitB + ' in the barrow)' : ''}`, species: sp.id, count: got };
   }
   if (count && fitP + fitB < count) { state.energy += CONFIG.energy.harvest * workMul(state); return fail(fitP + fitB ? `Pockets full: room for ${fitP + fitB} of the ${count}` : `Pockets full: no pocket for ${sp.name}${produce.q ? ' of that grade' : ''}. Each kind and grade takes its own`); }

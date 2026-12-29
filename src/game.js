@@ -338,7 +338,7 @@ export class Game {
     { const R = !this.guest && this.hudRects?.sign, m = this.mouse; if (R && m.x >= R.x && m.x < R.x + R.w && m.y >= R.y && m.y < R.y + R.h) return this.ui.openProblems(); }   // Build 260
     { const R = !this.guest && this.hudRects?.map, m = this.mouse; if (R && m.x >= R.x && m.x < R.x + R.w && m.y >= R.y && m.y < R.y + R.h) return this.ui.openMap(); }   // Build 278
     { const R = !this.guest && this.hudRects?.money, m = this.mouse; if (R && !this.state.carrying && m.x >= R.x && m.x < R.x + R.w && m.y >= R.y && m.y < R.y + R.h) return this.ui.openStats(); }   // Build 202
-    this.holdFrom = this.hotbarItem()?.kind || null; this.lastHoldKey = this.mouse.tx + ',' + this.mouse.ty; { const t0 = tileAt(this.state.world, this.mouse.tx, this.mouse.ty); this.holdPath = !!t0?.path && !t0.obj && !t0.belt; }   // Build 191: what was in hand when the press began, and the tile it already acted on
+    this.holdFrom = this.hotbarItem()?.kind || null; this.lastHoldKey = this.mouse.tx + ',' + this.mouse.ty; { const t0 = tileAt(this.state.world, this.mouse.tx, this.mouse.ty); this.holdPath = !!t0?.path && !t0.obj && !t0.belt; } this.holdLift = !!this.state.carrying;   // Build 191: what was in hand when the press began, and the tile it already acted on
     if (this.state.carrying) return this.placeCarried();
     if (this.state.forklift?.mounted && !this.forkAnim) {   // Build 225: on the forklift, a machine comes up whole and goes down whole
       const s = this.state, F = s.forklift, tx = this.mouse.tx, ty = this.mouse.ty, t = tileAt(s.world, tx, ty);
@@ -456,7 +456,7 @@ export class Game {
     this.ui.toast(msg); if (this.guest) this.guest.link.send({ t: 'toast', msg });
   }
   toPost() {
-    if (this.bg && !this.bg.R.done) { this.ui.toast(`${this.bg.R.name} is being run: she goes to post after it`); return; }
+    { const V = this.coop?.role === 'host' && this.coop.view, on = this.bg && !this.bg.R.done ? this.bg.R : this.race && !this.race.R.done ? this.race.R : V && V.by != null && !V.R.done ? V.R : null; if (on) { this.ui.toast(`${on.name} is being run: she goes to post after it`); return; } }
     const e = this.guest ? this.guest.entered : this.entered; if (!e) { this.ui.toast('Nothing entered: the entries counter is inside. The gallop is free'); return; }
     if (this.guest) this.guest.entered = null; else this.entered = null;
     { const E = RA.entriesToday(this.state), k = E.findIndex(q => q.raceId === e.raceId && q.i === e.i); if (k >= 0) E.splice(k, 1); }   // Build 486: taken to post: no longer waiting for the night
@@ -469,10 +469,10 @@ export class Game {
   startPodium(c, guest = false) { if (this.podium || !c) return; this.podium = { at: performance.now(), t: 0, c, cap: null, guest }; this.keys.clear(); this.sound.play('ui'); this.ui.showSkip(() => { if (this.podium) this.podium.skip = true; }); if (!guest && this.coop?.role === 'host') this.coop.sendPodium(c); }   /* Build 543: friends at the course see it too */
   endPodium() { if (!this.podium) return; const guest = this.podium.guest; this.podium = null; this.ui.caption(''); this.ui.hideSkip(); if (guest) return; const r = RA.presentCup(this.state); if (r.ok) { const k = this.state.inventory.slots.findIndex(it => it?.kind === 'cup'); if (k >= 0) this.selected = k; this.ui.toastRes(r); this.ui.refresh(); } this.save(); }
   startRace(raceId, i, jockeyId = null, paid = false, lead = null) {
-    if (this.bg && !this.bg.R.done) { this.ui.toast(`${this.bg.R.name} is being run: wait for it`); return; }   // Build 488: one race at a time on the course
+    const on = this.bg && !this.bg.R.done ? this.bg.R : this.coop?.role === 'host' && this.coop.view?.by != null && !this.coop.view.R.done ? this.coop.view.R : null; if (on) { this.ui.toast(`${on.name} is being run: wait for it`); return; }   // Build 488: one race at a time on the course
     const s = this.state, r = RA.startRace(s, raceId, i, jockeyId, paid, lead); if (!r.ok) { this.ui.toastRes(r); return; }
     const look = i != null ? RA.entrant(s, i)?.h.look || 0 : 0;
-    if (this.guest) { this.guest.link.send({ t: 'race', R: r.race, look }); this.ui.closePanel(); this.coop.markDirty(); return; }   // Build 480: a guest's: entered here as them, run on their own screen
+    if (this.guest) { this.guest.link.send({ t: 'race', R: r.race, look }); this.ui.closePanel(); this.coop.markDirty(); this.coop.raceView(r.race, 'start', this.guest.slot); return; }   /* 792: on every stand from this moment: the post clock used to send the next race out at once, and the host watched that one (Cillian: spectating) */   // Build 480: a guest's: entered here as them, run on their own screen
     if (i == null || jockeyId) {   // Build 488: watched, or a jockey up: the race runs behind the day; it shows from a seat and on the boards
       this.bg = { R: r.race, look, result: null, at: performance.now() }; this.sound.play('cheer'); this.save(); this.coop?.raceView(r.race, 'start');
       if (jockeyId) this.ui.toast(`${RA.jockeyOf(jockeyId, s)?.name || 'The jockey'} has her at the post: take a seat in the stand to watch`); return; }
@@ -484,7 +484,7 @@ export class Game {
   // comes out and goes off on a clock, unless a horse entered in it is still to be brought to the gate (the board says so)
   updateBg(dt) {
     const B = this.bg, R = B.R; if (!R.done) { RA.stepRace(R, false, Math.min(0.05, dt)); if (this.coop && performance.now() - (B.sentAt || 0) > 120) { B.sentAt = performance.now(); this.coop.raceView(R, 'pos'); }
-      if (R.done) { B.doneAt = performance.now(); if (B.remote) { this.coop.links[0]?.send({ t: 'rsettle', R }); return; } const res = RA.settleRace(this.state, R); B.result = res; this.save(); this.coop?.markDirty();
+      if (R.done) { B.doneAt = performance.now(); this.coop?.raceView(R, 'pos'); if (B.remote) { this.coop.links[0]?.send({ t: 'rsettle', R }); return; } const res = RA.settleRace(this.state, R); B.result = res; this.save(); this.coop?.markDirty();
         if (res.ok && (res.place || res.betPay || res.bets)) { this.sound.play(res.place === 1 ? 'win' : res.pay || res.betPay ? 'coin' : 'lose'); this.ui.openRaceResult(res, R); } else { this.sound.play('cheer'); this.ui.toast(`${R.name}: won by ${R.order?.[0]?.name || 'the favourite'}`); } }
       return; }
     if (performance.now() - (B.doneAt || 0) > 8000 && !(this.ui.openPanel?.key === 'raceres')) { this.bg = null; this.coop?.raceView(R, 'end');
@@ -500,7 +500,7 @@ export class Game {
   betRefs(R) { const s = this.state; if (!R || R.idle || !R.id) return []; const r = RA.meeting(s).find(c => c.id === R.id); return (r?.bets || []).map(b => b.ref); }   // Build 534: the horses you have money on in this race, for the view's marks
   raceOn() { return this.race && !this.race.result ? this.race.R : this.bg ? this.bg.R : this.coop?.view?.R || null; }
   idleWords() {
-    const s = this.state; if (this.coop?.visiting) return 'WAITING FOR THE NEXT RACE'; if (!RA.meetingOn(s)) { const n = RA.nextMeetingIn(s); return `NO MEETING TODAY - THE NEXT IS ${n === 1 ? 'TOMORROW' : `IN ${n} DAYS`}`; }
+    const s = this.state; if (!RA.meetingOn(s)) { const n = RA.nextMeetingIn(s); return `NO MEETING TODAY - THE NEXT IS ${n === 1 ? 'TOMORROW' : `IN ${n} DAYS`}`; }
     const M = RA.meeting(s), next = M.find(r => !r.ran); if (!next) return 'RACING IS OVER FOR TODAY'; if (this.entryWaiting(next.id)) { const E = RA.entriesToday(s).find(e => e.raceId === next.id); return `WAITING FOR ${(E?.ref || 'THE ENTERED HORSE').toUpperCase()} AT THE START GATE`;   /* Build 543: by her name, or 'the bay mare' */ } return 'THE FIELD IS COMING OUT';
   }
   idleR() { const s = this.state, next = RA.meetingOn(s) ? RA.meeting(s).find(r => !r.ran) : null; return { id: 'idle', idle: true, name: next ? `NEXT  ${next.name}  ${next.len} LENGTHS  ${next.going}` : RA.meetingOn(s) ? 'Racing over for today' : 'No meeting today', len: next?.len || CONFIG.races.lengths.sprint, going: RA.goingToday(s), horses: [], you: -1, t: 0, done: false, order: [] }; }
@@ -508,7 +508,7 @@ export class Game {
   settleRaceFor(R) { const res = RA.settleRace(this.state, R); return res.ok ? res : null; }   // Build 480: a race run elsewhere (a guest's), settled here
   updateRace(dt) {
     const Rc = this.race; if (Rc.R.done) return; RA.stepRace(Rc.R, !!this.racePush, Math.min(0.05, dt)); if (this.coop && performance.now() - (Rc.sentAt || 0) > 120) { Rc.sentAt = performance.now(); this.coop.raceView(Rc.R, 'pos'); }   // Build 484: positions to the stand
-    if (Rc.R.done) { if (Rc.remote) { this.coop.links[0]?.send({ t: 'rsettle', R: Rc.R }); return; } const res = RA.settleRace(this.state, Rc.R); Rc.result = res; this.sound.play(res.place === 1 ? 'win' : res.pay || res.betPay ? 'coin' : 'lose'); this.save(); this.ui.openRaceResult(res, Rc.R); }   // Build 482: the result in a panel of its own   // Build 480: a guest's race is the host's to settle
+    if (Rc.R.done) { this.coop?.raceView(Rc.R, 'pos'); if (Rc.remote) { this.coop.links[0]?.send({ t: 'rsettle', R: Rc.R }); return; } const res = RA.settleRace(this.state, Rc.R); Rc.result = res; this.sound.play(res.place === 1 ? 'win' : res.pay || res.betPay ? 'coin' : 'lose'); this.save(); this.ui.openRaceResult(res, Rc.R); }   // Build 482: the result in a panel of its own   // Build 480: a guest's race is the host's to settle
   }
   endRace() { if (!this.race) return; const rem = this.race.remote, R = this.race.R; this.race = null; this.racePush = false; this.keys.clear(); this.coop?.raceView(R, 'end'); if (R.you < 0 && CR.isSeated(this.state.player)) return; if (rem) this.coop.input('open', { m: 'openCourse' }); else this.ui.openCourse(); }   // Build 484: a watched race ends back in the seat
   endDrive(result) {
@@ -796,7 +796,7 @@ export class Game {
     if (it?.kind === 'snowball' && !s.market?.at) { if (Math.hypot(tx + 0.5 - s.player.x, ty + 0.5 - s.player.y) > CONFIG.xmas.snow.range) { this.ui.toast('Too far to throw', 'warn'); return; } this.throwSnow(tx + 0.5, ty + 0.5); return; }   /* Build 644 */
     if (this.hit?.hoe) {   // Build 207: with the hoe, a machine is picked up into a pocket, not opened
       const h = this.hit; if (!S.inReach(s, h.x, h.y)) return this.ui.toast('Too far', 'warn');
-      const r = S.useItem(s, this.selected, h.x, h.y); if (r.msg) this.ui.toastRes(r); if (r.float) this.addFloat(r.float, h.x + 0.5, h.y, '#ffffff'); if (r.ok) { this.sound.play('pickup'); this.save(); } return;
+      const r = S.useItem(s, this.selected, h.x, h.y); if (r.msg) this.ui.toastRes(r); if (r.float) this.addFloat(r.float, h.x + 0.5, h.y, '#ffffff'); if (r.ok) { this.holdLift = true; this.sound.play('pickup'); this.save(); } return;
     }
     if (this.hit && this.interact(this.hit)) return;
     if (s.market?.at) return;
@@ -807,7 +807,7 @@ export class Game {
     if (!S.inReach(s, tx, ty)) return this.ui.toast('Too far', 'warn');
     const t = S.cropAnchor(s, tx, ty)?.t || tileAt(s.world, tx, ty);   /* Build 567: a tree's part bed reads as its anchor */
     if (it.kind === 'tool' && it.tool === 'hoe') {
-      if (t?.obj || t?.path || t?.kfloor || (t?.pipe && !t.tilled) || (t?.line && !t.tilled) || t?.belt) { const r = S.useItem(s, this.selected, tx, ty); if (r.msg) this.ui.toastRes(r); if (r.float) this.addFloat(r.float, tx + 0.5, ty, '#ffffff'); if (r.ok) { this.sound.play('pickup'); this.save(); this.lastHoldKey = tx + ',' + ty; } return; }   // the hoe lifts a machine, a pipe, a line or a belt at once (Build 174: and holding on doesn't then till the bare tile)
+      if (t?.obj || t?.path || t?.kfloor || (t?.pipe && !t.tilled) || (t?.line && !t.tilled) || t?.belt) { const r = S.useItem(s, this.selected, tx, ty); if (r.msg) this.ui.toastRes(r); if (r.float) this.addFloat(r.float, tx + 0.5, ty, '#ffffff'); if (r.ok) { this.holdLift = true; this.sound.play('pickup'); this.save(); this.lastHoldKey = tx + ',' + ty; } return; }   // the hoe lifts a machine, a pipe, a line or a belt at once (Build 174: and holding on doesn't then till the bare tile)
       if (t?.crop?.dead) return this.startAction('wither', tx, ty, S.hoeSeconds(s));                                  // clear a withered plant
       if (t?.tilled && !t.crop && S.moistureOf(t) > CONFIG.soil.soggyAbove) return this.startAction('drain', tx, ty, S.hoeSeconds(s));   // turn a waterlogged bed
       if (t?.tilled && t.crop && S.moistureOf(t) > CONFIG.soil.soggyAbove) return this.startAction('drain', tx, ty, S.hoeSeconds(s));
@@ -1576,7 +1576,7 @@ export class Game {
           else if (it.kind === 'tool' && it.tool === 'can') go = t.tilled && s.can.water > 0 && S.moistureOf(S.soilOf(s, t)) < CONFIG.soil.idealMax;
           else if (it.kind === 'path') go = this.holdFrom === 'path' && t.t === 'grass' && !t.path && !t.tilled && !t.crop && !t.track && !t.kfloor && !isTree(s.world, tx, ty);   // Build 791: sweep a path along
           else if (it.kind === 'tool' && it.tool === 'hoe' && this.holdPath) go = !!t.path && !t.obj && !t.belt;   /* began on a path: it lifts path and tills nothing */
-          else if (it.kind === 'tool' && it.tool === 'hoe') go = !t.path && t.t === 'grass' && !t.tilled && !t.crop && !t.track && !t.obj && !t.pipe && !t.line && !t.belt && !isTree(s.world, tx, ty);
+          else if (it.kind === 'tool' && it.tool === 'hoe') go = !this.holdLift /* 792 (Cillian: lifting a stable tilled the ground under it): a press that lifted something, or set it down, tills nothing till it is let go */ && !t.path && t.t === 'grass' && !t.tilled && !t.crop && !t.track && !t.obj && !t.pipe && !t.line && !t.belt && !isTree(s.world, tx, ty);
         }
         if (go) { this.lastHoldKey = key; this.holdT = 0.12; this.click(); }
       }
@@ -2105,7 +2105,7 @@ export class Game {
         const rf = stage === 3 ? S.rotFactor(s, t.crop) : 1, rot = 1 - rf;   // overripe: the plant browns and sags, spots appear, the arrow goes brown
         crops.push(() => {
         if (rot > 0) ctx.filter = `sepia(${(0.85 * rot).toFixed(2)}) saturate(${(1 - 0.55 * rot).toFixed(2)}) brightness(${(1 - 0.3 * rot).toFixed(2)})`;
-        const im = stage === 'dead' ? witheredSprite() : cropSprite(sp, stage, t.crop.v || 0, stage === 3 && rot <= 0 && t.crop.ripeAt != null && S.ripensOf(s, sp) && S.ripeness(s, t.crop) < 1, stage === 2 && sp.genome.regrow && (t.crop.harvests || 0) > 0, t.crop.span || 1), u = CONFIG.scale, big = im.width > 16, sag = rot > 0 ? Math.round(rot * 2) * u : 0;   /* Build 567: a 2×2 tree's frame */
+        const im = stage === 'dead' ? witheredSprite() : cropSprite(sp, stage, t.crop.v || 0, stage === 3 && rot <= 0 && t.crop.ripeAt != null && S.ripensOf(s, sp) && S.ripeness(s, t.crop) < 1, stage === 2 && sp.genome.regrow && (t.crop.harvests || 0) > 0, t.crop.span || 1, S.leftShare(s, t.crop)), u = CONFIG.scale, big = im.width > 16, sag = rot > 0 ? Math.round(rot * 2) * u : 0;   /* Build 567: a 2×2 tree's frame */
         const lean = typeof stage === 'number' && stage >= 2 && rot <= 0 && !big && this.windNow > 0.08 ? Math.round(Math.sin(now / 650 - x * 0.55 - y * 0.2) * this.windNow * 1.5) : 0;   /* Build 690: grown crops lean in a wave that rolls across the field */
         const pf = this.plantFx, pk = pf && pf.x === x && pf.y === y ? (performance.now() - pf.at) / 420 : 1;   /* Build 693: squash and spring on planting */
         if (!big && pk < 1) { const hF = 1 + 0.35 * Math.sin(pk * Math.PI * 2) * (1 - pk), wF = 1 / hF, w2 = Math.round(T * wF), h2 = Math.round(T * hF); ctx.drawImage(im, sx + Math.round((T - w2) / 2), sy + T - h2 + sag, w2, h2); }
@@ -2486,6 +2486,25 @@ export class Game {
       const Q = CONFIG.food.quirks; this.hicStop = now + Q.hicStop * 1000; this.hicKick = (Math.random() < 0.5 ? -1 : 1) * Q.hicKick; const a = this.action; if (a && fresh) { a.t = 0; if (a.period) a.nextSound = a.period; } } else this.hicAt = 1; }   /* 701: the job starts over once a run, not every hic */
     if (S.fx(s, 'coma') > 0 && now >= (this.yawnNext || 0)) { this.yawnNext = now + 7000 + Math.random() * 5000; this.addFloat('Yaaawn...', s.player.x, s.player.y - 1.6, '#fff4d6'); }
   }
+  // going in at a door: smaller, darker, and cut off at its opening. ctx is saved here and restored by whoever asked
+  doorFx(ctx, s, p, cx, cy, fx0) {
+    const fxp = Math.round(p.x * T) - cx, fyp = Math.round(p.y * T) - cy + 4 * CONFIG.scale, u1 = CONFIG.scale; ctx.save();
+    // Build 150: cut off at the doorway, so you go in through it (not over its stones): the opening, and the ground below
+    ctx.beginPath();
+    const vd = this.stairs && /^vault/.test(this.stairs.dir);   // Build 203: through the iron door, not the stairs
+    const hd = this.stairs && /^hall/.test(this.stairs.dir);   // Build 222: the Exchange's doors
+    const cd = this.stairs && /^course/.test(this.stairs.dir);   // Build 618 (Cillian: you vanished behind the stand): through the stand's open way in, and no clip at all inside the concourse
+    const td = this.stairs && CR.inConcourse(s) && (/^terrace/.test(this.stairs.dir) ? CR.CONC.up : /^paddock/.test(this.stairs.dir) ? CR.CONC.padDoor : null);   // Build 792: the doorways to the stand and the start: cut to the cellar's door till now, so you vanished
+    if (td) { const sx0 = Math.round(td.x * T) - cx; ctx.rect(sx0 - 12 * u1, Math.round(0.3 * T) - cy + 15 * u1, 24 * u1, Math.round(1.9 * T)); ctx.rect(-9999, Math.round(2.2 * T) - cy, 99999, 99999); }
+    else if (/^(butcher|fish|store|cave)/.test(this.stairs?.dir || '') || (cd && CR.inConcourse(s)) || CR.inCourse(s)) ctx.rect(-9999, -9999, 99999, 99999);
+    else if (cd) { const Cs = MARKET.course, sx0 = Cs.x * T - cx, sy0 = (Cs.y + Cs.h) * T - cy - 80 * u1; ctx.rect(sx0 + 44 * u1, sy0 + 36 * u1, 24 * u1, 44 * u1); ctx.rect(-9999, sy0 + 80 * u1, 99999, 99999); }
+    else if (hd && HL.inHall(s)) { const sy0 = (HL.HALL.h - 1) * T - cy; ctx.rect(-9999, -9999, 99999, sy0 + 9999 + 3 * u1); ctx.rect(HL.HALL.door.x * T - cx - 8 * u1, sy0, 16 * u1, T); }
+    else if (hd) { const Ex = MARKET.exchange, sx0 = Ex.x * T - cx, sy0 = (Ex.y + Ex.h) * T - cy - 72 * u1; ctx.rect(sx0 + 30 * u1, sy0 + 33 * u1, 16 * u1, 26 * u1); ctx.rect(-9999, sy0 + 59 * u1, 99999, 99999); }
+    else if (vd) { const Dv = CZ.inVault(s) ? { x: CZ.VAULT.door.x - 1 } : { x: CZ.CELLAR_VAULT_DOOR.x }, sx0 = Dv.x * T - cx, sy0 = -cy; ctx.rect(sx0 + 7 * u1, sy0 + 11 * u1, 18 * u1, 2 * T); ctx.rect(-9999, sy0 + 2 * T, 99999, 99999); }
+    else if (CZ.inCellar(s)) { const Cs = CZ.CELLAR.stairs, sx0 = Cs.x * T - cx, sy0 = Cs.y * T - cy; ctx.rect(sx0 + 3 * u1, sy0 + 4 * u1, 26 * u1, 2 * T); ctx.rect(-9999, sy0 + 2 * T, 99999, 99999); }
+    else { const Ce = MARKET.cellar, sx0 = Ce.x * T - cx, sy0 = (Ce.y + Ce.h) * T - cy - 36 * u1; ctx.rect(sx0 + 10 * u1, sy0 + 19 * u1, 12 * u1, 17 * u1); ctx.rect(-9999, sy0 + 36 * u1, 99999, 99999); }
+    ctx.clip(); ctx.translate(fxp, fyp); ctx.scale(fx0.scale, fx0.scale); ctx.translate(-fxp, -fyp); ctx.filter = `brightness(${(1 - fx0.dark).toFixed(2)})`;   // Build 143: going in at a door: smaller and darker
+  }
   pushPlayer0(ctx, s, cx, cy, now, drawables) {
     // player
     const p = s.player;
@@ -2493,23 +2512,10 @@ export class Game {
     const px = Math.round(p.x * T - T / 2) - cx, py = Math.round(p.y * T) - cy - PLAYER_H * CONFIG.scale + 3 * CONFIG.scale;
     if (this.title || this.hidePlayer) return { p, px, py };   // the title screen shows the farm, not the farmer
     { const E = this.emoteOf(null, now); if (E && !EMOTE_BY[E.id]?.body) drawables.push({ y: 1e9, draw: () => this.drawBubble(ctx, E, p.x, p.y, cx, cy, now) }); }   // Build 310: over everything
-    if (this.coop?.visiting) { const me = this.coop.selfNow; drawables.push({ y: p.y, draw: () => me ? this.drawAs(ctx, s, { ...me, emoLocal: true, x: p.x, y: p.y, dir: p.dir, sit: p.sit || null, look: this.coop.look, moving: this.moving, walkT: this.walkT, held: me.act ? me.held : this.hotbarItem() || null }, cx, cy, now) : this.drawFarmer(ctx, { ...p, look: this.coop.look, moving: this.moving, walkT: this.walkT }, cx, cy) }); if (me?.act) drawables.push({ y: 1e9 - 1, draw: () => this.drawActBar(ctx, liveAct(me.act), p.x, p.y, cx, cy) }); return { p, px, py }; }   // Build 281: a guest is their own farmer, in their own colours
+    if (this.coop?.visiting) { const me = this.coop.selfNow; const fxG = this.playerFx; drawables.push({ y: fxG ? 99 : p.y, draw: () => { if (fxG) this.doorFx(ctx, s, p, cx, cy, fxG); try { me ? this.drawAs(ctx, s, { ...me, emoLocal: true, x: p.x, y: p.y, dir: p.dir, sit: p.sit || null, look: this.coop.look, moving: this.moving, walkT: this.walkT, held: me.act ? me.held : this.hotbarItem() || null }, cx, cy, now) : this.drawFarmer(ctx, { ...p, look: this.coop.look, moving: this.moving, walkT: this.walkT }, cx, cy); } finally { if (fxG) ctx.restore(); } } }); if (me?.act) drawables.push({ y: 1e9 - 1, draw: () => this.drawActBar(ctx, liveAct(me.act), p.x, p.y, cx, cy) }); return { p, px, py }; }   // Build 281: a guest is their own farmer, in their own colours
     const fx0 = this.playerFx;
     drawables.push({ y: fx0 ? 99 : p.y, draw: () => {
-      if (fx0) { const fxp = Math.round(p.x * T) - cx, fyp = Math.round(p.y * T) - cy + 4 * CONFIG.scale, u1 = CONFIG.scale; ctx.save();
-        // Build 150: cut off at the doorway, so you go in through it (not over its stones): the opening, and the ground below
-        ctx.beginPath();
-        const vd = this.stairs && /^vault/.test(this.stairs.dir);   // Build 203: through the iron door, not the stairs
-        const hd = this.stairs && /^hall/.test(this.stairs.dir);   // Build 222: the Exchange's doors
-        const cd = this.stairs && /^course/.test(this.stairs.dir);   // Build 618 (Cillian: you vanished behind the stand): through the stand's open way in, and no clip at all inside the concourse
-        if (cd && CR.inConcourse(s)) ctx.rect(-9999, -9999, 99999, 99999);
-        else if (cd) { const Cs = MARKET.course, sx0 = Cs.x * T - cx, sy0 = (Cs.y + Cs.h) * T - cy - 80 * u1; ctx.rect(sx0 + 44 * u1, sy0 + 36 * u1, 24 * u1, 44 * u1); ctx.rect(-9999, sy0 + 80 * u1, 99999, 99999); }
-        else if (hd && HL.inHall(s)) { const sy0 = (HL.HALL.h - 1) * T - cy; ctx.rect(-9999, -9999, 99999, sy0 + 9999 + 3 * u1); ctx.rect(HL.HALL.door.x * T - cx - 8 * u1, sy0, 16 * u1, T); }
-        else if (hd) { const Ex = MARKET.exchange, sx0 = Ex.x * T - cx, sy0 = (Ex.y + Ex.h) * T - cy - 72 * u1; ctx.rect(sx0 + 30 * u1, sy0 + 33 * u1, 16 * u1, 26 * u1); ctx.rect(-9999, sy0 + 59 * u1, 99999, 99999); }
-        else if (vd) { const Dv = CZ.inVault(s) ? { x: CZ.VAULT.door.x - 1 } : { x: CZ.CELLAR_VAULT_DOOR.x }, sx0 = Dv.x * T - cx, sy0 = -cy; ctx.rect(sx0 + 7 * u1, sy0 + 11 * u1, 18 * u1, 2 * T); ctx.rect(-9999, sy0 + 2 * T, 99999, 99999); }
-        else if (CZ.inCellar(s)) { const Cs = CZ.CELLAR.stairs, sx0 = Cs.x * T - cx, sy0 = Cs.y * T - cy; ctx.rect(sx0 + 3 * u1, sy0 + 4 * u1, 26 * u1, 2 * T); ctx.rect(-9999, sy0 + 2 * T, 99999, 99999); }
-        else { const Ce = MARKET.cellar, sx0 = Ce.x * T - cx, sy0 = (Ce.y + Ce.h) * T - cy - 36 * u1; ctx.rect(sx0 + 10 * u1, sy0 + 19 * u1, 12 * u1, 17 * u1); ctx.rect(-9999, sy0 + 36 * u1, 99999, 99999); }
-        ctx.clip(); ctx.translate(fxp, fyp); ctx.scale(fx0.scale, fx0.scale); ctx.translate(-fxp, -fyp); ctx.filter = `brightness(${(1 - fx0.dark).toFixed(2)})`; }   // Build 143: going in at a door: smaller and darker
+      if (fx0) this.doorFx(ctx, s, p, cx, cy, fx0);
       try { this.drawPlayerBody(ctx, s, p, px, py, cx, cy, now, frame, this.emoteOf(null, now)); } finally { if (fx0) ctx.restore(); }
     } });
     return { p, px, py };
@@ -3330,12 +3336,14 @@ export class Game {
     if (this.state.barrow?.held) { this.state.barrow.held = false; this.state.barrow.doorDrop = true; }   // Build 331: the barrow waits in the square (708: and comes home with you)
     const shut = dir === 'down' && CZ.repBarred(this.state, 'cellar') ? CZ.barredWords('cellar') : dir === 'down' && !S.cellarOpen(this.state) ? S.lockWords('The Root Cellar', CONFIG.unlocks.cellar, this.state) : dir === 'hallIn' && !S.exchangeOpen(this.state) ? S.lockWords('The Exchange', CONFIG.unlocks.exchange, this.state) : null;
     if (shut) { this.guest?.link?.send({ t: 'stairsNo' }); return this.ui.toast(shut, 'warn'); }
-    const { r, to } = this.stairsChange(dir), p = this.state.player; if (r && r.ok === false) { this.guest?.link?.send({ t: 'stairsNo' }); if (r.msg) this.ui.toastRes(r); return; }   /* Build 750: and the guest's screen comes back out at once */   /* Build 701: a door that said no moves nobody (a guest on horseback was put down in the middle of the square) */ p.x = to.x; p.y = to.y; p.dir = dir === 'hallIn' || dir === 'butcherIn' ? 'up' : 'down'; p.sit = null; if (r?.msg) this.ui.toastRes(r); this.sound.play('move');
+    const { r, to } = this.stairsChange(dir), p = this.state.player; if (r && r.ok === false) { this.guest?.link?.send({ t: 'stairsNo' }); if (r.msg) this.ui.toastRes(r); return; }   /* Build 750: and the guest's screen comes back out at once */   /* Build 701: a door that said no moves nobody (a guest on horseback was put down in the middle of the square) */ p.dir = this.faceWay(p, to, p.dir); p.x = to.x; p.y = to.y; p.sit = null; if (r?.msg) this.ui.toastRes(r); this.sound.play('move');
   }
+  // Build 792 (Cillian, more than once: walking backwards through a door): you face the way you are moving, at every door, both ways
+  faceWay(from, to, was = 'down') { const dx = to.x - from.x, dy = to.y - from.y; if (Math.abs(dx) < 0.02 && Math.abs(dy) < 0.02) return was; return Math.abs(dx) > 2 * Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy < 0 ? 'up' : 'down'; }
   updateStairs(dt) {
     const st = this.stairs, s = this.state, p = s.player, IN = 0.9, DARK = 1.9, OUT = 0.9, DK = /^(course|terrace|paddock)/.test(st.dir) ? 0.2 : 0.7; st.t += dt;   /* Build 748: DK: into the races' lit doorways you shrink away, not into a dark shape */
     const ease = k => k * k * (3 - 2 * k);
-    if (st.t < IN) { const f = ease(st.t / IN); p.x = st.from.x + (st.to.x - st.from.x) * f; p.y = st.from.y + (st.to.y - st.from.y) * f; p.dir = st.dir === 'hallOut' || st.dir === 'butcherOut' || st.dir === 'fishOut' ? 'down' : 'up'; this.moving = true; this.walkT = (this.walkT || 0) + dt; this.playerFx = { scale: 1 - 0.45 * f, dark: f * DK }; return; }
+    if (st.t < IN) { const f = ease(st.t / IN); p.x = st.from.x + (st.to.x - st.from.x) * f; p.y = st.from.y + (st.to.y - st.from.y) * f; p.dir = this.faceWay(st.from, st.to, p.dir); this.moving = true; this.walkT = (this.walkT || 0) + dt; this.playerFx = { scale: 1 - 0.45 * f, dark: f * DK }; return; }
     if (st.remote && !st.done && st.t >= IN + 0.4) { st.done = true; st.asked = st.t; this.coop.input('stairs', { dir: st.dir }); }   // Build 343: a guest: the host is asked now, in the dark
     if (st.remote && !st.landed) {   // hold the dark until the host has moved them; refused or lost: back out where they were
       if (st.t > IN + DARK - 0.05) st.t = IN + DARK - 0.05; this.moving = false; this.playerFx = { scale: 0.55, dark: DK };
@@ -3347,7 +3355,7 @@ export class Game {
       st.from = { x: p.x, y: p.y }; st.to = to;
     }
     if (st.t < IN + DARK) { this.moving = false; this.playerFx = { scale: 0.55, dark: DK }; return; }
-    const f = Math.min(1, (st.t - IN - DARK) / OUT), e = ease(f); p.x = st.from.x + (st.to.x - st.from.x) * e; p.y = st.from.y + (st.to.y - st.from.y) * e; p.dir = st.dir === 'hallIn' || st.dir === 'butcherIn' || st.dir === 'courseIn' || st.dir === 'fishIn' ? 'up' : 'down'; this.moving = f < 1;   /* Build 637: into the concourse you walk up from its door, so you face up. Cillian: a force pulled you backwards */ this.walkT = (this.walkT || 0) + dt;
+    const f = Math.min(1, (st.t - IN - DARK) / OUT), e = ease(f); p.x = st.from.x + (st.to.x - st.from.x) * e; p.y = st.from.y + (st.to.y - st.from.y) * e; p.dir = this.faceWay(st.from, st.to, p.dir); this.moving = f < 1; this.walkT = (this.walkT || 0) + dt;
     this.playerFx = { scale: 0.55 + 0.45 * e, dark: DK * (1 - e) };
     if (f >= 1) { this.stairs = null; this.playerFx = null; this.moving = false; if (!st.remote) this.save(); if (st.msg) this.ui.toastRes(st); if (!st.remote && !this.coop?.visiting && CR.inConcourse(this.state)) this.startPodium(RA.pendingCup(this.state)); }   /* Build 542: a Cup waiting is presented on coming in */
   }

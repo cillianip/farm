@@ -10,12 +10,13 @@ import { DRAWN as HAND } from './drawn.js';
 const cache = new Map();
 
 // Build 356: bare: a regrowing plant picked before and growing its next crop, full size with nothing on it yet
-export function cropSprite(species, stage, v = 0, unripe = false, bare = false, span = 1) {
-  const key = species.id + ':' + stage + ':' + (v & 3) + (unripe ? ':u' : '') + (bare && stage === 2 ? ':b' : '') + (span === 2 ? ':2' : '');
+export function cropSprite(species, stage, v = 0, unripe = false, bare = false, span = 1, share = 1) {
+  const few = share < 1 && stage === 3 && span === 2 ? Math.max(1, Math.ceil(share * treeFruits(species.genome))) : 0;   /* Build 792: a half-picked tree shows what is left on it */
+  const key = (few ? 'f' + few + ':' : '') + species.id + ':' + stage + ':' + (v & 3) + (unripe ? ':u' : '') + (bare && stage === 2 ? ':b' : '') + (span === 2 ? ':2' : '');
   if (cache.has(key)) return cache.get(key);
   const F = span === 2 ? FRAME2 : FRAME, [c, ctx] = makeCanvas(F, F), D = span === 1 && drawnOf(species), P = pixelDrawer(ctx);   // Build 567: a 2×2 tree is drawn from its genes
   if (D?.ripe && (stage === 2 || stage === 3)) paint(P, stage === 2 ? (bare ? D.bare : D.young) : unripe ? D.unripe : D.ripe, (x, y) => [x + OFF, y + OFF]);   // Build 566: a hand-drawn crop sits in its tile
-  else drawCrop(P, unripe ? unripeGenome(species.genome) : species.genome, stage, v, bare, span);
+  else drawCrop(P, unripe ? unripeGenome(species.genome) : species.genome, stage, v, bare, span, few);
   cache.set(key, c);
   return c;
 }
@@ -116,7 +117,7 @@ function leafColours(g, C) {
 }
 // Where the seed landed: four arrangements of the three dots, so a row of beds does not repeat.
 const SEED_DOTS = [[[10, 16], [13, 15], [12, 17]], [[8, 11], [11, 12], [9, 14]], [[13, 9], [15, 11], [14, 13]], [[11, 8], [9, 10], [12, 11]]];
-export function drawCrop(P0, g, stage, v = 0, bare = false, span = 1) {
+export function drawCrop(P0, g, stage, v = 0, bare = false, span = 1, few = 0) {
   const F = span === 2 ? FRAME2 : FRAME, G = F - 5, mirror = v & 1, lo = OFF - SPILL, hi = F - OFF + SPILL - 1;
   const P = { px: (x, y, c) => { x |= 0; y |= 0; if (x < lo || x > hi || y < 0 || y > G) return; P0.px(mirror ? F - 1 - x : x, y, c); } };   // nothing past the spill, nothing under the ground line
   P.rect = (x, y, w, h, c) => { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) P.px(x + i, y + j, c); };
@@ -124,7 +125,7 @@ export function drawCrop(P0, g, stage, v = 0, bare = false, span = 1) {
   P.disc = (cx, cy, r, c) => { for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) if (x * x + y * y <= r * r + r * 0.5) P.px(cx + x, cy + y, c); };
   const dead = stage === 'dead', C = dead ? { ...DEAD, leafDeep: PAL.witheredDark } : leafColours(g, colours(g)), rng = () => makeRng(hashString(canonical(g)) + (v >> 1) * 7919); let r = rng();
   if (stage === 0) { const o = span === 2 ? 8 : 0, [a, b, c] = SEED_DOTS[v % 4]; P.px(a[0] + o, a[1] + o, PAL.soilDark); P.px(b[0] + o, b[1] + o, PAL.soilDark); P.px(c[0] + o, c[1] + o, '#5e4a2a'); return; }
-  if (span === 2) { bigTree(P, g, stage, C, r, bare, dead); return; }
+  if (span === 2) { bigTree(P, g, stage, C, r, bare, dead, few); return; }
   if (dead) { r = foliageIn(P, g, 0.7, C, rng, 2)[1]; for (let i = 0; i < 4; i++) P0.px(r.int(6, 17), r.int(6, 18), 'transparent'); return; }
   const scale = stage === 1 ? 0.45 : stage === 2 && !bare ? 0.75 : 1;
   const [anchors, r2] = foliageIn(P, g, scale, C, rng, stage); r = r2;
@@ -134,7 +135,8 @@ export function drawCrop(P0, g, stage, v = 0, bare = false, span = 1) {
 // Build 567: a tree on its 2×2, in the 40 px frame: a seedling at stage 1, a young tree at 2, the grown tree with its fruit
 // hung round a crown of masses, lit top-left. The trunk is three wide with a root flare, the crown up to 20 px across.
 const X2 = 20, G2 = 35;
-function bigTree(P, g, stage, C, r, bare, dead) {
+const treeFruits = g => Math.min(12, Math.max(3, Math.round(g.count * 1.5)));
+function bigTree(P, g, stage, C, r, bare, dead, few = 0) {
   const dens = g.leafDensity;
   if (stage === 1) { const top = G2 - 5; P.line(X2, G2, X2, top, C.stem); leaf(P, g, X2, top + 2, X2 - 4, top - 1, C, false); leaf(P, g, X2, top + 1, X2 + 4, top - 2, C, false); P.px(X2, top - 1, C.leafLight); return; }
   const scale = dead ? 0.7 : stage === 2 && !bare ? 0.75 : 1, big = scale === 1;
@@ -149,7 +151,7 @@ function bigTree(P, g, stage, C, r, bare, dead) {
   P.disc(X2 + 1, cy - rad + 1, Math.max(2, rad - 3), C.leaf); P.disc(X2 - Math.round(rad * 0.4), cy - Math.round(rad * 0.55), Math.max(2, rad - 4), C.leafLight); P.disc(X2 + Math.round(rad * 0.55), cy + Math.round(rad * 0.35), Math.max(2, rad - 5), C.leafDark);   // a top lobe, the lit lobe, a shaded lobe low on the right
   for (let i = 0; i < 6; i++) { const a = r() * Math.PI * 2, d = rad * (0.3 + 0.6 * r()); P.px(X2 + Math.cos(a) * d * 1.3, cy + Math.sin(a) * d, r() < 0.5 ? C.leafLight : C.leafDark); }
   if (stage !== 3 || dead) { if (dead) for (let i = 0; i < 8; i++) P.px(r.int(X2 - rad, X2 + rad), r.int(cy - rad, cy + rad), 'transparent'); return; }
-  const n = Math.min(12, Math.max(3, Math.round(g.count * 1.5))), spots = [[-0.6, 0.1], [0.5, 0.35], [-0.1, 0.7], [0.3, -0.45], [-0.75, 0.55], [0.85, -0.05], [0.55, -0.6], [-0.45, -0.6], [0.05, 0.25], [-0.9, -0.1], [0.9, 0.5], [0.1, -0.9]];
+  const n = few || treeFruits(g), spots = [[-0.6, 0.1], [0.5, 0.35], [-0.1, 0.7], [0.3, -0.45], [-0.75, 0.55], [0.85, -0.05], [0.55, -0.6], [-0.45, -0.6], [0.05, 0.25], [-0.9, -0.1], [0.9, 0.5], [0.1, -0.9]];
   for (let i = 0; i < n; i++) { const [dx, dy] = spots[i], fx = Math.round(X2 + dx * rad * 1.25) - 1, fy = Math.round(cy + dy * rad) - 1; P.rect(fx, fy, 3, 3, C.main); P.px(fx, fy, C.light); P.px(fx + 1, fy, C.light); P.px(fx + 2, fy + 2, C.dark); P.px(fx + 2, fy + 1, C.dark); P.px(fx + 1, fy + 3, C.outline); P.px(fx + 2, fy + 3, C.outline); }
   if (g.traits.glowing) for (let i = 0; i < 10; i++) P.px(r.int(6, 33), r.int(4, 30), C.glow);
   if (g.traits.frostHardy) for (let i = 0; i < 6; i++) P.px(r.int(6, 33), r.int(5, 30), C.frost);

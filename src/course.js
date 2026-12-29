@@ -19,8 +19,8 @@ const fail = msg => ({ ok: false, msg });
 export const CONC = {
   w: 30, h: 12,
   door: { x: 15, y: 11.2 }, foot: { x: 15, y: 9.8 },                 // in from the square, bottom centre
-  up: { x: 9.5, y: 2.6 }, upFoot: { x: 9.5, y: 3.9 },                // out to the stand: in the gap between the entries and the tote (Build 498: it stood behind the tote counter)
-  padDoor: { x: 20.5, y: 2.6 }, padFoot: { x: 20.5, y: 3.9 },        // out to the start: in the gap between the tote and the bar
+  up: { x: 9.5, y: 2.15 }, upFoot: { x: 9.5, y: 3.9 },                // out to the stand: in the gap between the entries and the tote (Build 498: it stood behind the tote counter)
+  padDoor: { x: 20.5, y: 2.15 }, padFoot: { x: 20.5, y: 3.9 },        // out to the start: in the gap between the tote and the bar
   board: { x: 11, y: 0.15, w: 8 },                                    // the odds board on the back wall, between the doors
   entries: { x: 2, y: 5.2, w: 6, clerk: { x: 5, y: 4.6 } }, tote: { x: 11, y: 5.2, w: 8, clerks: [12.6, 15, 17.4] }, bar: { x: 22, y: 5.2, w: 6, keeper: { x: 25, y: 4.6 } },   // Build 488: the clerks stand behind their counters
   benches: [{ x: 4, y: 9 }, { x: 24, y: 9 }], pillars: [[6.5, 8.2], [23.5, 8.2]], plants: [[1.7, 3.6], [28.3, 3.6]],   // Build 498: nothing in the way of the doors
