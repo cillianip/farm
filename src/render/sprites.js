@@ -1797,26 +1797,27 @@ export const FARMER_TAGS = ['#f08a76', '#9bd877', '#f6c453', '#c9aaf2', '#8fd0f5
 export const LOOK_PARTS = {
   skin: [['#f1c7a1', '#d9a784'], ['#e8b48c', '#cc9670'], ['#c68e6a', '#a87352'], ['#a8714c', '#8a5a3a'], ['#8d5a3b', '#714630'], ['#5e3a26', '#4a2c1c']],
   hair: ['#6b4423', '#2e2018', '#a8552a', '#d9b25a', '#e8e2d4', '#8a8a92', '#c0607f', '#4f72c4', '#4f9a5a'],
-  style: ['short', 'long', 'pony', 'bun', 'spiky', 'bald'],
+  style: ['short', 'long', 'pony', 'bun', 'spiky', 'bald', 'bob', 'braid', 'waves', 'curls'],
+  face: ['plain', 'eyes', 'blush', 'both'],   // Build 783
   hat: ['straw', 'cap', 'beanie', 'bandana', 'none', 'santa'],   // Build 628: the Santa hat, in the wardrobe at Christmas
   hatCol: [['#d9a84e', '#b4863a', '#8f5a1f'], ['#c8553d', '#a0412f', '#f3ead8'], ['#4a6fa5', '#365582', '#f3ead8'], ['#4f8a3c', '#3b6b2c', '#f6c453'], ['#5a4636', '#433427', '#c8553d'], ['#e8e2d4', '#c4bba8', '#c8553d'], ['#e07aa0', '#bd5a80', '#fff6d8'], ['#2e2a36', '#1e1b24', '#e0763a']],
   shirt: [['#c8553d', '#a0412f'], ['#4f8a3c', '#3b6b2c'], ['#e0a23a', '#b7801f'], ['#7d5fb0', '#5f468c'], ['#5aa6d6', '#3f86b6'], ['#e07aa0', '#bd5a80'], ['#e8e2d4', '#c4bba8'], ['#e0763a', '#b85a26'], ['#3a3a44', '#27272f'], ['#f0d860', '#c8b03c'], ['#c8553d', '#a0412f', '#f3ead8', 'Red jumper'], ['#3f7a3a', '#2f5e2c', '#c8553d', 'Green jumper']],   // Build 628: the jumpers, a knit band in the third colour, in the wardrobe at Christmas
   bib: [['#4a6fa5', '#365582', '#5f84bd'], ['#5b4a8c', '#44376b', '#6e5da6'], ['#3f6b5a', '#2f5244', '#548a74'], ['#7a5230', '#5e3e22', '#8f6a44'], ['#a8403a', '#83302b', '#c0574f'], ['#3a5a32', '#2b4425', '#4e7444'], ['#4a4a52', '#35353c', '#5e5e68'], ['#c49a5a', '#a07c42', '#d8b072']],
 };
-export const LOOK_ORDER = ['skin', 'hair', 'style', 'hat', 'hatCol', 'shirt', 'bib'];
+export const LOOK_ORDER = ['skin', 'hair', 'style', 'hat', 'hatCol', 'shirt', 'bib', 'face'];   // 783: the face at the end, so a look saved before (seven numbers) still reads
 export const LOOK_SEASONAL = { hat: 1, shirt: 2 };   // Build 628: how many at the end of a row are Christmas only: shown in the wardrobe in season, kept if worn
-export const lookParts = look => { const m = typeof look === 'string' && /^c:(\d+\.){6}\d+$/.test(look) ? look.slice(2).split('.').map(Number) : null; return m ? Object.fromEntries(LOOK_ORDER.map((k, i) => [k, m[i] % LOOK_PARTS[k].length])) : null; };
+export const lookParts = look => { const m = typeof look === 'string' && /^c:(\d+\.){6,7}\d+$/.test(look) ? look.slice(2).split('.').map(Number) : null; return m ? Object.fromEntries(LOOK_ORDER.map((k, i) => [k, (m[i] || 0) % LOOK_PARTS[k].length])) : null; };
 export const lookCode = parts => 'c:' + LOOK_ORDER.map(k => parts[k] | 0).join('.');
 export const normLook = look => lookParts(look) ? look : ((look | 0) % LOOK_COUNT + LOOK_COUNT) % LOOK_COUNT;
 // a ready look as parts, to start making your own from it
 export function partsOfLook(look) {
   const P = lookParts(look); if (P) return P; const L = { ...C, ...FARMER_LOOKS[normLook(look)] }, find = (k, c) => Math.max(0, LOOK_PARTS[k].findIndex(v => (Array.isArray(v) ? v[0] : v) === c));
-  return { skin: find('skin', L.skin), hair: find('hair', L.hair), style: 0, hat: 0, hatCol: find('hatCol', L.hat), shirt: find('shirt', L.shirt), bib: find('bib', L.bib) };
+  return { skin: find('skin', L.skin), hair: find('hair', L.hair), style: 0, hat: 0, hatCol: find('hatCol', L.hat), shirt: find('shirt', L.shirt), bib: find('bib', L.bib), face: 0 };
 }
 export function lookPalette(look) {
   const P = lookParts(look); if (!P) { const n = normLook(look); return { ...C, ...FARMER_LOOKS[n], hatStyle: 'straw', hairStyle: 'short' }; }
   const T = LOOK_PARTS, [skin, skinDark] = T.skin[P.skin], [shirt, shirtDark, knit = null] = T.shirt[P.shirt], [bib, bibDark, strap] = T.bib[P.bib], [hat, hatDark, band] = T.hatCol[P.hatCol], hs = T.hat[P.hat];
-  return { ...C, skin, skinDark, hair: T.hair[P.hair], shirt, shirtDark, knit, bib, bibDark, strap, hat: hs === 'none' ? null : hat, hatDark, band, hatStyle: hs === 'none' ? null : hs, hairStyle: T.style[P.style] };
+  return { ...C, skin, skinDark, hair: T.hair[P.hair], shirt, shirtDark, knit, bib, bibDark, strap, hat: hs === 'none' ? null : hat, hatDark, band, hatStyle: hs === 'none' ? null : hs, hairStyle: T.style[P.style], bigEyes: P.face === 1 || P.face === 3, blush: P.face >= 2 };
 }
 export const lookKey = look => { const n = normLook(look); return typeof n === 'string' ? 'f' + n.slice(2) : n ? `farmer${n}` : 'player'; };
 export const lookTag = look => { const n = normLook(look); return typeof n === 'string' ? LOOK_PARTS.shirt[lookParts(n).shirt][0] : FARMER_TAGS[n]; };   // the bright mark for the map and the lobby
@@ -1830,27 +1831,46 @@ export const playerLook = () => LOOK;
 // hat off on the grass (31×12, the head toward where you faced). The same looks as the standing farmer.
 export const farmerRest = (look, kind, dir) => restSprite(lookPalette(look), `rest${lookKey(look)}`, kind, dir);
 export const playerRest = (kind, dir) => farmerRest(LOOK, kind, dir);
+// Build 783: hair as small maps (Cillian: softer looks, the hair not too thick), 16 wide, the first row at y + the number: l light, m the
+// colour, d dark, b the tie. The dark dots are the texture: at the tips straight, slanted wavy, scattered curly. Under a hat only what
+// hangs below the brim shows (a bun sits low on the neck there). The ends sway with the step.
+const blend = (a, b, k) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - k) + parseInt(b.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
+const hairTones = c => ({ l: blend(c, '#e8b080', parseInt(c.slice(1, 3), 16) < 70 ? 0.17 : 0.34), m: c, d: blend(c, '#1c0f1c', 0.36) });
+const HAIR = {
+  long: { down: [-1, ['.....mllmmm.....', '....mllmmmmd....', '....mm....md....', '....m......d....', '....l......d....', '....m......d....', '....m......d....', '....mm....md....', '....lm....md....', '....m......d....']], side: [-1, ['.....mllmmm.....', '....mllmmmm.....', '....mlmmmm......', '....mlm.........', '....ml..........', '....mm..........', '....mm..........', '...mmd..........', '...mld..........', '...md...........']], up: [-1, ['.....mllmmm.....', '....mllmmmmd....', '....mllmmmmd....', '....mlmmmmmd....', '....mlmmmmmd....', '....mlmmmmmd....', '....mmmmmmdd....', '....mmdmmdmd....', '....mlmdmmdd....', '.....mdmmd......']] },
+  bob: { down: [-1, ['.....mllmmm.....', '....mllmmmmd....', '....mmmmmmmd....', '....m......d....', '....m......d....', '...lm......md...', '...dd......dd...']], side: [-1, ['.....mllmmm.....', '....mllmmmm.....', '....mlmmmmm.....', '....mlmm........', '....mlmm........', '...mlmmm........', '...dmmd.........']], up: [-1, ['.....mllmmm.....', '....mllmmmmd....', '....mllmmmmd....', '....mlmmmmmd....', '....mlmmmmmd....', '...mlmmmmmmmd...', '...dmmdmmmdmd...']] },
+  pony: { down: [-1, ['.....mllmmmb....', '....llmmmmmdm...', '....mm....mdlm..', '....m......dlm..', '....m.......md..', '............md..', '............d...']], side: [-1, ['....bmllmmm.....', '..mmbllmmmm.....', '..mlmmmmmm......', '..ml.m..........', '..mm.m..........', '..mm............', '..md............', '..md............', '...d............']], up: [-1, ['.....mllmmm.....', '....mllmmmmd....', '....mllbbmmd....', '....mmmlmmmd....', '....mdmlmmdd....', '.....dmlmdd.....', '.......lm.......', '.......lm.......', '.......md.......', '.......d........']] },
+  bun: { down: [-4, ['......mlmm......', '......mmmd......', '......dddd......', '.....mmmmmm.....', '....llmmmmmd....', '....mm....md....', '....m......d....']], side: [-4, ['...mlmm.........', '...mmmd.........', '....ddd.........', '.....mmmmmm.....', '....llmmmmm.....', '....mmmmmm......', '....mm..........', '.....m..........', '.....m..........']], up: [-4, ['......mlmm......', '......mmmd......', '......dddd......', '.....mmmmmm.....', '....mllmmmmd....', '....mlmmmmmd....', '....mmmmmmmd....', '....mmmmmmdd....', '.....dmmmdd.....']], hat: { down: [0, ['....llmmmmmd....', '....mm....md....', '....m......d....']], side: [0, ['....llmmmmm.....', '....mmmmmm......', '....mm..........', '...mmm..........', '..mlmm..........', '..mmdm..........', '...dd...........']], up: [0, ['....mllmmmmd....', '....mlmmmmmd....', '....mddddddd....', '......mlmd......', '.....mlmmmd.....', '.....mmmmdd.....', '......ddd.......']] } },
+  braid: { down: [-1, ['.....mllmmm.....', '....mllmmmmd....', '....mm....md....', '....m......d....', '....m......d....', '....m......m....', '...........md...', '...........lm...', '...........dm...', '...........lm...', '...........dm...', '...........b....', '...........m....']], side: [-1, ['.....mllmmm.....', '....mllmmmm.....', '....mlmmmm......', '....mlm.........', '....mlm.........', '....mmm.........', '.....mmm........', '......ml........', '......dm........', '......ml........', '......dm........', '......b.........', '......m.........']], up: [-1, ['.....mllmmm.....', '....mllmmmmd....', '....mllmmmmd....', '....mlmmmmmd....', '....mmmmmmmd....', '.....mmmmmmd....', '.......ddmmd....', '...........lm...', '...........dm...']] },
+  waves: { down: [-1, ['.....mllmmm.....', '....mllmmmmd....', '...mmm....md....', '...ml......md...', '....m......d....', '...mm......md...', '...ld......ld...', '....mm....md....', '...mlm....lmd...', '...md......md...', '....d......d....']], side: [-1, ['.....mllmmm.....', '....mllmmmm.....', '...mlmmmmm......', '...mlmm.........', '....mlm.........', '...mlmm.........', '...mmd..........', '...lmmd.........', '..mlmd..........', '..mmd...........', '...d............']], up: [-1, ['.....mllmmm.....', '....mllmmmmd....', '...mllmmmmmmd...', '...mlmmdmmmmd...', '....lmdmmlmd....', '...mlmmmdmlmd...', '...mmlmdmmmmd...', '....lmdmmlmd....', '...mlmdmlmmdd...', '...mmdmmmdmmd...', '....d..d..d.....']] },
+  curls: { down: [-2, ['.....mldmlm.....', '....mlmmdmld....', '...mldmlmmdmm...', '...mmlm..dmld...', '...lm......ld...', '...md......md...', '...ml......dm...', '....d......d....']], side: [-2, ['.....mldml......', '....mlmmdml.....', '...mldmlmmdm....', '...mmlmdm.......', '...lmdmm........', '...mmlm.........', '...mldm.........', '....dm..........']], up: [-2, ['.....mldmlm.....', '....mlmmdmld....', '...mldmlmmdmm...', '...mmlmmdmlmd...', '...lmdmlmmdmd...', '...mmlmdmlmmd...', '...mldmmmdmdd...', '....dmdmmdmd....']] },
+};
+function drawHair(px, C, dir, y, hat, sway) {
+  const own = HAIR[C.hairStyle], v = dir === 'up' || dir === 'down' ? dir : 'side', [top, rows] = (hat && own.hat || own)[v], tone = { ...hairTones(C.hair), b: C.shirt === C.hair ? C.strap : C.shirt };
+  rows.forEach((r, j) => { const q = top + j; if (hat && q < 0) return; for (let x = 0; x < 16; x++) if (tone[r[x]]) px(x + (q >= 6 ? sway : 0), y + q, tone[r[x]]); });
+}
 // Build 319: the head, its hair and its hat, for the standing and the sitting farmer. y: the top row of the face. Long hair
 // and a ponytail hang behind it; a bun and spikes stand up when there is no hat. Hats: the straw hat, a cap with its peak
 // toward where you face, a beanie with a bobble, a bandana knotted at the back.
-function drawHead(px, rect, C, dir, y, shut = false) {
+function drawHead(px, rect, C, dir, y, shut = false, sway = 0) {
   const side = dir === 'left' || dir === 'right', H = C.hair, st = C.hairStyle || 'short', hat = C.hatStyle ?? (C.hat ? 'straw' : null), h = y - 4;
-  if (st === 'long') { if (dir === 'up') rect(4, y + 1, 8, 7, H); else if (side) rect(4, y + 1, 2, 6, H); else { rect(4, y + 1, 1, 6, H); rect(11, y + 1, 1, 6, H); } }
-  if (st === 'pony') { if (dir === 'up') rect(7, y + 5, 2, 3, H); else if (side) { rect(3, y + 2, 2, 2, H); rect(2, y + 4, 2, 2, H); } }
+  const map = !!HAIR[st];
   rect(5, y, 6, 6, C.skin); px(5, y + 5, C.skinDark); px(10, y + 5, C.skinDark);
-  if (st !== 'bald') { if (dir === 'up') rect(5, y, 6, 5, H); else { rect(5, y, 6, 1, H); px(5, y + 1, H); px(10, y + 1, H); if (side) { px(10, y + 2, H); rect(5, y + 1, 1, 3, H); } } }
+  if (C.blush && dir !== 'up') { const b = blend(C.skin, '#e2546a', 0.38); if (side) px(9, y + 4, b); else { px(5, y + 4, b); px(10, y + 4, b); } }
+  if (st !== 'bald' && !map) { if (dir === 'up') rect(5, y, 6, 5, H); else { rect(5, y, 6, 1, H); px(5, y + 1, H); px(10, y + 1, H); if (side) { px(10, y + 2, H); rect(5, y + 1, 1, 3, H); } } }
   if (shut) { if (dir === 'down') { rect(5, y + 3, 2, 1, C.eye); rect(9, y + 3, 2, 1, C.eye); px(7, y + 5, C.skinDark); px(8, y + 5, C.skinDark); } else if (side) rect(9, y + 3, 2, 1, C.eye); }   // Build 338: eyes shut, a line each
   else if (dir === 'down') { px(6, y + 3, C.eye); px(9, y + 3, C.eye); px(7, y + 5, C.skinDark); px(8, y + 5, C.skinDark); }
   else if (side) px(9, y + 3, C.eye);
+  if (C.bigEyes && !shut && dir !== 'up') { px(9, y + 2, C.eye); if (!side) px(6, y + 2, C.eye); }
+  if (map) drawHair(px, C, dir, y, hat, sway);
   if (hat === 'straw') { rect(2, h + 3, 12, 1, C.hat); rect(3, h + 4, 10, 1, C.hatDark); rect(5, h + 1, 6, 2, C.hat); rect(4, h + 2, 8, 1, C.band); rect(6, h, 4, 1, C.hat); px(6, h + 1, '#ecc57a'); }
   else if (hat === 'cap') { rect(5, h + 2, 6, 1, C.hat); rect(4, h + 3, 8, 1, C.hat); px(7, h + 2, C.band); px(5, h + 3, C.band); if (dir === 'down') rect(4, h + 4, 8, 1, C.hatDark); else if (side) { rect(4, h + 4, 7, 1, C.hat); rect(10, h + 4, 4, 1, C.hatDark); } else { rect(4, h + 4, 8, 1, C.hat); px(7, h + 4, C.band); } }
   else if (hat === 'beanie') { rect(5, h + 1, 6, 3, C.hat); rect(4, h + 2, 1, 2, C.hat); rect(11, h + 2, 1, 2, C.hat); rect(4, h + 4, 8, 1, C.hatDark); px(6, h + 2, C.hatDark); px(9, h + 2, C.hatDark); px(7, h, C.band); px(8, h, C.band); }
   else if (hat === 'santa') { rect(5, h + 1, 6, 3, C.hat); rect(4, h + 2, 1, 2, C.hat); rect(11, h + 2, 1, 2, C.hat); px(6, h + 2, C.hatDark); rect(4, h + 4, 8, 1, C.band); if (side) { px(3, h + 2, C.hat); px(2, h + 3, C.hatDark); px(1, h + 4, C.band); } else if (dir === 'up') { px(8, h + 5, C.hatDark); px(8, h + 6, C.band); } else { px(12, h + 2, C.hat); px(13, h + 3, C.hatDark); px(14, h + 4, C.band); } }   // Build 628: the Santa hat: a soft cap, the brim in the band colour, the tip hanging to the back with its bobble
   else if (hat === 'bandana') { rect(5, h + 2, 6, 1, C.hat); rect(4, h + 3, 8, 2, C.hat); px(6, h + 3, C.band); px(9, h + 3, C.band); px(7, h + 4, C.band); if (side) { rect(3, h + 4, 2, 1, C.hatDark); px(2, h + 5, C.hatDark); px(3, h + 5, C.hatDark); } else if (dir === 'up') rect(7, h + 5, 2, 2, C.hatDark); }
   else if (st === 'bald') { rect(5, h + 3, 6, 1, C.skin); rect(4, h + 4, 8, 1, C.skin); px(6, h + 3, C.skinDark === '#d9a784' ? '#f9dcc0' : C.skin); }
-  else { rect(5, h + 3, 6, 1, H); rect(4, h + 4, 8, 1, H); px(4, h + 5, H); px(11, h + 5, H);
-    if (st === 'bun') { rect(7, h, 2, 1, H); rect(6, h + 1, 4, 1, H); rect(7, h + 2, 2, 1, H); }   // a round knot on a little neck
-    else if (st === 'spiky') { for (const x of [4, 6, 8, 10]) px(x, h + 2, H); px(5, h + 1, H); px(9, h + 1, H); } }
+  else if (!map) { rect(5, h + 3, 6, 1, H); rect(4, h + 4, 8, 1, H); px(4, h + 5, H); px(11, h + 5, H);
+    if (st === 'spiky') { for (const x of [4, 6, 8, 10]) px(x, h + 2, H); px(5, h + 1, H); px(9, h + 1, H); } }
 }
 function restSprite(C, key, kind, dir) {
   const lie = kind === 'lie', side = dir === 'left' || dir === 'right', flip = lie ? dir !== 'left' : dir === 'left', W = lie ? 31 : 16, H = lie ? 12 : PLAYER_H;
@@ -1863,6 +1883,12 @@ function restSprite(C, key, kind, dir) {
       rect(o + 15, 3, 5, 3, C.bib); rect(o + 15, 7, 5, 3, C.bibDark); rect(o + 15, 6, 1, 1, C.bibDark);   // two legs
       rect(o + 20, 3, 2, 3, C.boots); rect(o + 20, 7, 2, 3, C.bootsDark); rect(o + 22, 3, 1, 2, C.bootsDark); rect(o + 22, 7, 1, 2, C.bootsDark);   // boots, toes up
       rect(o + 3, 3, 6, 6, C.skin); rect(o + 3, 3, 1, 6, C.hair); rect(o + 4, 3, 1, 1, C.hair); rect(o + 4, 8, 1, 1, C.hair); rect(o + 2, 4, 1, 4, C.hair);   // the head, hair toward the top
+      if (HAIR[C.hairStyle]) {   // Build 783: long hair loose on the grass round the head; a tail or a braid down one side
+        const k = C.hairStyle, { l, m, d } = hairTones(C.hair), tail = k === 'pony' || k === 'braid', far = k === 'long' || k === 'waves' ? 7 : 4;
+        rect(o + 2, 3, 1, 6, m); px(o + 2, 4, l); px(o + 2, 8, d); if (k === 'bun') { rect(o, 4, 2, 3, m); px(o, 4, l); px(o + 1, 6, d); }
+        else if (tail) { rect(o + 2, 9, 7, 1, m); rect(o + 3, 10, 5, 1, d); px(o + 4, 9, l); px(o + 6, 9, k === 'braid' ? d : l); px(o + 8, 9, C.shirt); px(o + 9, 9, m); }
+        else { rect(o + 3, 2, far, 1, m); rect(o + 3, 9, far, 1, d); rect(o + 1, 4, 1, 4, m); px(o + 1, 5, l); px(o + 1, 7, d); px(o + 4, 2, l); if (k === 'waves' || k === 'curls') { px(o + 4, 1, m); px(o + 6, 1, d); px(o + 5, 10, d); px(o + 3, 10, m); } }
+      }
       px(o + 6, 4, C.eye); px(o + 6, 7, C.eye); px(o + 8, 5, C.skinDark); px(o + 8, 6, C.skinDark);   // eyes shut, the face up to the sky
       if (C.hatStyle === 'santa') { rect(2, 5, 5, 3, C.hat); rect(2, 8, 5, 1, C.band); px(7, 6, C.hat); px(8, 7, C.band); }   // Build 628: the Santa hat off, on the grass
       else if (C.hat) { rect(1, 7, 7, 1, C.hat); rect(1, 8, 7, 1, C.hatDark); rect(2, 4, 5, 3, C.hat); rect(2, 6, 5, 1, C.band); px(3, 4, '#ecc57a'); }   // the hat off, on the grass by the head
@@ -1972,7 +1998,7 @@ export function figureSprite(C, key, dir, frame, pose = 'idle') {
     // Build 338: a bow (toward you): the head goes down in front of the chest, half way (bow1, eyes shut) then all the way (bow2,
     // the top of the head and the hat to see); doze: eyes shut where you stand
     if (pose === 'bow2') { rect(4, 10 + bob, 8, 2, C.shirtDark); drawHead(px, rect, C, 'up', 7 + bob); }
-    else drawHead(px, rect, C, dir, 4 + bob + (pose === 'bow1' || pose === 'facepalm' || pose === 'hoe1' ? 1 : 0), pose === 'doze' || pose === 'bow1' || pose === 'facepalm');   // head (rows 4–9), hair and hat; the hoe's stroke and the pour lean it a pixel (Build 572)
+    else drawHead(px, rect, C, dir, 4 + bob + (pose === 'bow1' || pose === 'facepalm' || pose === 'hoe1' ? 1 : 0), pose === 'doze' || pose === 'bow1' || pose === 'facepalm', step);   // head (rows 4–9), hair and hat; the hoe's stroke and the pour lean it a pixel (Build 572)
     if (pose === 'facepalm') { rect(7, 7 + bob, 4, 2, C.skin); px(11, 9 + bob, C.skin); px(12, 9 + bob, C.skin); }   // Build 508: the hand over the face
     if (pose === 'salute') { rect(9, 6 + bob, 3, 1, C.skin); rect(12, 6 + bob, 1, 2, C.skin); }   // Build 508: the hand at the brow, under the hat's brim
   }, 'rgba(40,25,15,0.95)');

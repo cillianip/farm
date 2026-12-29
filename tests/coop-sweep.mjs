@@ -190,6 +190,11 @@ await step('eat: Not hungry reaches the guest', async () => {
   const i = await give({ kind: 'crop', species: setup.grain, q: 0, qty: 2 }); await sleep(600); const p = JSON.parse(await gs(`const p = window.farm.state.player; return JSON.stringify([p.x, p.y]);`)); await clickAt(p[0], p[1] - 0.6, +i, 2200); await sleep(800);
   const toasts = JSON.parse(await gs(`return JSON.stringify(window.__tl);`)); check('eat: the refusal shows', toasts.some(t => /not hungry/i.test(t)), JSON.stringify(toasts));
 });
+// Build 783: a guest's new hair and face reach the host's screen whole
+await step('look: hair and face cross over', async () => {
+  const code = 'c:1.2.8.4.0.3.0.3', was = await gs(`return String(window.farm.coop.myLook);`); await gs(`window.farm.coop.setLook('${code}'); return 1;`); await sleep(900);
+  const seen = await hs(`return JSON.stringify(window.farm.coop.guests.map(l => l.look));`); await gs(`const w = ${JSON.stringify(was)}; window.farm.coop.setLook(w.startsWith('c:') ? w : +w || 0); return 1;`); check('look: hair and face cross over', JSON.parse(seen).includes(code), seen);
+});
 // Build 782: a broken part: the guest sees the same one, opens the repair on their own screen, and mending it mends the farm
 await step('machine fault: a guest mends it', async () => {
   const q = JSON.parse(await hs(`const S = await import('./src/sim.js'), g = window.farm, s = g.state, w = s.world; delete s.fault; s.faultDay = 1e6; const i = w.tiles.findIndex((t, k) => t.t === 'grass' && !t.obj && !t.pipe && !t.line && !t.belt && k % w.w > 24 && k % w.w < 34 && k > w.w * 24); w.tiles[i].pipe = true; const x = i % w.w, y = Math.floor(i / w.w); S.breakPart(s, x, y, 'pipe'); g.coop.markDirty(); return JSON.stringify([x, y]);`)); await sleep(1500);

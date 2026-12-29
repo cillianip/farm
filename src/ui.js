@@ -3910,8 +3910,8 @@ export class UI {
   // Build 319: make your farmer. A big preview turning and walking, and arrows for each part; Random rolls them all. Saved in
   // this browser (not the farm), so it is you on every farm and in co-op. then: what to do on Done (back to the Co-op panel).
   openLookMaker(then = null) {
-    const g = this.game, C = g.coop, NAMES = { skin: 'Skin', hair: 'Hair colour', style: 'Hair', hat: 'Hat', hatCol: 'Hat colour', shirt: 'Shirt', bib: 'Overalls' };
-    const WORDS = { style: ['Short', 'Long', 'Ponytail', 'Top knot', 'Spiky', 'Bald'], hat: ['Straw hat', 'Cap', 'Beanie', 'Bandana', 'No hat', 'Santa hat'] }, count = k => LOOK_PARTS[k].length - (festive() ? 0 : LOOK_SEASONAL[k] || 0);   // Build 628: the Christmas parts at the end of a row, in season
+    const g = this.game, C = g.coop, NAMES = { skin: 'Skin', hair: 'Hair colour', style: 'Hair', hat: 'Hat', hatCol: 'Hat colour', shirt: 'Shirt', bib: 'Overalls', face: 'Face' };
+    const WORDS = { style: ['Short', 'Long', 'Ponytail', 'Bun', 'Spiky', 'Bald', 'Bob', 'Side braid', 'Waves', 'Curls'], face: ['Plain', 'Big eyes', 'Blush', 'Big eyes, blush'], hat: ['Straw hat', 'Cap', 'Beanie', 'Bandana', 'No hat', 'Santa hat'] }, count = k => LOOK_PARTS[k].length - (festive() ? 0 : LOOK_SEASONAL[k] || 0);   // Build 628: the Christmas parts at the end of a row, in season
     let parts = partsOfLook(C ? C.myLook : 0);
     const apply = () => { const code = lookCode(parts); if (C) C.setLook(code); else { try { localStorage.setItem('farm.look', code); } catch {} } };
     this.show('Your farmer', body => {

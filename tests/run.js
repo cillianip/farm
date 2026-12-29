@@ -3806,10 +3806,10 @@ await test('Build 322: a growing plant now and then wants a hand; seeing to it g
   let stars = 0; for (let k = 0; k < 200; k++) { t.crop = { speciesId: carrot.id, growth: 100, health: 100, harvests: 0, tends: TD.maxTends }; s.stats.harvests = k; if (S.harvestYield(s, t, x, y).q > 0) stars++; }
   assert.ok(stars > 110 && stars < 190, 'stars ' + stars); assert.equal(t.crop.tends, 0, 'counted afresh after a harvest');
 });
-await test('Build 319: a look of your own is a code of seven parts; ready looks stay numbers; anything else reads as the first', async () => {
+await test('Build 319: a look of your own is a code of its parts; ready looks stay numbers; anything else reads as the first', async () => {
   const SP = await import('../src/render/sprites.js');
-  const parts = { skin: 2, hair: 3, style: 1, hat: 2, hatCol: 4, shirt: 5, bib: 6 }, code = SP.lookCode(parts);
-  assert.equal(code, 'c:2.3.1.2.4.5.6'); assert.deepEqual(SP.lookParts(code), parts); assert.equal(SP.normLook(code), code);
+  const parts = { skin: 2, hair: 3, style: 1, hat: 2, hatCol: 4, shirt: 5, bib: 6, face: 3 }, code = SP.lookCode(parts);
+  assert.equal(code, 'c:2.3.1.2.4.5.6.3'); assert.deepEqual(SP.lookParts(code), parts); assert.deepEqual(SP.lookParts('c:2.3.1.2.4.5.6'), { ...parts, face: 0 }, 'a look from before 783'); assert.equal(SP.normLook(code), code);
   assert.equal(SP.normLook(3), 3); assert.equal(SP.normLook(SP.LOOK_COUNT + 2), 2); assert.equal(SP.normLook('nonsense'), 0); assert.equal(SP.normLook('c:1.2'), 0);
   const P = SP.lookPalette(code); assert.equal(P.hairStyle, 'long'); assert.equal(P.hatStyle, 'beanie'); assert.equal(P.shirt, SP.LOOK_PARTS.shirt[5][0]);
   assert.equal(SP.lookPalette(SP.lookCode({ ...parts, hat: SP.LOOK_PARTS.hat.indexOf('none') })).hat, null, 'no hat');
@@ -7677,6 +7677,14 @@ await test('Build 782: a hand still rubbing when the repair closes under it does
   globalThis.document = { createElement: mk }; globalThis.requestAnimationFrame = () => 0; globalThis.cancelAnimationFrame = () => {};
   try { for (const kind of FA.repairKinds()) { box.width = 600; box.height = 348; const c = mk(), stop = FA.repair(c, { kind, ground: 'bed', tier: 1 }, { say() {}, fixed() {} }); c.onpointerdown({ clientX: 300, clientY: 280, pointerId: 1 }); c.onpointermove({ clientX: 320, clientY: 290 }); box.width = box.height = 0; c.onpointermove({ clientX: 340, clientY: 300 }); c.onpointerup({ clientX: 340, clientY: 300 }); stop(); } }
   finally { [globalThis.document, globalThis.requestAnimationFrame, globalThis.cancelAnimationFrame] = old; }
+});
+await test('Build 783: every hairstyle is a whole map from every side, with and without a hat, and draws in every pose; old styles keep their numbers', async () => {
+  const SP = await import('../src/render/sprites.js'), fs = await import('node:fs'), src = fs.readFileSync(new URL('../src/render/sprites.js', import.meta.url), 'utf8'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
+  assert.deepEqual(SP.LOOK_PARTS.style.slice(0, 6), ['short', 'long', 'pony', 'bun', 'spiky', 'bald'], 'saved looks keep their hair');
+  const HAIR = new Function('return ' + src.match(/const HAIR = (\{[\s\S]*?\n\});/)[1])(); for (const [k, h] of Object.entries(HAIR)) { assert.ok(SP.LOOK_PARTS.style.includes(k), k); for (const set of [h, h.hat].filter(Boolean)) for (const v of ['down', 'side', 'up']) { const [top, rows] = set[v]; assert.ok(top >= -4 && top <= 0 && rows.length + top <= 13); for (const r of rows) assert.ok(/^[.lmdb]{16}$/.test(r) && r[0] === '.' && r[15] === '.', `${k} ${v} ${r}`); } }
+  for (const k of ['style', 'face']) { const words = ui.match(new RegExp(k + ": \\[('[^\\]]*')\\]"))[1].split("', '"); assert.equal(words.length, SP.LOOK_PARTS[k].length, k + ' has a word each'); }
+  const mk = (w, h) => ({ width: w, height: h, getContext: () => ({ fillRect() {}, clearRect() {}, drawImage() {} }) }), was = globalThis.document; globalThis.document = { createElement: () => mk(0, 0) };
+  try { for (let i = 0; i < SP.LOOK_PARTS.style.length; i++) for (const hat of [0, 4]) { const code = SP.lookCode({ style: i, hat, face: i % 4 }); for (const d of ['down', 'right', 'up', 'left']) { for (const p of ['idle', 'carry', 'bow1', 'bow2', 'doze', 'facepalm']) assert.ok(SP.farmerSprite(code, d, 1, p)); assert.ok(SP.farmerRest(code, 'sit', d)); } assert.ok(SP.farmerRest(code, 'lie', 'left')); } } finally { globalThis.document = was; }
 });
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);

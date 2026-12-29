@@ -1,6 +1,7 @@
 // Build 646: Farm 101. One book of every mechanic, short, to find what you do not know (Cillian). Each entry: a chapter,
 // a title, two to five lines with the focus words in bold, and the words it is found by. Every number comes from CONFIG,
 // so the book stays true when a value is tuned. Fifteen chapters (754).
+import { LOOK_PARTS } from './render/sprites.js';   // Build 783
 import { WEAR } from './painters.js';
 import { STORIES } from './artprice.js';   // Build 760
 import { CONFIG } from './config.js';
@@ -226,7 +227,7 @@ export function entries() {
     E('coop', 'Sleeping together', 'sleep bed wait others', [`<b>Off to bed</b> waits for the others: the night comes when everyone is in. Walk away to get up.`]),
     // ---- 13 Christmas and settings
     E('xmas', 'The Christmas switch', 'christmas theme lights switch december', [`On by itself from <b>1 December to 6 January</b> by your computer's clock; the box in <b>Settings</b> turns it on or off any time.`, `A look only: lights, snow, wreaths, hats and antlers. Nothing in the game changes, and the choice lives in your browser.`]),
-    E('xmas', 'Your farmer', 'wardrobe look skin hair hat shirt overalls santa jumper', [`<b>Your farmer</b>, from Settings or the Co-op panel: skin, hair, hat, shirt and overalls, with Random.`, `At Christmas the <b>Santa hat</b> and two <b>jumpers</b> join the rows; yours to keep after, until you change them.`]),
+    E('xmas', 'Your farmer', 'wardrobe look skin hair braid bob curls ponytail face eyes blush hat shirt overalls santa jumper', [`<b>Your farmer</b>, from Settings or the Co-op panel: skin, hair, hat, shirt, overalls and face, with Random. <b>${LOOK_PARTS.style.length} hairstyles</b>, and any of them goes with anything.`, `At Christmas the <b>Santa hat</b> and two <b>jumpers</b> join the rows; yours to keep after, until you change them.`]),
     E('xmas', 'Tree, presents and snowballs', 'tree presents snowballs throw boop christmas catalogue', [`A <b>Christmas</b> group in the catalogue in season: the <b>tree</b> (${money(C.power.xmastree.price)}, ${C.power.xmastree.power} kW on line, lit), a <b>pile of presents</b> (${money(C.xmas.presents.price)}), and <b>snowballs</b>, ${C.xmas.snow.pack} for ${money(C.xmas.snow.price)}.`, `Hold a snowball and click the ground within ${C.xmas.snow.range} tiles: it flies and splats, on a friend too, who hops and gapes. What you set up stays when the theme goes off.`]),
     E('xmas', 'Sound, saves and the model farm', 'sound volume mute save slot model farm what\'s new', [`<b>Sound</b>: three sliders and a mute, kept in your browser. Two <b>save slots</b>: a second farm from the title screen. Saves live in this browser at this address.`, `The <b>model farm</b> is a farm with everything set up, to walk through and hover. <b>What's new</b> shows once after an update.`]),
     E('xmas', 'Keys', 'keys shortcuts E I N M P T H tab escape', [`<b>E</b> use what is near · <b>I</b> more on a hover card · <b>N</b> the network view · <b>M</b> the map · <b>P</b> the planting plan.`, `<b>T</b> hold for emotes · <b>H</b> this book · <b>Tab</b> watch a friend on the road · <b>Esc</b> closes a panel, or opens Settings · <b>Space</b> pushes in a race.`]),
