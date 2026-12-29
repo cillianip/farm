@@ -7595,6 +7595,14 @@ await test('Build 777: every 10,000 people add 0.01 to the online price, in whol
   const sp = Object.keys(s.species)[0], c = { items: [{ species: sp, q: 0, qty: 24 }] }; S.markSold(s, c); assert.ok(Math.abs(c.sold.value - Math.round(c.sold.worth * (base + 0.05) * 100) / 100) < 0.011, 'paid');
   const x = 25, y = 18; assert.ok(S.inYard(s, x, y)); s.inventory.slots[0] = { kind: 'easel', qty: 1 }; s.player.x = x + 0.5; s.player.y = y + 1.2; assert.ok(S.useItem(s, 0, x, y).ok); assert.equal(W.tileAt(s.world, x, y).obj.kind, 'easel');
 });
+await test('Build 778: news comes before the price: a small move that day and the rest over weeks; a film wears off and a museum lasts; some stories are wrong; the ill get well or die; dead painters make no more', async () => {
+  const A = await import('../src/art.js'), P = await import('../src/artprice.js'), { PAINTERS } = await import('../src/painters.js'), after = {}; let ill = 0, well = 0, dead = 0;
+  for (let seed = 1; seed <= 25; seed++) { const s = { seed, minutes: 420 * 1440 + 600, art: { from: 20 } }, W = A.artWorld(s);
+    for (const q of W.news) { if (q.up == null) continue; const L = W.price[q.id], i = q.d - W.d0, S = P.STORIES.find(z => P.newsWords(A.painter(q.id), z.head) === q.head); assert.ok(!/\$[PSN]/.test(q.head + q.body)); if (/ is ill /.test(q.head)) ill++; if (/ well and painting/.test(q.head)) well++; if (/ has died/.test(q.head)) dead++; if (S && i > 0 && L[i + 50]) (after[S.k] ??= []).push([L[i] / L[i - 1] - 1, L[i + S.days[0]] / L[i] - 1, L[i + 50] / L[i] - 1]); }
+    for (const B of PAINTERS.filter(z => z.alive && W.died[z.id])) assert.ok(W.fresh[B.id].every(f => f.day < W.died[B.id])); for (const B of PAINTERS) assert.ok(W.price[B.id].every(v => v > B.base * 0.15 && v < B.base * 8), B.id); }
+  const av = (k, j) => after[k].reduce((n, q) => n + q[j], 0) / after[k].length; for (const S of P.STORIES) { assert.ok(after[S.k].length > 40); assert.equal(Math.sign(av(S.k, 0)), Math.sign(S.e), S.k); assert.ok(Math.sign(S.e) * av(S.k, 1) > 0.02, S.k + ': it goes on after the news'); }
+  assert.ok(av('museum', 1) > av('museum', 0) && av('film', 2) < av('film', 1) / 2 && av('museum', 2) > av('film', 2)); assert.ok(after.over.some(q => q[1] > 0.05), 'some are wrong'); { const s = { seed: 3, minutes: 90 * 1440, art: { from: 20, log: [{ d: 60, key: 'holt:0:400', price: 900, seller: 'Ada Fenn' }] } }; assert.ok(A.exists(s, 'holt:0:400')); assert.equal(A.ownerOf(s, 'holt:0:400'), A.YOU, 'yours stays yours'); } assert.ok(ill >= well + dead && well > 5 && dead > 5, `${ill} ${well} ${dead}`);
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
