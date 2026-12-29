@@ -4708,7 +4708,7 @@ await test('Build 411: water in litres: the filter costs little pressure and cle
   T(38, y0).obj = null; T(39, y0).obj = null; T(37, y0).obj = { kind: 'pump', level: 0 }; lay(); assert.ok(S.sprinklerFed(s, 42, y0)); for (let dx = -1; dx <= 1; dx++) for (const dy of [-1, 1]) { const t = T(42 + dx, y0 + dy); t.moisture = 20; t.cw = 0; }
   const fb = new Map([[y0 * w.w + 36, 2]]); S.sprinklerPass(s, 20, fb); const cws = [-1, 0, 1].flatMap(dx => [-1, 1].map(dy => T(42 + dx, y0 + dy).cw)); assert.ok(cws.some(v => v > 0.5) && cws.some(v => v < 0.5), 'clean as far as 2 L goes');
   // an older tank: in litres, and it lets the pressure through
-  const o = newFarm(2), ot = W.tileAt(o.world, 30, 30); ot.obj = { kind: 'cistern', water: 20, clean: 1 }; S.migrate(o); assert.ok(ot.obj.lit && ot.obj.pass && ot.obj.water === 35, 'converted, and passes the pressure');
+  const o = newFarm(2), ot = W.tileAt(o.world, 30, 30); ot.obj = { kind: 'cistern', water: 20, clean: 1 }; S.migrate(o); assert.ok(ot.obj.lit && !ot.obj.pass && ot.obj.water === 35, 'converted (786: and works as every tank does)');
 });
 await test('Build 412: a belt can run into a pen through a gap in its fence: the belt closes the pen as the fence does', async () => {
   const s = newFarm(1), w = s.world, T = (x, y) => W.tileAt(w, x, y);
@@ -5495,7 +5495,7 @@ await test('Build 753: the race\'s stripes and stamina panel; 101 says every rac
 });
 await test('Build 752: a water tank adds a pressure; the notebook\'s first steps stay done, the farm\'s; a barrow on the road is on neither map; the tent chest named', async () => {
   const fs = await import('node:fs'), rd = f => fs.readFileSync(new URL('../src/' + f, import.meta.url), 'utf8'), sim = rd('sim.js'), g = rd('game.js'), ui = rd('ui.js');
-  assert.ok(sim.includes('r = hIn + (open ? CONFIG.clean.cistern.boost : 0);') && CONFIG.clean.cistern.boost === 1, 'the tank adds one');
+  assert.ok(sim.includes('if (openOf(Q)) r += tankBoost(w.tiles[Q].obj);') && CONFIG.clean.cistern.boost === 1, 'the tank adds one');
   const s = newFarm(111); S.guideTick(s); s.rack.hoe = false; S.guideTick(s); s.rack.hoe = true; S.guideTick(s); assert.ok(s.guide.done.includes('tools') && S.GUIDE_STEPS[S.guideStep(s)].key !== 'tools', 'hanging the tools back keeps the step');
   assert.ok(g.includes('S.guideTick(this.state);') && g.includes('!s.barrow.going && (s.barrow.at'), 'ticked on the host; a barrow going is on the road'); assert.ok(ui.includes("tent ? 'Tent chest'"), 'the tent chest');
 });
@@ -6549,7 +6549,7 @@ await test('Build 633: seeds in the compost; the hoe says why the yard takes no 
 });
 await test('Build 632: the catalogue: the tree\'s icon, the slower order and cancel, the guest\'s how-to button', async () => {
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), css = fs.readFileSync(new URL('../style.css', import.meta.url), 'utf8');
-  assert.ok(ui.includes("else if (item.kind === 'xmastree') src = xmasTreeIcon();") && ui.includes('import { plantSprite, twinSprite, xmasTreeIcon, presentsSprite, snowballIcon }'), 'the tree in the icon chain');   /* 644 */
+  assert.ok(ui.includes("else if (item.kind === 'xmastree') src = xmasTreeIcon();") && ui.includes('import { plantSprite, twinSprite, bigTankSprite, xmasTreeIcon, presentsSprite, snowballIcon }'), 'the tree in the icon chain');   /* 644 */
   assert.ok((ui.includes("const b = el('button', 'text', 'How to make it'); b.id = 'panel-how';") || ui.includes("hp ? '?' : 'How to make it'")) && css.includes('#panel-how.text { width: auto; padding: 0 10px; white-space: nowrap; font-size: 8px; }'), 'the text button');
   assert.ok(ui.includes('setTimeout(() => { fl.remove(); this.refresh(); }, 900);') && ui.includes("r.classList.add('fade-out'); setTimeout(() => { this.toastRes(res); this.refresh(); }, 260);") && css.includes('.cat-row.bought { animation: bought .9s ease-out; }') && css.includes('.cat-row.fade-out { animation: catfade .26s ease-in forwards; }'), 'the order and the cancel take their time');
 });
@@ -6694,6 +6694,24 @@ await test('Build 618: a drying crop back off the rack; Feeder II pictured; the 
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), g = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8');
   assert.ok(ui.includes("item.id === 'feeder' || item.id === 'feeder2' ? feederIcon(item.id === 'feeder2' ? 1 : 0) :"), 'Feeder II pictured'); assert.ok(ui.includes('S.takeTray(s, rack, k)') && ui.includes('Click the tray to take the crop back, undried.'), 'the panel takes a tray back');
   assert.ok(g.includes("const cd = this.stairs && /^course/.test(this.stairs.dir);") && g.includes('ctx.rect(sx0 + 44 * u1, sy0 + 36 * u1, 24 * u1, 44 * u1);') && g.includes("'Drying: take it back'"), 'the stand\'s way in clips the walk-in; the rack\'s label');
+});
+await test('Build 786: a dry tank lets the line\'s water past; a split feeds the branch behind a tank; four tanks make a big one; Cups leave the stable for a tile', async () => {
+  const strip = (w, pts) => { for (const [x, y] of pts) { const t = W.tileAt(w, x, y); Object.assign(t, { t: 'grass', obj: null, crop: null, tilled: false, belt: false, track: false, pipe: true }); } };
+  const B = W.BUILDINGS.well, line = n => { const s = newFarm(1); strip(s.world, Array.from({ length: n }, (_, i) => [B.x + 1 + i, B.y])); s.pipeRev = (s.pipeRev || 0) + 1; return s; };
+  const put = (s, i, o) => { W.tileAt(s.world, B.x + i, B.y).obj = o; s.pipeRev++; return o; }, head = (s, i) => S.headAt(s, B.x + i, B.y);
+  { const s = line(8), base = head(s, 4), T = put(s, 3, { kind: 'cistern', water: 500, clean: 1, lit: 1 }); assert.equal(head(s, 4), base + 1, 'one more past it');
+    assert.equal(S.waterSource(s, B.x + 3, B.y).T, B.y * s.world.w + B.x + 3); S.drawTank(s, T, 500); assert.equal(head(s, 4), base, 'dry: nothing added'); assert.equal(S.waterSource(s, B.x + 3, B.y).T, null, 'and the line\'s own water goes on'); }
+  { const s = line(5), w = s.world, y = B.y; put(s, 2, { kind: 'cistern', water: 0, clean: 0, lit: 1 }); put(s, 4, { kind: 'sprinkler', level: 0 }); const bed = W.tileAt(w, B.x + 4, y + 1); Object.assign(bed, { t: 'grass', obj: null, crop: null, pipe: false, tilled: true, moisture: 5 }); s.pipeRev++; assert.ok(S.sprinklerFed(s, B.x + 4, y)); S.sprinklerPass(s, 60); assert.ok(bed.moisture > 5, `a sprinkler past a dry tank waters (${bed.moisture})`); }
+  // the big one
+  const s = newFarm(3), w = s.world, D = CONFIG.clean, A = D.bigtank; s.money = 1e5; const X0 = B.x + 3; strip(w, [1, 2, 3, 4, 5, 6, 7, 8].map(i => [B.x + i, B.y])); strip(w, [[X0, B.y + 1], [X0 + 1, B.y + 1]]); for (const q of [0, 1]) W.tileAt(w, X0 + q, B.y + 1).pipe = false; s.pipeRev = (s.pipeRev || 0) + 1; const plain = head(s, 6);
+  for (const [i, [dx, dy]] of S.STATION_TILES.entries()) W.tileAt(w, X0 + dx, B.y + dy).obj = { kind: 'cistern', water: i < 2 ? 1000 : 0, clean: i ? 1 : 0, lit: 1 };
+  assert.deepEqual(S.tankSquare(s, X0 + 1, B.y + 1), { x: X0, y: B.y }); const m = s.money, r = S.bookBig(s, X0, B.y, 'bigtank'); assert.ok(r.ok, r.msg); assert.equal(m - s.money, A.fee); assert.match(S.crewNight(s), /Big water tank/);
+  const o = W.tileAt(w, X0, B.y).obj; assert.ok(S.isBigTank(o) && S.isBig(o) && S.bigKind(o) === 'bigtank'); assert.equal(o.water, 2000, 'the water of the four'); assert.equal(o.clean, 0.5); assert.equal(S.tankHolds(o), 10000); assert.equal(W.tileAt(w, X0 + 1, B.y + 1).obj.kind, 'bigpart');
+  assert.equal(head(s, 6), plain + A.boost, 'four more, once, though two of its tiles are on the pipe'); assert.ok(S.tankFeed(s, X0, B.y)); S.cisternTick(s, 60); assert.equal(o.water, 2000 + A.lineLph); assert.ok(!S.tankSquare(s, X0, B.y), 'not built twice');
+  s.inventory.slots.fill(null); const got = []; S.unbuildBig(s, X0, B.y, i => got.push(i.kind)); assert.deepEqual(got, ['cistern', 'cistern', 'cistern', 'cistern'], 'back into four tanks');
+  { const q = newFarm(4); W.tileAt(q.world, 30, 30).obj = { kind: 'stable', horses: [], cups: [{ season: 'Spring', name: 'Ember', sk: 0 }, { season: 'Summer', name: 'Ember', sk: 1 }] }; q.chest.slots.fill(null); S.migrate(q); assert.equal(q.chest.slots.filter(i => i?.kind === 'cup').length, 2, 'two different Cups, not a pile'); assert.ok(!W.tileAt(q.world, 30, 30).obj.cups);
+    for (let i = 0; i < q.chest.slots.length; i++) q.chest.slots[i] = { kind: 'bottle', qty: 1 }; for (let i = 0; i < q.inventory.slots.length; i++) q.inventory.slots[i] = { kind: 'bottle', qty: 1 }; W.tileAt(q.world, 30, 30).obj.cups = [{ season: 'Winter', name: 'Ember', sk: 3 }]; S.homeCups(q); assert.equal(W.tileAt(q.world, 30, 30).obj.cups.length, 1, 'no room: kept, not lost'); }
+  const { catalog } = await import('../src/catalog.js'), L = catalog(s); for (const id of ['pawn', 'easel']) assert.equal(L.find(i => i.id === id)?.group, 'Market', id); assert.ok(!/stops pushing/.test(L.find(i => i.id === 'cistern').effect));
 });
 await test('Build 617: a tank run dry keeps its outlet shut until it holds the reserve again', async () => {
   const s = newFarm(1), w = s.world, T = (x, y) => W.tileAt(w, x, y), y0 = 16, R = CONFIG.clean.cistern.reserve; assert.equal(R, 50);
@@ -7158,7 +7176,7 @@ await test('Build 542: the podium scene captions every moment; the game runs it 
   assert.equal(PD.podiumCaption(5, { ...c, second: null, third: null }, 'Cillian'), '', 'nothing to say with nobody placed');
   const fs = await import('node:fs'), g = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8'); assert.ok(g.includes('this.startPodium(RA.pendingCup(this.state))') && g.includes('drawPodium(this.ctx') && g.includes('|| this.podium) return;'), 'started on coming in, drawn, input held');
 });
-await test('Build 541/542: the Cup waits, is presented into a pocket, and goes on show at a stable', async () => {
+await test('Build 541/542: the Cup waits, is presented into a pocket, and is set on a tile (786)', async () => {
   const RA = await import('../src/races.js'), s = arm(newFarm(5)), W = s.world, tile = (x, y) => W.tiles[y * W.w + x]; s.money = 1e6; s.lifetime = 1e6;
   const sp = Object.keys(s.species)[0], h = { look: 0, born: 0, name: 'Dusty Rose', genes: { speed: 1, stamina: 1, temper: 0.5 }, fed: { species: sp, q: 2 }, rec: { runs: 2, wins: 2, places: 0, sk: 0, pts: 6, sWins: 2 } }, h2 = { look: 1, born: 0, genes: { speed: 0.5, stamina: 0.5, temper: 0.5 }, fed: { species: sp, q: 1 } };
   tile(X + 3, Y + 3).obj = { kind: 'stable', horses: [h2] }; tile(X + 6, Y + 3).obj = { kind: 'stable', horses: [h] };
@@ -7167,9 +7185,9 @@ await test('Build 541/542: the Cup waits, is presented into a pocket, and goes o
   assert.ok(c.second && c.second.name && c.second.silks && c.third, 'the placed horses remembered: ' + JSON.stringify([c.second, c.third]));
   s.inventory.slots.fill(null); s.inventory.slots[0] = { kind: 'ale', qty: 1 }; const p = RA.presentCup(s); assert.ok(p.ok && /in a pocket/.test(p.msg), p.msg); assert.ok(!RA.pendingCup(s)); assert.ok(c.presented);
   const k = s.inventory.slots.findIndex(it => it?.kind === 'cup'); assert.ok(k >= 0, 'the Cup in a pocket'); assert.equal(itemName(s.inventory.slots[k], s.species), 'The Spring Cup'); const Mk = await import('../src/market.js'); assert.ok(!Mk.sellable(s.inventory.slots[k]), 'not for sale');
-  s.player.x = X + 5.5; s.player.y = Y + 4.5; assert.ok(!S.useItem(s, k, X + 1, Y + 1).ok, 'only at a stable'); assert.ok(S.useItem(s, k, X + 6, Y + 3).ok, 'on the stable'); assert.ok(!s.inventory.slots[k], 'out of the pocket'); assert.equal((tile(X + 6, Y + 3).obj.cups || []).length, 1, 'on show at the stable'); assert.equal(tile(X + 6, Y + 3).obj.cups[0].season, 'Spring');
+  s.player.x = X + 5.5; s.player.y = Y + 4.5; assert.ok(!S.useItem(s, k, X + 6, Y + 3).ok, 'not on a stable'); { const q = tile(X + 5, Y + 5); q.obj = null; q.crop = null; q.tilled = false; q.belt = false; } { const r = S.useItem(s, k, X + 5, Y + 5); assert.ok(r.ok, r.msg); } assert.ok(!s.inventory.slots[k], 'out of the pocket'); assert.deepEqual(tile(X + 5, Y + 5).obj, { kind: 'cup', season: 'Spring', name: 'Dusty Rose', sk: c.sk });
   assert.ok(!RA.presentCup(s).ok, 'nothing left to present');
-  s.races.cups.push({ sk: 1, season: 'Summer', name: 'Dusty Rose', pts: 9, yours: true, tag: h.tag }); for (let i = 0; i < s.inventory.slots.length; i++) s.inventory.slots[i] = { kind: 'ale', qty: 1 }; const p2 = RA.presentCup(s); assert.ok(p2.ok && /No pocket free/.test(p2.msg), p2.msg); assert.equal(tile(X + 6, Y + 3).obj.cups.length, 2, 'no pocket: straight to her stable');
+  s.races.cups.push({ sk: 1, season: 'Summer', name: 'Dusty Rose', pts: 9, yours: true, tag: h.tag }); for (let i = 0; i < s.inventory.slots.length; i++) s.inventory.slots[i] = { kind: 'ale', qty: 1 }; const p2 = RA.presentCup(s); assert.ok(p2.ok && /No pocket free/.test(p2.msg), p2.msg); assert.ok(s.chest.slots.some(i => i?.kind === 'cup' && i.season === 'Summer'), 'no pocket: the farm chest');
 });
 await test('Build 540: a plain horse is worth about her price, a champion with a record about five times', async () => {
   const RA = await import('../src/races.js'), s = arm(newFarm(5)), w = (g, rec) => RA.horseWorth(s, { born: 0, genes: { speed: g, stamina: g, temper: 0.5 }, rec });

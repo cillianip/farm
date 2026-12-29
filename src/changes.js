@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 786, lines: ['Big water tank: put four tanks in a square and book the crew.', 'It holds 10,000 L and adds 4 to the pressure past it.', 'Sprinklers past an empty tank get the line\'s water (they ran but gave none).', 'The Cup is set down on any grass of yours. Cups at a stable went to the chest.', 'The catalogue has a Market part: stall licence, pawnshop, picture stand.'] },
   { build: 785, lines: ['On the winners\' podium you stand in front of your horse, not behind it.'] },
   { build: 784, lines: ['The bob is shorter: it stops at the chin.'] },
   { build: 783, lines: ['Your farmer: four new hairstyles (bob, side braid, waves, curls).', 'Long hair, the ponytail and the bun are redrawn, and hair swings as you walk.', 'A new Face row: big eyes, blush, or both.'] },

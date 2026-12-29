@@ -29,7 +29,7 @@ import * as EX from './stocks.js';
 import * as CZ from './casino.js';
 import { hotbarRects, paperIcon, itemSprite } from './render/hud.js';   // Build 676: the waybill's crate cards
 import { whIcon, whColdIcon, whReeferIcon, whCraneIcon, whRollerIcon } from './render/warehouse.js';
-import { plantSprite, twinSprite, xmasTreeIcon, presentsSprite, snowballIcon } from './render/sprites.js';
+import { plantSprite, twinSprite, bigTankSprite, xmasTreeIcon, presentsSprite, snowballIcon } from './render/sprites.js';
 import { unlockPath, unlockWords } from './unlocks.js';
 import { CHAPTERS, entries as guideEntries, find as guideFind, panelLink, tileLink } from './guide.js';   // Build 646: Farm 101 (649: the links to it)   // Build 414, 620: the twin, 632: the tree's icon
 import { webLogo } from './render/web.js';   // Build 408   // Build 399 (407: the cold room's)
@@ -394,7 +394,7 @@ export class UI {
     } else if (it.kind === 'desal') {   // Build 349
       html += `<div class="pc-row"><span>Cleans</span><span>${S.desalLph(it)} L an hour</span></div><div class="pc-row"><span>Pressure needed</span><span>${CONFIG.clean.desal.draw} (tiles of flow)</span></div><div class="pc-note">Set it on the pipe with a pump before it: the pressure pushes the water through. Beside another filter it needs no pipe of its own. Water past it comes out clean: crops grown on clean water give up to ${Math.round(CONFIG.clean.yield * 100)}% more.</div>`;
     } else if (it.kind === 'cistern') {
-      html += `<div class="pc-row"><span>Holds</span><span>${S.tankHolds(it).toLocaleString()} L</span></div><div class="pc-note">Set it on the pipe: it fills from the line, and from the rain. Drink from it, fill the can at it. Clean if a water filter stands before it on the line.</div>`;
+      html += `<div class="pc-row"><span>Holds</span><span>${S.tankHolds(it).toLocaleString()} L</span></div><div class="pc-note">Set it on the pipe: it fills from the line, and from the rain. The flow goes on through it, ${CONFIG.clean.cistern.boost} stronger while it has water. Drink from it, fill the can at it. Clean if a water filter stands before it on the line.</div>`;
     } else if (it.kind === 'fueltank') {
       html += `<div class="pc-row"><span>Holds</span><span>${CONFIG.power.fueltank.holds} cans</span></div><div class="pc-note">Set it beside a generator: it keeps that one topped up. Fill it by hand.</div>`;   // Build 247 (Build 358)
     } else if (it.kind === 'solar' || it.kind === 'battery' || it.kind === 'cable') {   // Build 358
@@ -703,8 +703,8 @@ export class UI {
       if (kit && S.ensureKitchen(s).on) this.ladderStrip(body);   // Build 258
       // the catalogue by group
       if (!kit && !fr) body.appendChild(el('div', 'pc-note', 'Seeds are not in the catalogue: the seed merchant at the market sells them, an hour down the track. You can haggle.'));   // Build 129
-      const items = fr ? freightItems(s) : kit ? kitchenItems(s) : [...catalog(s), ...bankItems(s).filter(i => i.id.startsWith('repay:') || (i.id.startsWith('loan:') && +i.id.slice(5) <= CONFIG.loan.catalogMax)).map(i => ({ ...i, afford: !i.blocked && (i.id.startsWith('loan:') || s.money > 0) }))], groups = fr ? ['Freight'] : kit ? ['Kitchen', 'Bakery', 'Ice cream', 'Soup', 'Pie', 'Brewery', 'Machines'] : ['Tools', 'Stations', 'Online', 'Water', 'Power', 'Processing', 'Livestock', 'Fish', 'Land', 'Christmas', 'Bank'];   /* Build 747: Fish was missing, so its things never showed */   /* Build 701: Brewery and Christmas were missing from the lists, so their rows never showed */   // Build 222: the Bank and the Treasury are in the Exchange; Build 239: small loans (and paying back) here too
-      const subs = { Water: `the well gives ${CONFIG.pump.wellHead} tiles of flow; a pump adds tiles from where it stands; a split gives each branch what it asks for`, Power: 'line carries power, belt carries crops', Processing: 'turns crops into goods worth more', Fish: 'the water meadow, its ponds, and the fish to stock them', Brewery: 'malt and hops into ale, bottled for the van', Christmas: 'a look and a laugh, while the theme is on; what you set up stays', Bank: `small loans, one at a time, ${pct(loanRate(s))} a night on what you owe (your name in town: ${creditWord(s)}); bigger loans and bonds at the Bank in the Exchange` };
+      const items = fr ? freightItems(s) : kit ? kitchenItems(s) : [...catalog(s), ...bankItems(s).filter(i => i.id.startsWith('repay:') || (i.id.startsWith('loan:') && +i.id.slice(5) <= CONFIG.loan.catalogMax)).map(i => ({ ...i, afford: !i.blocked && (i.id.startsWith('loan:') || s.money > 0) }))], groups = fr ? ['Freight'] : kit ? ['Kitchen', 'Bakery', 'Ice cream', 'Soup', 'Pie', 'Brewery', 'Machines'] : ['Tools', 'Market', 'Stations', 'Online', 'Water', 'Power', 'Processing', 'Livestock', 'Fish', 'Land', 'Christmas', 'Bank'];   /* Build 747: Fish was missing, so its things never showed */   /* Build 701: Brewery and Christmas were missing from the lists, so their rows never showed */   // Build 222: the Bank and the Treasury are in the Exchange; Build 239: small loans (and paying back) here too
+      const subs = { Market: 'your stall, the pawnshop, and stands for your pictures; the computer in the square is free to use', Water: `the well gives ${CONFIG.pump.wellHead} tiles of flow; a pump adds tiles from where it stands; a split gives each branch what it asks for`, Power: 'line carries power, belt carries crops', Processing: 'turns crops into goods worth more', Fish: 'the water meadow, its ponds, and the fish to stock them', Brewery: 'malt and hops into ale, bottled for the van', Christmas: 'a look and a laugh, while the theme is on; what you set up stays', Bank: `small loans, one at a time, ${pct(loanRate(s))} a night on what you owe (your name in town: ${creditWord(s)}); bigger loans and bonds at the Bank in the Exchange` };
       // Build 321: by kind (each group cheapest first) or by price (one list, cheapest first, its group on a tag): the way up
       if (!kit) { const sw = el('div', 'cat-sort'); for (const [k, w] of [['kind', 'By kind'], ['price', 'By price']]) { const t = el('button', 'small' + ((this.catSort || 'kind') === k ? ' primary' : ''), w); t.onclick = () => { this.catSort = k; this.refresh(); }; sw.appendChild(t); } body.appendChild(sw); }
       const byPrice = !kit && this.catSort === 'price', units = [], haves = new Map();
@@ -1473,7 +1473,7 @@ export class UI {
     body.appendChild(el('div', 'pc-sec', 'Moving it'));
     if (c?.job === 'move' && c.from.x === x && c.from.y === y) { body.appendChild(el('div', 'muted', 'The crew moves it tonight.')); const b = el('button', 'small', `Cancel: ${formatMoney(c.fee)} back`); b.onclick = () => done(S.cancelCrew(s)); body.appendChild(b); }
     else if (c) body.appendChild(el('div', 'pc-note', 'The crew is booked for another job tonight.'));
-    else { body.appendChild(el('div', 'muted', `Too big to lift. The crew moves it overnight for ${formatMoney(S.bigMoveFee(kind))}: take their plan, then click where its top-left corner should go${kind === 'tower' ? ' (on pipe)' : ''}. It is off for that night.`)); const b = el('button', 'small', "Take the crew's plan"); b.onclick = () => { const q = S.takeStationPlan(s, x, y); if (q.msg) this.toastRes(q); if (q.ok) { g.save(); this.closePanel(); } }; body.appendChild(b); }
+    else { body.appendChild(el('div', 'muted', `Too big to lift. The crew moves it overnight for ${formatMoney(S.bigMoveFee(kind))}: take their plan, then click where its top-left corner should go${kind === 'tower' || kind === 'bigtank' ? ' (on pipe)' : ''}. It is off for that night.`)); const b = el('button', 'small', "Take the crew's plan"); b.onclick = () => { const q = S.takeStationPlan(s, x, y); if (q.msg) this.toastRes(q); if (q.ok) { g.save(); this.closePanel(); } }; body.appendChild(b); }
   }
   // Build 308: the crew's booking, for four of a kind in a square
   bigBookSection(r, sq, kind, done) {
@@ -1481,6 +1481,28 @@ export class UI {
     if (here) { r.appendChild(el('div', 'pc-row', '<span>The crew</span><span><b>comes tonight</b></span>')); const b = el('button', 'small', `Cancel: ${formatMoney(c.fee)} back`); b.onclick = () => done(S.cancelCrew(s)); r.appendChild(b); }
     else if (c) r.appendChild(el('div', 'pc-note', 'The crew is booked for another job tonight.'));
     else { const b = el('button', 'primary', `Book the crew · ${formatMoney(S.bigFee(kind))}`); b.disabled = s.money < S.bigFee(kind); b.onclick = () => done(S.bookBig(s, sq.x, sq.y, kind)); r.appendChild(b); }
+  }
+  // Build 786: four water tanks in a square: the crew builds them into one overnight; and the big tank's own panel
+  drinkRow(r, x, y) { const s = this.state, b = el('button', 'small', 'Drink'); b.disabled = (s.world.tiles[y * s.world.w + x]?.obj?.water || 0) < 1; b.onclick = () => { this.closePanel(); const g = this.game; g.startAction('drink', x, y, CONFIG.actions.drinkSeconds); if (g.action) g.action.cistern = true; }; r.appendChild(b); }
+  openTankSquare(x, y) {
+    const s = this.state, g = this.game, sq = S.tankSquare(s, x, y); if (!sq) return; const T = CONFIG.clean.bigtank, C = CONFIG.clean.cistern;
+    this.show('Water tank', body => {
+      const done = r => { if (r?.msg) this.toastRes(r); if (r?.ok) g.save(); this.refresh(); };
+      const top = el('div', 'kt-top'); top.appendChild(this.stationArt(() => bigTankSprite(6, true), 3)); const r = el('div', 'grow'); top.appendChild(r); body.appendChild(top);
+      r.appendChild(el('div', 'muted', `Four water tanks stand in a square. The crew can build them into one ${T.name} overnight, on the same four tiles: ${T.holds.toLocaleString()} L, where the four hold ${(C.holds * 4).toLocaleString()}, and ${T.boost} more pressure past it, where one tank adds ${C.boost}. The water in them goes into it, and it needs pipe under only one of its tiles.`));
+      this.bigBookSection(r, sq, 'bigtank', done); this.drinkRow(r, x, y);
+    }, 'tanksquare');
+  }
+  openBigTank(x, y) {
+    const s = this.state, g = this.game, st = S.bigAt(s, x, y); if (!st || !S.isBigTank(st.o)) return; const T = CONFIG.clean.bigtank; x = st.x; y = st.y;
+    this.show(T.name, body => {
+      const o = s.world.tiles[y * s.world.w + x]?.obj; if (!S.isBigTank(o)) { body.appendChild(this.uiEmpty('The tank is gone.')); return; }
+      const done = r => { if (r?.msg) this.toastRes(r); if (r?.ok) g.save(); this.refresh(); }, src = S.tankFeed(s, x, y), clean = S.cisternClean(o);
+      const top = el('div', 'kt-top'); top.appendChild(this.stationArt(() => bigTankSprite(Math.min(8, Math.ceil((o.water || 0) / T.holds * 8)), clean), 3)); const r = el('div', 'grow'); top.appendChild(r); body.appendChild(top);
+      const row = (a, b) => { const d = el('div', 'pc-row'); d.innerHTML = `<span>${a}</span><span>${b}</span>`; r.appendChild(d); };
+      row('Holds', `<b>${Math.floor(o.water || 0).toLocaleString()}</b> / ${T.holds.toLocaleString()} L`); row('Water', clean ? 'clean' : 'brackish'); row('Pressure past it', !src ? 'none: no water reaches its pipe' : S.tankOpen(o) ? `+${T.boost}` : `none until it holds ${CONFIG.clean.cistern.reserve} L`); row('Fills from', src ? (src.F != null ? 'the filter, and the rain' : 'the line, and the rain') : 'the rain only');
+      this.drinkRow(r, x, y); this.bigMoveSection(body, x, y, done);
+    }, 'bigtank');
   }
   // Build 414: four water filters in a square: the crew builds them into a Filtration plant overnight
   openFilterSquare(x, y) {
@@ -4137,7 +4159,6 @@ export class UI {
     const done = (r, snd = 'ui') => { if (r?.msg) this.toastRes(r); if (r?.ok) { g.sound.play(snd); g.save(); } this.refresh(); };
     this.show('Stable', body => {
       const v = S.stableView(s, x, y);
-      if (o.cups?.length) body.appendChild(el('div', 'pc-note good', `★ ${o.cups.map(c => `The ${esc(c.season)} Cup · ${esc(c.name)}`).join(' · ')}`));   /* Build 541 */
       { const short = v.happy < v.horses;   /* Build 562: at a glance */
         this.uiStats(body, [[`${v.horses} / ${HR.perStable}`, 'horses'], [`${v.room} / ${v.need}`, 'grass tiles', short ? 'warn' : ''], [v.feed ? `${v.feed}` : 'None', v.feed && v.eat ? `grain · ${v.nights} ${v.nights === 1 ? 'night' : 'nights'}` : 'grain · oats best', v.feed ? '' : 'warn'], [v.expecting ? `${v.expecting} ${v.expecting === 1 ? 'night' : 'nights'}` : !v.stallion ? 'No' : v.horses >= HR.perStable ? 'Full' : 'Yes', v.expecting ? 'foal coming' : 'foals']]);
         if (v.happy < v.horses) body.appendChild(el('div', 'pc-note warn', `${HR.room} tiles of open grass a head, within ${HR.radius} of the stable: no beds, crops, machines, belts or paths on them. Stables whose grass overlaps, or fenced into a field, share it. A mare without grass has no foal.`));

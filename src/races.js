@@ -80,10 +80,10 @@ export function refreshStables(state) {
 const placed = q => q ? { name: q.h.name, stable: q.st.name, look: q.h.look || 0, silks: q.yours ? '#f0c040' : q.st.silks } : null;   // Build 542: who stood beside you
 export const pendingCup = state => (state.races?.cups || []).find(c => !c.presented) || null;
 export function presentCup(state) {
-  const c = pendingCup(state); if (!c) return fail(''); c.presented = true; const it = { kind: 'cup', qty: 1, season: c.season, name: c.name, sk: c.sk };
-  if (hasRoom(state.inventory, it)) { addItem(state.inventory, it); return { ok: true, msg: `The ${c.season} Cup is yours, in a pocket: click a stable with it to put it on show` }; }   // Build 542: handed to you; no pocket free and it goes straight to her stable
-  const tiles = stableTiles(state), t = (tiles.find(({ t }) => t.obj.horses.some(h => h.tag && h.tag === c.tag)) || tiles[0])?.t; if (t) (t.obj.cups || (t.obj.cups = [])).push({ season: c.season, name: c.name, sk: c.sk }); state.beltRev = (state.beltRev || 0) + 1;
-  return { ok: true, msg: `The ${c.season} Cup is yours.${t ? ' No pocket free: it stands at the stable.' : ''}` };
+  const c = pendingCup(state); if (!c) return fail(''); const it = { kind: 'cup', qty: 1, season: c.season, name: c.name, sk: c.sk };
+  if (hasRoom(state.inventory, it)) { c.presented = true; addItem(state.inventory, it); return { ok: true, msg: `The ${c.season} Cup is yours, in a pocket: set it on any open grass of yours` }; }   // Build 542: handed to you
+  if (hasRoom(state.chest, it)) { c.presented = true; addItem(state.chest, it); return { ok: true, msg: `The ${c.season} Cup is yours. No pocket free: it waits in the farm chest` }; }   // Build 786 (it went to the stable)
+  return fail(`No room for the ${c.season} Cup: free a pocket and come in again`);
 }
 export const seasonKey = state => Math.floor((dayOf(state) - 1) / RC().seasonDays);   // Build 537 (Cillian: a season is seven days): the racing season is the farm's season, day 1 to 7
 export const seasonNameOf = sk => CONFIG.seasons.names[((sk % CONFIG.seasons.names.length) + CONFIG.seasons.names.length) % CONFIG.seasons.names.length];

@@ -1106,7 +1106,7 @@ const xmasWire = (P, x0, y, w) => { P.rect(x0, y, w, 1, '#2a2a2a'); for (let x =
 const xmasWreath = (P, cx, cy, r = 3) => { for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const d = Math.sqrt(dx * dx + dy * dy); if (d >= r - 1.4 && d <= r + 0.4) P.px(cx + dx, cy + dy, (dx + dy) % 3 === 0 ? '#4f9a3f' : '#2f6b33'); } P.px(cx - r + 1, cy + 1, '#e23a3a'); P.px(cx + r - 1, cy - 1, '#e23a3a'); P.px(cx, cy + r, '#e23a3a'); P.rect(cx - 1, cy - r - 1, 3, 1, '#e23a3a'); };
 const SNOW = '#f4f7fb';
 export function xmasOverlay(kind, w = 16, h = 16) {
-  const dims = { bigbarn: [34, 46], coop: [16, 24], stable: [34, 46], gen0: [16, 20], gen2: [16, 20], station: [32, 40], wtower: [32, 48], cistern: [16, 24] }, [W, H] = dims[kind] || [w, h];
+  const dims = { bigbarn: [34, 46], coop: [16, 24], stable: [34, 46], gen0: [16, 20], gen2: [16, 20], station: [32, 40], wtower: [32, 48], cistern: [16, 24], bigtank: [32, 44] }, [W, H] = dims[kind] || [w, h];
   return sprite(`xmas-${kind}${dims[kind] ? '' : `-${W}x${H}`}`, W, H, P => {
     if (kind === 'bigbarn') { P.rect(9, 5, 16, 2, SNOW); P.rect(1, 22, 32, 1, SNOW); xmasWire(P, 1, 25, 32); }
     else if (kind === 'coop') { P.rect(6, 1, 4, 1, SNOW); xmasWire(P, 1, 10, 14); }
@@ -1115,6 +1115,7 @@ export function xmasOverlay(kind, w = 16, h = 16) {
     else if (kind === 'station') { P.rect(1, 12, 30, 1, SNOW); xmasWire(P, 1, 13, 30); }
     else if (kind === 'wtower') { P.rect(13, 2, 6, 2, SNOW); P.rect(1, 10, 30, 1, SNOW); }
     else if (kind === 'cistern') { P.rect(5, 2, 6, 2, SNOW); P.rect(3, 4, 10, 1, SNOW); }
+    else if (kind === 'bigtank') { P.rect(12, 2, 8, 2, SNOW); P.rect(7, 5, 18, 1, SNOW); P.rect(3, 8, 26, 1, SNOW); }
     else if (kind === 'van') xmasWreath(P, 12, H - 22, 3);
     else if (kind.startsWith('truck')) { const A = truckArt(+kind.slice(5) || 0), [cx, , ct] = A.cab, { bot } = truckLines(A); xmasWreath(P, cx + 7, ct + Math.round((bot - ct) * 0.42) + 8, 3); }   // Build 627: a wreath on the cab door of every truck, as on the van
   });
@@ -1146,6 +1147,19 @@ export const horseIcon = (kind = 'mare', look = 0) => sprite(`horse-icon${kind}$
 // Build 477: the stable on four tiles (34×46): timber boards, a slate roof, two stalls with half doors, a horseshoe over
 // them; `feed` shows grain in the trough
 // Build 541: the season's Cup, 12×12 gold
+// Build 786: the Cup on its own tile: the gold cup on a dark wooden base with a brass plate
+export function trophySprite() {
+  return sprite('trophy', 16, 18, P => {
+    const g = '#e2b53a', hi = '#f7dd7a', sh = '#fff3b8', lo = '#b4831f', dp = '#86601a', w = '#6b4226', wHi = '#8d5c36', wLo = '#4a2c18';
+    P.rect(3, 16, 11, 2, 'rgba(30,20,10,0.28)');
+    P.rect(4, 1, 8, 1, hi); P.rect(4, 2, 8, 3, g); P.rect(5, 5, 6, 1, g); P.rect(6, 6, 4, 1, lo);   // the bowl
+    P.rect(5, 2, 1, 3, hi); P.px(5, 2, sh); P.rect(10, 2, 2, 3, lo); P.px(10, 5, lo); P.rect(5, 1, 6, 1, dp);   // lit from the left, dark inside
+    P.rect(2, 1, 2, 1, hi); P.rect(2, 2, 1, 2, g); P.px(3, 4, lo); P.rect(12, 1, 2, 1, g); P.rect(13, 2, 1, 2, lo); P.px(12, 4, dp);   // the handles
+    P.rect(7, 7, 2, 2, g); P.rect(8, 7, 1, 2, lo); P.rect(6, 9, 4, 1, hi); P.rect(5, 10, 6, 1, lo);   // the stem and the foot
+    P.rect(4, 11, 8, 4, w); P.rect(4, 11, 8, 1, wHi); P.rect(11, 12, 1, 3, wLo); P.rect(3, 15, 10, 2, w); P.rect(3, 15, 10, 1, wHi); P.rect(3, 16, 10, 1, wLo);   // the wooden base
+    P.rect(6, 12, 4, 2, g); P.rect(6, 12, 4, 1, hi);   // its plate
+  }, 'own');
+}
 export function cupSprite() {
   return sprite('cup', 12, 12, P => {
     const g = '#e2b53a', hi = '#f7dd7a', lo = '#a67c1c', dk = '#5a4210';
@@ -1516,6 +1530,24 @@ export function cisternSprite(fill = 0, clean = false) {
     P.rect(2, 4, 12, 2, gLo); P.rect(2, 4, 12, 1, g); P.rect(4, 3, 8, 1, gHi); P.rect(6, 2, 4, 1, g); P.rect(7, 1, 2, 1, gLo);   // the cone lid and its inlet
     P.rect(3, 9, 2, 9, gDeep); P.rect(3, 10, 2, 7, '#3c444c'); P.rect(3, 10, 1, 7, '#4e5860'); if (fill) P.rect(3, 17 - Math.round(fill * 7 / 4), 2, Math.round(fill * 7 / 4), clean ? '#3f8fd6' : '#7f9a7a');   // the sight gauge: dark glass, the water up it (615: it was pale, and read as full)
     P.rect(9, 17, 3, 1, brass); P.rect(11, 17, 1, 2, brassLo); P.px(10, 16, brassLo); P.px(9, 16, ink);   // the tap
+  }, 'own');
+}
+// Build 786: the Big water tank on its 2×2: a broad corrugated drum on a stone pad, a cone roof with a hatch, a ladder, a long sight gauge and a brass tap
+export function bigTankSprite(fill = 0, clean = false) {
+  return sprite(`bigtank${fill}${clean ? 'c' : 'b'}`, 32, 44, P => {
+    const g = '#a9b4bc', gHi = '#d6dde2', gMid = '#96a2ab', gLo = '#7f8a93', gDeep = '#5e6870', brass = '#d9a84e', brassLo = '#a07a2e', stone = '#a9a59b';
+    P.rect(1, 41, 30, 3, 'rgba(30,20,10,0.28)');
+    P.rect(1, 38, 30, 4, stone); P.rect(1, 38, 30, 1, '#c4c0b6'); P.rect(1, 41, 30, 1, '#7d796f'); for (const x of [8, 16, 24]) P.rect(x, 39, 1, 2, '#8f8b82');   // the pad
+    P.rect(2, 11, 28, 27, g); P.rect(2, 11, 3, 27, gHi); P.rect(5, 11, 4, 27, '#bcc6cd'); P.rect(20, 11, 5, 27, gMid); P.rect(25, 11, 3, 27, gLo); P.rect(28, 11, 2, 27, gDeep);   // the drum turning from the light
+    for (let y = 13; y < 38; y += 3) { P.rect(2, y, 28, 1, gLo); P.rect(2, y, 3, 1, g); P.rect(25, y, 5, 1, gDeep); }   // the corrugations
+    for (const y of [19, 31]) { P.rect(1, y, 30, 2, gLo); P.rect(1, y, 30, 1, gMid); P.rect(1, y, 5, 1, gHi); P.rect(26, y, 5, 2, gDeep); for (let x = 4; x < 30; x += 5) P.px(x, y + 1, '#4a535b'); }   // two riveted bands
+    P.rect(1, 9, 30, 2, gLo); P.rect(1, 9, 30, 1, gMid); P.rect(1, 9, 8, 1, gHi);   // the eave
+    for (let k = 0; k < 6; k++) { const x = 3 + k * 2, n = 26 - k * 4; P.rect(x, 8 - k, n, 1, k % 2 ? g : gMid); P.rect(x, 8 - k, Math.max(1, Math.round(n * 0.28)), 1, gHi); P.rect(x + n - Math.max(1, Math.round(n * 0.25)), 8 - k, Math.max(1, Math.round(n * 0.25)), 1, gLo); }   // the cone roof
+    P.rect(13, 1, 6, 2, gDeep); P.rect(13, 1, 6, 1, gMid); P.rect(14, 0, 3, 1, gLo);   // the hatch
+    P.rect(21, 11, 1, 27, '#4a535b'); P.rect(25, 11, 1, 27, '#4a535b'); for (let y = 13; y < 38; y += 3) P.rect(22, y, 3, 1, '#c9d1d7');   // the ladder
+    P.rect(7, 14, 4, 21, gDeep); P.rect(8, 15, 2, 19, '#3c444c'); P.rect(8, 15, 1, 19, '#4e5860');   // the sight gauge
+    if (fill) { const h = Math.round(fill * 19 / 8), y = 34 - h; P.rect(8, y, 2, h, clean ? '#3f8fd6' : '#7f9a7a'); P.rect(8, y, 1, h, clean ? '#7fb4e6' : '#a3b99c'); }
+    P.rect(14, 34, 4, 1, brass); P.rect(17, 34, 1, 3, brassLo); P.rect(15, 32, 1, 2, brassLo); P.rect(14, 32, 3, 1, brass);   // the tap
   }, 'own');
 }
 // The picker (16×20): a post with a jointed arm and a basket at its foot; frames swing the arm; `full` shows crops.
