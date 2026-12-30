@@ -1342,3 +1342,4 @@ html, body { overscroll-behavior: none; touch-action: manipulation; -webkit-text
 .tk-kinds { font-size: 11px; opacity: .85; margin: 2px 0 0 28px; line-height: 1.5; }
 /* Build 798: a guest's click, on its way to the host */
 #panel-body .sent { filter: brightness(.82); transform: translate(1px, 1px); }
+.rc-tr.yours { background: #fbe9b0; border-color: #c8962e; }   /* Build 809: your own horse in the standings */

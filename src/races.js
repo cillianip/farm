@@ -68,7 +68,7 @@ const mkRival = (seed, stId, nameIx, n, born, cls = 'town') => { const key = `ri
 // you race against changes over the seasons
 export function refreshStables(state) {
   const R = ensureRaces(state), day = dayOf(state), seed = state.seed || 1, sk = seasonKey(state);
-  if (R.lastSk != null && R.lastSk !== sk) { const mine = stableTiles(state).flatMap(({ t }) => t.obj.horses.filter(h => h.rec?.sk === R.lastSk && (h.rec.pts || 0) > 0).map(h => ({ h: { name: horseName(state, h), look: h.look || 0, pts: h.rec.pts, wins: h.rec.sWins || 0, tag: h.tag || (h.tag = `c${R.lastSk}-${hashString(`cup${state.seed || 1}:${R.lastSk}:${horseName(state, h)}`) % 1000000}`) }, st: { name: 'your stable' }, yours: true })));   // Build 537: your horses stand in the table too
+  if (R.lastSk != null && R.lastSk !== sk) { const mine = myHorses(state).filter(h => h.rec?.sk === R.lastSk && (h.rec.pts || 0) > 0).map(h => ({ h: { name: horseName(state, h), look: h.look || 0, pts: h.rec.pts, wins: h.rec.sWins || 0, tag: h.tag || (h.tag = `c${R.lastSk}-${hashString(`cup${state.seed || 1}:${R.lastSk}:${horseName(state, h)}`) % 1000000}`) }, st: { name: 'your stable' }, yours: true }));   // Build 537: your horses stand in the table too
     const P = q => q.yours || q.h.sk === R.lastSk ? (q.h.pts || 0) : 0, Wn = q => q.yours || q.h.sk === R.lastSk ? (q.h.wins || 0) : 0, ranked = R.stables.flatMap((st, i) => st.horses.map(h => ({ h, st: STABLES[i] }))).concat(mine).sort((a, b) => P(b) - P(a) || Wn(b) - Wn(a)), all = ranked.filter(q => P(q) > 0); if (all.length) { const c = { sk: R.lastSk, season: seasonNameOf(R.lastSk), name: all[0].h.name, stable: all[0].st.name, pts: all[0].h.pts || 0, yours: !!all[0].yours, tag: all[0].h.tag, look: all[0].h.look || 0, second: placed(ranked[1]), third: placed(ranked[2]) };   /* Build 542: the next two in the table stand beside you */ (R.champions || (R.champions = [])).push(c); if (c.yours) (R.cups || (R.cups = [])).push(c); } }   // Build 493: a season ends: its champion is written down
   R.lastSk = sk;
   R.stables.forEach((st, si) => st.horses.forEach((h, k) => { if (h.born != null && day - h.born >= (h.retires || 90)) { const n = st.n ?? 3; st.n = n + 1; R.gone = (R.gone || []).concat([`${h.name} of ${STABLES[si].name}`]).slice(-5); st.horses[k] = mkRival(seed, st.id, si * 3 + n + 7 * si, n, day - Math.floor(roll(`rival${seed}:${st.id}:${n}`, 'age') * 10), h.cls); } }));
@@ -95,9 +95,13 @@ export function rivalsBoard(state) {
 }
 // Build 493: the horses' own table this season (3-2-1 for the places in every race run, yours or not), the champions of
 // seasons past, and who is on the way up or down
+// Build 809 (Cillian: none of the horses you race with are on the standings): your own grown horses, wherever they are: at home,
+// in the square, grazing, or under you. The table left them out, though their points counted for the Cup
+export const myHorses = state => [...new Set([...stableTiles(state).flatMap(({ t }) => t.obj.horses), ...squareHorses(state), ...(state.loose || []).map(p => p.h), state.riding?.h].filter(h => h && !h.foal))];
+const mineIn = (state, sk) => myHorses(state).map(h => ({ ...h, id: null, name: horseName(state, h), yours: true, stable: { id: 'you', name: 'your stable', silks: '#f6c453' }, pts: h.rec?.sk === sk ? h.rec.pts || 0 : 0, wins: h.rec?.sk === sk ? h.rec.sWins || 0 : 0, arc: 1, shape: 1, word: 'yours', rating: ratingOf(h.genes || { speed: 0, stamina: 0, temper: 0 }) }));
 export function standings(state) {
   const R = refreshStables(state), day = dayOf(state), sk = seasonKey(state), horses = R.stables.flatMap((st, i) => st.horses.map(h => ({ ...h, stable: STABLES[i], pts: h.sk === sk ? (h.pts || 0) : 0, wins: h.sk === sk ? (h.wins || 0) : 0, arc: arcOf(h, day), shape: arcShape(h, day), word: arcWord(h, day), rating: ratingOf(h.genes, '', 0, arcOf(h, day)) })));
-  const table = horses.slice().sort((a, b) => b.pts - a.pts || b.wins - a.wins || b.rating - a.rating);
+  const table = horses.concat(mineIn(state, sk)).sort((a, b) => b.pts - a.pts || b.wins - a.wins || b.rating - a.rating);
   const rising = horses.filter(h => h.word === 'rising').sort((a, b) => b.rating - a.rating)[0] || null, fading = horses.filter(h => h.word === 'past her best' && (h.pts || h.form.some(p => p === 1))).sort((a, b) => a.arc - b.arc)[0] || null;
   return { table, rising, fading, champions: (R.champions || []).slice(-3), season: sk, daysLeft: RC().seasonDays - (day % RC().seasonDays) };
 }

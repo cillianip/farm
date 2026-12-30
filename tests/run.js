@@ -7988,6 +7988,13 @@ await test('Build 808: every door has a name and an answer; the cave for a guest
   const s = newFarm(9), w = { kind: 'dish', dish: 'cheese', firm: 0.2, grade: 4, base: 100, each: 100, aged: 0, made: s.minutes, shelvedAt: s.minutes, name: 'x', qty: 1 }; s.minutes += 1440 * 3; const off = CH.wheelOff(s, w), v = off.each; assert.ok(v > 130, 'aged, dearer'); s.minutes += 1440 * 60; assert.ok(!C.isSpoiled(off, s.minutes) && C.eachNow(off, s.minutes) === v && C.freshNote(off, s.minutes) === '', 'and sixty days in a pocket change nothing');
   assert.ok(ui.includes('Math.min(1, sv / gv)') && !ui.includes('gene-pot'), 'the bar is full at her own best');
 });
+await test('Build 809: your own horses stand in the standings with their points, once each, and a new season starts them at nought', async () => {
+  const RA = await import('../src/races.js'), s = newFarm(5); RA.refreshStables(s); const day = Math.floor(s.minutes / 1440) + 1, sk = RA.standings(s).season;
+  const h = { look: 1, born: -40, tag: 'A1', name: 'Juniper', genes: { speed: 0.5, stamina: 0.5, temper: 0.5 }, rec: { runs: 3, wins: 3, places: 0, sk, pts: 9, sWins: 3, lastDay: day } }, foal = { look: 1, foal: true, born: 0, genes: {} };
+  s.riding = { h }; let T = RA.standings(s).table; assert.ok(T[0].yours && T[0].name === 'Juniper' && T[0].pts === 9 && T[0].wins === 3, 'ridden, and top');
+  delete s.riding; const t = s.world.tiles.find(q => q.t === 'grass' && !q.obj); t.obj = { kind: 'stable', horses: [h, foal], feed: [] }; s.beltRev = (s.beltRev || 0) + 1; T = RA.standings(s).table.filter(q => q.yours); assert.equal(T.length, 1, 'at home, once, and no foal');
+  h.rec.sk = sk - 1; assert.equal(RA.standings(s).table.find(q => q.yours).pts, 0, 'last season\'s points do not carry');
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
