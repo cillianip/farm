@@ -5374,13 +5374,14 @@ await test('Build 479: the races: a meeting a day with five rivals a race; enter
   const mare = { look: 0, born: 0, genes: { speed: 0.6, stamina: 0.5, temper: 0.3 }, fed: { species: Object.keys(s.species)[0], q: 0 } };
   s.market = { ...(s.market || {}), at: true, room: 'square' }; (s.market || (s.market = {})).parked = [{ h: mare, x: 10, y: 10 }];   /* 666: in the square */
   const run = (raceId, ride) => { const m0 = s.money, r = RA.startRace(s, raceId, 0); assert.ok(r.ok, r.msg); const R = r.race; let n = 0; while (!R.done && n++ < 6000) RA.stepRace(R, ride(R), 0.05); assert.ok(R.done, 'run'); return { R, fee: m0 - s.money }; };
-  const flat = run('gallop', () => true); const me = flat.R.horses[flat.R.you]; assert.equal(flat.fee, 0, 'the gallop is free'); assert.ok(me.emptyAt != null && me.emptyAt < flat.R.len * 0.85, 'flat out, she ran dry'); assert.ok(/Faded|Beaten|Timed|Won/.test(RA.resultLine(flat.R)));
-  const paced = run('gallop', R => { const h = R.horses[R.you]; return h.x > R.len - 170; }); const me2 = paced.R.horses[paced.R.you]; assert.ok(me2.done < me.done, `paced ${me2.done.toFixed(1)}s beats flat out ${me.done.toFixed(1)}s`);
-  const never = run('gallop', () => false); assert.ok(never.R.horses[never.R.you].done > me2.done, 'never pushing is slower than paced');
+  const trial = ride => { const r = run(T.id, ride); delete mare.ran; delete s.races.ran[`${S.dayOf(s)}:${T.id}`]; return r; };   /* 807: the free gallop is gone: the same race, run three ways */
+  const flat = trial(() => true); const me = flat.R.horses[flat.R.you]; assert.ok(me.emptyAt != null && me.emptyAt < flat.R.len * 0.85, 'flat out, she ran dry'); assert.ok(/Faded|Beaten|Timed|Won/.test(RA.resultLine(flat.R)));
+  const paced = trial(R => { const h = R.horses[R.you]; return h.x > R.len - 170; }); const me2 = paced.R.horses[paced.R.you]; assert.ok(me2.done < me.done, `paced ${me2.done.toFixed(1)}s beats flat out ${me.done.toFixed(1)}s`);
+  const never = trial(() => false); assert.ok(never.R.horses[never.R.you].done > me2.done, 'never pushing is slower than paced');
   assert.ok(Math.abs(never.R.horses[never.R.you].done - me2.done) / me2.done < 0.25, 'the rider is a part, not the whole');
   const real = run(T.id, R => R.horses[R.you].x > R.len - 170); assert.equal(real.fee, T.fee, 'the entry paid'); const m1 = s.money, res = RA.settleRace(s, real.R); assert.ok(res.ok); assert.ok(res.place >= 1 && res.place <= RC.field + 1); assert.equal(res.order.length, RC.field + 1); assert.ok(typeof res.line === 'string' && res.line.length);
   if (res.pay) assert.equal(s.money, Math.round((m1 + res.pay) * 100) / 100); assert.equal(mare.ran, S.dayOf(s)); assert.equal(mare.rec.runs, 1); assert.equal(s.races.record.runs, 1); assert.ok(s.races.stables.some(st => st.horses.some(h => h.form.length === 1)), 'form kept');
-  assert.ok(!RA.startRace(s, T.id, 0).ok, 'the sprint has been run today'); assert.ok(!RA.startRace(s, C.id, 0).ok, 'and she has run today'); assert.ok(RA.startRace(s, 'gallop', 0).ok, 'the gallop any time');
+  assert.ok(!RA.startRace(s, T.id, 0).ok, 'the sprint has been run today'); assert.ok(!RA.startRace(s, C.id, 0).ok, 'and she has run today'); assert.ok(!RA.startRace(s, 'gallop', 0).ok, 'no free gallop (807)');
 });
 await test('Build 480: a jockey rides her to his style for a fee and a cut; a bet to win pays at the odds when the race is watched from the rail', async () => {
   const s = arm(newFarm(5)), RA = await import('../src/races.js'), RC = CONFIG.races; s.money = 5000; s.minutes = Math.floor(s.minutes / 1440) * 1440 + 10 * 60; while (!RA.meetingOn(s)) s.minutes += 1440; const [T, C] = RA.meeting(s);
@@ -5486,7 +5487,7 @@ await test('Build 754: the unlock path in Farm 101, read off the farm; Online an
 });
 await test('Build 753: the race\'s stripes and stamina panel; 101 says every race word and number; garlic reaches friends; a stronger tipsy; the deed waits; the ale flies to a pocket', async () => {
   const fs = await import('node:fs'), rd = f => fs.readFileSync(new URL('../src/' + f, import.meta.url), 'utf8'), rc = rd('render/race.js'), gd = rd('guide.js'), g = rd('game.js'), co = rd('coop.js'), ui = rd('ui.js');
-  assert.ok(rc.includes('HOLD SPACE OR CLICK TO PUSH') && rc.includes("'BLOWN'") && rc.includes('mown stripes round the infield'), 'the panel and the stripes');
+  assert.ok(rc.includes('HOLD SPACE OR CLICK TO PUSH') && rc.includes("'BLOWN'") && rd('render/course-art.js').includes('mown in bands that follow the bend'), 'the panel and the stripes');
   for (const w of ['<b>PUSHING</b>', '<b>SETTLED</b>', '<b>COVER</b>', '<b>BLOWN</b>', '<b>Empty is final</b>', 'C.races.coverBehind[0]', 'C.races.soft.drain', 'C.races.stakes']) assert.ok(gd.includes(w), 'the 101: ' + w);
   assert.ok(co.includes('garlicTick()') && co.includes("if (m.t === 'nudge')") && g.includes('nudgeMe(kx, ky)'), 'garlic reaches friends');
   assert.equal(CONFIG.brew.drink.power.strong, 2.6); assert.equal(CONFIG.brew.drink.max, 6); assert.ok(g.includes('CONFIG.brew.drink.sway * Math.min(6, tp)'), 'tipsy sways the view');
@@ -7828,7 +7829,7 @@ await test('Build 792: what is left on a half-picked tree ripens and rots with i
   assert.equal(S.harvestYield(s, t, X, Y).u, 1); s.minutes += ch.genome.ripeHours * 60 * 0.9; const y = S.harvestYield(s, t, X, Y); assert.ok(!y.u && y.of == null && y.qty === n, 'ripe with the tree'); assert.equal(y.q, 1, 'with the star the peak gives'); s.minutes += ch.genome.ripeHours * 60 * 6; assert.ok(S.harvestYield(s, t, X, Y).qty < n, 'and it rots with it');
 });
 await test('Build 792: a guest\'s race is on the host\'s stand from the start, and the next race waits for it', async () => {
-  const { Game } = await pageless('../src/game.js'), { Coop } = await pageless('../src/coop.js'), g = (await import('node:fs')).readFileSync(new URL('../src/game.js', import.meta.url), 'utf8'); assert.ok(/link\.send\(\{ t: 'race'[^\n]*raceView\(r\.race, 'start', this\.guest\.slot\); return;/.test(g));
+  const { Game } = await pageless('../src/game.js'), { Coop } = await pageless('../src/coop.js'), g = (await import('node:fs')).readFileSync(new URL('../src/game.js', import.meta.url), 'utf8'); assert.ok(/link\.send\(\{ t: 'race'[^\n]*raceView\(r\.race, 'start', this\.guest\.slot\); return true;/.test(g));
   const R = { id: 'sprint', name: 'The Town Sprint', len: 320, going: 'firm', t: -8, done: false, horses: [{ name: 'A', x: 0, silks: '#fff' }] }, sent = [], C = Object.assign(Object.create(Coop.prototype), { links: [{ slot: 1 }, { slot: 2, send: m => sent.push(m) }] }); C.links[0].send = () => {}; Object.defineProperty(C, 'role', { value: 'host', writable: true }); C.view = null; C.raceView(R, 'start', 1); assert.equal(C.view.by, 1);
   let started = 0; const G1 = Object.assign(Object.create(Game.prototype), { coop: C, state: {}, startRace: () => started++ }); G1.postClock(); assert.equal(started, 0, 'the clock waits'); assert.equal(G1.raceOn().name, R.name, 'and that race is what the stand shows');
   C.hostMsg({ t: 'rpos', R: null }, C.links[0]); assert.equal(C.view, null, 'put away when it is over'); assert.equal(sent[sent.length - 1].R, null);
@@ -7962,6 +7963,21 @@ await test('Build 806: the horse walks, trots and gallops: every leg moves, her 
   const intro = fs.readFileSync(new URL('../src/render/intro.js', import.meta.url), 'utf8'), game = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'); assert.ok(intro.includes("horseSprite(look, gf, 'trot')"), 'the road');
   const van = game.slice(game.indexOf("      case 'van': {"), game.indexOf("      case 'freight': {")); assert.ok(van.indexOf('forkLoadVan') > 0 && van.indexOf('forkLoadVan') < van.indexOf('not loose food'), 'the forks before what is in your hand');
   assert.ok(!/label\(\); requestAnimationFrame\(paint\)/.test(ui), 'a panel paints as it is made: a friend is sent it at once');
+});
+await test('Build 807: races in card order; no two horses alike; the course is one picture; the curd moves, breaks and settles; the fridge in days', async () => {
+  const fs = await import('node:fs'), rd = f => fs.readFileSync(new URL('../src/' + f, import.meta.url), 'utf8'), g = rd('game.js'), RA = await import('../src/races.js'), K = await import('../src/render/kitchen.js'), G = await import('../src/guide.js');
+  const s = arm(newFarm(5)); s.money = 1e5; while (!RA.meetingOn(s)) s.minutes += 1440; const mk = (look, tag) => ({ look, born: -40, tag, name: tag, genes: { speed: 0.6, stamina: 0.5, temper: 0.3 } });
+  s.market = { ...(s.market || {}), at: true, room: 'square' }; s.market.parked = [{ h: mk(2, 'A'), x: 10, y: 10 }, { h: mk(4, 'B'), x: 12, y: 10 }];
+  const M = RA.meeting(s); assert.equal(RA.nextRace(s).id, M[0].id); assert.deepEqual(M.map(r => RA.raceNo(s, r.id)), [1, 2, 3]);
+  const e = RA.enterHorse(s, M[2].id, RA.entrants(s)[0].i); assert.ok(e.ok, 'the last race can be entered before the first has run'); assert.equal(RA.entriesToday(s).length, 1);
+  const r = RA.startRace(s, M[0].id, RA.entrants(s)[1].i).race; assert.equal(new Set(r.horses.map(h => h.look)).size, r.horses.length, 'six horses, six coats'); assert.equal(r.horses[r.you].look, 4, 'yours is her own colour'); assert.equal(RA.nextRace(s).id, M[1].id);
+  assert.ok(!/Old Tom|oldtom/.test(rd('races.js') + rd('ui.js') + rd('config.js')) && !g.includes('gallop is free'), 'Old Tom is retired');
+  assert.ok(g.includes('CONFIG.races.gateOff') && g.includes('!on && next?.id === e.raceId') && !/\.entered\b/.test(g), 'the gate keeps the order'); assert.ok(g.includes('if (this.race || (CR.inCourse(s) && CR.isSeated(s.player))) { this.hit = null;'), 'no card over a race');
+  const rc = rd('render/race.js'); assert.ok(rc.includes('courseArt({') && !rc.includes('strokeOval') && !rc.includes('hsh('), 'one picture, no tufts of its own');
+  const V = {}, [IX, IT, IW, IB] = K.VAT_IN, C0 = K.vatCurds(V, 0, 12, null, 0), n0 = C0.P.length, at0 = C0.P.map(p => p.x); let t = 0; for (let f = 1; f <= 120; f++) { const a = f / 60 * 2 * Math.PI; t = f * 16.7; K.vatCurds(V, 0, 12, [IX + IW / 2 + 35 * Math.cos(a), (IT + IB) / 2 + 10 * Math.sin(a)], t); }
+  assert.ok(at0.some((x, i) => Math.abs(V.curds.P[i].x - x) > 5), 'the paddle moves the curd'); const big = V.curds.P[0].s; K.vatCurds(V, 12, 12, null, t += 16); assert.ok(V.curds.P.length > n0 * 5 && V.curds.P[0].s < big, 'stirred, it breaks smaller');
+  for (let f = 0; f < 600; f++) K.vatCurds(V, 12, 12, null, t += 16.7); assert.ok(Math.abs(V.curds.turn) < 0.01, 'it comes to rest'); assert.ok(V.curds.P.every(p => p.x > IX && p.x < IX + IW && p.y > IT && p.y < IB), 'and stays in the vat');
+  const L = G.entries().find(x => x.title === 'Shelf life').lines.join(' '); assert.ok(L.includes('milk <b>12 days</b>') && L.includes('meat <b>10 days</b>') && !L.includes('several times'), 'the fridge in days'); assert.ok(G.entries().find(x => x.title === 'Cheese and the cave').lines.some(l => l.includes('Masterpiece') && l.includes('×1.3')), 'what a Masterpiece is');
 });
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);

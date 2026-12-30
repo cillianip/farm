@@ -1149,19 +1149,23 @@ export function horseSprite(look = 0, frame = 0, kind = 'mare') {
 // Build 490: the horse from above (32×14, facing right), for the race's top-down track: the long body, the neck and head
 // narrowing to the muzzle, ears, the mane down the centre, the tail streaming behind, four legs by the gait frame; the
 // rider on her back as a cap and shoulders in the stable's silks, the saddle cloth under him. Rotated to the way she runs
+// Build 807 (Cillian: visual quality): eight frames of her gallop from above: the forelegs reach past her nose, gather and push,
+// the hind legs follow half a beat after, the neck and tail work with them. Rounder quarters, a narrow waist, the rider crouched
+export const TOP_FRAMES = 8;
 export function topHorseSprite(look = 0, frame = 0, silks = '#f0c040') {
-  const pal = HORSE_PAL[look % HORSE_LOOKS];
-  return sprite(`tophorse${look}:${frame}:${silks}`, 32, 14, P => {
-    const w = pal.w, s = pal.s, m = pal.m, o = pal.o, k = pal.k, legs = [[[6, 1], [12, 11], [20, 1], [26, 11]], [[8, 2], [9, 10], [22, 2], [23, 10]], [[5, 1], [13, 11], [19, 11], [27, 1]]][frame % 3];
-    P.rect(2, 5, 28, 4, 'rgba(30,20,10,0.18)');   // shadow
-    for (const [lx, ly] of legs) { P.rect(lx, ly, 3, 2, s); P.px(lx + (ly < 6 ? 0 : 2), ly + (ly < 6 ? 0 : 1), k); }   // the legs out to the sides as she gallops
-    P.rect(0, 6, 4, 2, m); P.px(1, 5, m); P.px(0, 8, m);   // the tail
-    P.rect(4, 4, 15, 6, w); P.rect(5, 3, 13, 1, w); P.rect(5, 10, 13, 1, w); P.rect(4, 4, 1, 6, s); P.rect(5, 9, 13, 1, s);   // the body, rounder at the quarters
-    P.rect(19, 4, 6, 5, w); P.rect(25, 5, 5, 4, w); P.rect(30, 6, 2, 2, s); P.rect(25, 8, 5, 1, s); P.px(27, 4, o); P.px(29, 4, o); P.px(31, 6, '#151012');   // the neck, the head, the ears, the muzzle, an eye
-    P.rect(19, 6, 9, 1, m); P.rect(20, 5, 3, 1, m);   // the mane down the centre
-    P.rect(10, 3, 6, 8, silks); P.rect(10, 3, 6, 1, 'rgba(0,0,0,0.25)'); P.rect(10, 10, 6, 1, 'rgba(0,0,0,0.25)');   // the saddle cloth in the silks
-    P.rect(11, 5, 5, 4, silks); P.rect(12, 5, 3, 4, '#f2d2b0'); P.rect(13, 5, 3, 4, silks); P.px(15, 6, '#ffffff'); P.px(15, 7, '#ffffff');   // the rider's shoulders and cap, the cap's white band
-    P.rect(16, 5, 1, 1, '#f2d2b0'); P.rect(16, 8, 1, 1, '#f2d2b0');   // his hands on the reins
+  const pal = HORSE_PAL[look % HORSE_LOOKS], f = frame % TOP_FRAMES;
+  return sprite(`tophorse${look}:${f}:${silks}`, 40, 16, P => {
+    const { w, s, m, k, b } = pal, reach = [0, 2, 4, 5, 3, 1, -1, -1][f], push = [4, 3, 1, 0, 0, 2, 4, 5][f], nod = [0, 0, 1, 1, 1, 0, 0, 0][f], sway = [0, 1, 1, 0, 0, -1, -1, 0][f];
+    P.rect(23 + reach, 3, 6, 1, s); P.rect(25 + reach, 2, 4, 1, s); P.rect(28 + reach, 2, 2, 2, k); P.rect(22 + reach, 12, 6, 1, s); P.rect(24 + reach, 13, 4, 1, s); P.rect(27 + reach, 12, 2, 2, k);   // the forelegs
+    P.rect(7 - push, 3, 6, 1, s); P.rect(7 - push, 2, 4, 1, s); P.rect(5 - push, 2, 2, 2, k); P.rect(8 - push, 12, 6, 1, s); P.rect(8 - push, 13, 4, 1, s); P.rect(6 - push, 12, 2, 2, k);   // the hind legs
+    P.rect(3, 7 + (sway > 0 ? 1 : 0), 5, 2, m); P.rect(0, 7 + sway, 4, 2, m); P.px(1, 8 + sway, s);   // the tail
+    P.rect(8, 4, 6, 8, w); P.rect(7, 5, 8, 6, w); P.rect(14, 5, 6, 6, w); P.rect(19, 4, 5, 8, w); P.rect(23, 5, 3, 6, w);   // the quarters, the waist, the shoulders
+    P.rect(8, 11, 6, 1, s); P.rect(7, 10, 8, 1, s); P.rect(14, 10, 6, 1, s); P.rect(19, 11, 5, 1, s); P.rect(8, 7, 5, 2, s);   // the shade along one side, the spine
+    P.rect(25, 6, 7 + nod, 4, w); P.rect(25, 9, 7 + nod, 1, s); P.rect(31 + nod, 6, 5, 4, w); P.rect(35 + nod, 6, 3, 4, s); P.rect(33 + nod, 7, 3, 2, b); P.px(31 + nod, 5, k); P.px(31 + nod, 10, k); P.px(34 + nod, 6, k); P.px(34 + nod, 9, k);   // the neck, the head, the muzzle, a blaze, the ears, the eyes
+    P.rect(23, 7, 9 + nod, 2, m); P.px(25, 6, m); P.px(28, 9, m);   // the mane
+    P.rect(12, 4, 5, 8, '#f4f0e6'); P.rect(17, 3, 2, 1, k); P.rect(17, 12, 2, 1, k);   // the number cloth, the boots
+    P.rect(12, 6, 7, 4, silks); P.rect(13, 5, 4, 6, silks); P.rect(18, 5, 3, 1, silks); P.rect(18, 10, 3, 1, silks); P.px(21, 6, '#f2d2b0'); P.px(21, 9, '#f2d2b0');   // the rider's back, arms, hands on the reins
+    P.rect(17, 6, 3, 4, silks); P.rect(17, 6, 1, 4, '#ffffff'); P.rect(20, 7, 1, 2, k);   // the cap: a white band, the peak
   });
 }
 export const horseIcon = (kind = 'mare', look = 0) => sprite(`horse-icon${kind}${look}`, 16, 16, (P, ctx) => { ctx.imageSmoothingEnabled = false; ctx.drawImage(horseSprite(look, 0, kind === 'foal' ? 'foal' : 'mare'), 0, kind === 'foal' ? 0 : 2, 16, kind === 'foal' ? 15 : 12); });   // Build 503: the new shapes (511: 36×26, the foal 20×19)

@@ -2,7 +2,7 @@
 // dispatch crate and the grocer's van. 1 unit = 1 pixel, cached by what they show.
 import { wheelIcon, cshelfSprite } from './cave.js';   // Build 436
 import { pixelDrawer, makeCanvas, hsl, ownOutline, LABEL } from './palette.js';   /* 603: the label shared; 605: the shadows gone */
-import { drawText } from './font.js';
+import { drawText, textWidth } from './font.js';
 import { roadSignSprite } from './sprites.js';
 import { produceSprite } from './crops.js';
 import { insideOf } from '../kitchen.js';   // Build 273
@@ -861,7 +861,28 @@ export function sliceIcon(dish = 'loaf', w = 2, colours = null) {
 // curd broken into grains that get smaller with every stir, the whey rising round them. opts: phase, milk, holds, salt,
 // adds (colours), temp, green [a, b], hot, setK (0–1), stirs, maxStirs, paddle [x, y] or null, now (ms)
 export const VAT_W = 176, VAT_H = 84, VAT_IN = [32, 24, 104, 64];   // the inside of the vat: x, top, width, bottom
-export function drawVatScene(ctx, { phase = 'fill', milk = 0, holds = 8, salt = false, adds = [], temp = 0, green = [0.62, 0.78], hot = 1, setK = 0, stirs = 0, maxStirs = 12, paddle = null, now = 0 } = {}) {
+// Build 807 (Cillian: you stir and the stuff in the middle doesn't change at all): the curd as pieces that move. The paddle
+// drags those near it and sets the whole vat turning; every full stir breaks the biggest in two; let go and they slow and
+// sink into the whey. `V` is the panel's own memory (ui.vatHand), so they stay where they are when the panel is made again
+const curdCount = k => 10 + Math.round(k * 7.5), curdFill = (k, max) => 0.86 - 0.34 * Math.min(1, k / max);
+export function vatCurds(V, stirs, maxStirs, paddle, now) {
+  const [IX, IT, IW, IB] = VAT_IN, L = IX + 1, RT = IX + IW - 1, T = IT + 5, BT = IB - 1, W = RT - L, H = BT - T, cx = (L + RT) / 2, cy = (T + BT) / 2;
+  let C = V.curds; if (!C || C.max !== maxStirs || C.stirs > stirs) { C = V.curds = { max: maxStirs, stirs: 0, turn: 0, seed: 1, last: now, P: [], hand: null }; const cols = 5, rows = 2; for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) C.P.push({ x: L + (c + 0.5) * W / cols, y: T + (r + 0.5) * H / rows, vx: 0, vy: 0, a: 1 }); }
+  const rnd = () => { C.seed = (C.seed * 16807) % 2147483647; return C.seed / 2147483647; };
+  while (C.P.length < curdCount(stirs)) { let k = 0; C.P.forEach((p, i) => { if (p.a > C.P[k].a) k = i; }); const p = C.P[k], v = rnd() * 6.283, cut = 0.42 + rnd() * 0.16, s = Math.sqrt(p.a) * 6; C.P.push({ x: p.x + Math.cos(v) * s, y: p.y + Math.sin(v) * s * 0.6, vx: p.vx + Math.cos(v) * 14, vy: p.vy + Math.sin(v) * 10, a: p.a * (1 - cut) }); p.a *= cut; }
+  C.stirs = stirs; const all = C.P.reduce((s, p) => s + p.a, 0), room = W * H * curdFill(stirs, maxStirs); for (const p of C.P) p.s = Math.max(2, Math.sqrt(p.a / all * room));
+  let dt = Math.min(0.05, Math.max(0, (now - C.last) / 1000)); C.last = now; const h0 = C.hand, hv = paddle && h0 && dt > 0 ? [(paddle[0] - h0[0]) / dt, (paddle[1] - h0[1]) / dt].map(v => Math.max(-260, Math.min(260, v))) : [0, 0]; C.hand = paddle ? paddle.slice() : null;
+  if (dt > 0 && paddle) { const rx = paddle[0] - cx, ry = (paddle[1] - cy) * 2; C.turn += (rx * hv[1] * 2 - ry * hv[0]) / Math.max(300, rx * rx + ry * ry) * dt * 2.2; } C.turn = Math.max(-4, Math.min(4, C.turn * Math.exp(-dt * 0.9)));
+  for (let step = 0; step < 2 && dt > 0; step++) { const d = dt / 2;
+    for (const p of C.P) { const wx = -(p.y - cy) * 2 * C.turn, wy = (p.x - cx) * C.turn / 2; p.vx += (wx - p.vx) * Math.min(1, d * 3.2); p.vy += (wy - p.vy) * Math.min(1, d * 3.2) + 26 * d * (1 - Math.min(1, Math.abs(C.turn)));
+      { const q = Math.min(2, Math.abs(C.turn)) * 1.6 * d; p.vx += (cx - p.x) * q; p.vy += (cy - p.y) * q * 2; }   /* drawn in to the middle, as tea leaves are, so they don't all lie at the walls */
+      if (paddle) { const ox = p.x - paddle[0], oy = p.y - (paddle[1] - 3), m = Math.hypot(ox, oy), reach = 11 + p.s / 2; if (m < reach) { const f = 1 - m / reach; p.vx += (hv[0] * 0.9 - p.vx) * f; p.vy += (hv[1] * 0.9 - p.vy) * f; } }
+      p.x += p.vx * d; p.y += p.vy * d; }
+    for (let i = 0; i < C.P.length; i++) for (let j = i + 1; j < C.P.length; j++) { const a = C.P[i], b = C.P[j], need = (a.s + b.s) / 2 + 0.4, dx = b.x - a.x, dy = b.y - a.y; if (Math.abs(dx) >= need || Math.abs(dy) >= need) continue; const ox = need - Math.abs(dx), oy = need - Math.abs(dy); if (ox < oy) { const q = ox * 0.24 * (dx < 0 ? -1 : 1); a.x -= q; b.x += q; } else { const q = oy * 0.24 * (dy < 0 ? -1 : 1); a.y -= q; b.y += q; } }
+    for (const p of C.P) { const e = p.s / 2; if (p.x < L + e) { p.x = L + e; p.vx *= -0.3; } if (p.x > RT - e) { p.x = RT - e; p.vx *= -0.3; } if (p.y < T + e) { p.y = T + e; p.vy *= -0.2; } if (p.y > BT - e) { p.y = BT - e; p.vy *= -0.2; } } }
+  return C;
+}
+export function drawVatScene(ctx, { curds = null, phase = 'fill', milk = 0, holds = 8, salt = false, adds = [], temp = 0, green = [0.62, 0.78], hot = 1, setK = 0, stirs = 0, maxStirs = 12, paddle = null, now = 0 } = {}) {
   const R = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); }, hsh = (a, b) => ((a * 7349 + b * 1973) ^ 0x5bd1) % 97;
   R(0, 0, VAT_W, VAT_H, '#8a8f86'); for (let y = 0; y < 60; y += 9) for (let x = (y % 2) * 7 - 7; x < VAT_W; x += 15) { R(x, y, 14, 8, '#e8e2d2'); R(x, y, 14, 1, '#f8f4e8'); R(x, y + 7, 14, 1, '#c9c2b0'); }   // the tiled wall
   R(0, 60, VAT_W, 24, '#c9a06a'); R(0, 60, VAT_W, 1, '#6a4c28'); R(0, 61, VAT_W, 1, '#ecd0a0'); for (let y = 69; y < VAT_H; y += 13) { R(0, y, VAT_W, 1, '#a9824d'); R(0, y + 1, VAT_W, 1, '#d6b07a'); }   // the floor
@@ -880,9 +901,10 @@ export function drawVatScene(ctx, { phase = 'fill', milk = 0, holds = 8, salt = 
     R(IX, top, IW, IB - top, `rgb(${col.join(',')})`); R(IX, top, IW, 1, `rgb(${mix(col, [255, 255, 255], 0.5).join(',')})`);
     if (phase === 'set') for (let y = top + 2; y < IB; y += 3) for (let x = IX + 1; x < IX + IW - 1; x += 3) if (hsh(x, y) < 97 * setK * 0.35) R(x, y, 1, 1, '#d8c99a');   // the curd's matte grain, creeping in as it sets
     if (phase === 'cut') {   // stirred: the curd broken into grains, smaller with every stir, the whey rising round them
-      const wh = Math.round(2 + 8 * stirs / maxStirs); R(IX, top, IW, IB - top, `rgb(${WHEY.join(',')})`); const gsz = Math.max(2, 11 - Math.round(stirs * 0.8)), ct = top + wh;
-      let row = 0; for (let y = ct; y < IB - 1; y += gsz + 1, row++) for (let x = IX + 1 + (row % 2 ? Math.ceil(gsz / 2) : 0); x < IX + IW - 1; x += gsz + 1) { const j = hsh(x, y) % 3, g = Math.max(2, Math.min(gsz - (j === 0 ? 1 : 0), IB - 1 - y, IX + IW - 1 - x)), gy = y + (j === 2 && y + g < IB - 1 ? 1 : 0); R(x, gy, g, g, `rgb(${CURD.join(',')})`); R(x, gy, g, 1, '#f6efcf'); if (g > 2) R(x + g - 1, gy + 1, 1, g - 1, '#d4c884'); if (g > 3 && j === 1) R(x + 1, gy + 1, 1, 1, '#fbf6e0'); }
-      for (let i = 0; i < 9; i++) R(IX + 4 + i * 12, top + (hsh(i, stirs) % Math.max(1, wh)), 2, 1, '#e4e37a');
+      const C = curds || vatCurds({}, stirs, maxStirs, null, now), k = Math.min(1, stirs / maxStirs), wc = mix([222, 220, 160], [186, 192, 92], k), rk = c => `rgb(${c.join(',')})`; R(IX, top, IW, IB - top, rk(wc)); R(IX, top, IW, 1, rk(mix(wc, [255, 255, 255], 0.55)));   /* the whey: greener and clearer the more has been pressed out */
+      { const sp = Math.min(1, Math.abs(C.turn) / 1.2), cx = IX + IW / 2, cy = (IT + IB) / 2; C.spin = (C.spin || 0) + C.turn * 0.016; if (sp > 0.05) for (let i = 0; i < 26; i++) { const r = 0.25 + (hsh(i, 5) / 97) * 0.72, th = i * 2.4 + C.spin * (1.5 - r * 0.5), x = Math.round(cx + Math.cos(th) * r * (IW / 2 - 4)), y = Math.round(cy + Math.sin(th) * r * ((IB - IT) / 2 - 3)); if (y > top) R(x - 1, y, 2 + Math.round(3 * sp), 1, rk(mix(wc, [255, 255, 240], 0.45))); } }   /* streaks in it, round with the stirring */
+      const lo = rk(mix([214, 200, 142], [205, 182, 108], k)), mid = rk(mix(CURD, [232, 212, 150], k)), hi = rk(mix([250, 244, 218], [248, 232, 178], k));   /* the curd: whiter soft, yellower and drier hard */
+      for (const p of C.P.slice().sort((a, b) => a.y - b.y)) { const g = Math.max(2, Math.round(p.s)), x = Math.round(p.x - p.s / 2), y = Math.round(p.y - p.s / 2); if (g > 4) { R(x + 1, y, g - 2, g, mid); R(x, y + 1, g, g - 2, mid); R(x + 1, y, g - 2, 1, hi); R(x, y + 1, 1, g - 3, hi); R(x + 1, y + g - 1, g - 2, 1, lo); R(x + g - 1, y + 1, 1, g - 2, lo); if (g > 8) { R(x + 3, y + 3, 2, 1, hi); R(x + g - 5, y + g - 4, 2, 1, lo); } } else { R(x, y, g, g, mid); R(x, y, g, 1, hi); if (g > 2) R(x, y + g - 1, g, 1, lo); } }
     }
     if (phase === 'fill' && salt) for (let i = 0; i < 12; i++) R(IX + 6 + (hsh(i, 3) % (IW - 12)), top + 1 + (i % 2), 1, 1, '#ffffff');   // the salt on it
     if (phase === 'fill' || phase === 'warm') adds.forEach((c, j) => { for (let i = 0; i < 4; i++) R(IX + 8 + ((hsh(i + j * 5, 7) + j * 31) % (IW - 16)), top + 1 + ((i + j) % 3), 2, 1, c); });   // what was stirred in, floating
@@ -897,6 +919,10 @@ export function drawVatScene(ctx, { phase = 'fill', milk = 0, holds = 8, salt = 
     for (let v = green[0]; v <= green[1]; v += 0.01) { const [x, y] = at(v, 5); R(x, y, 1, 1, '#5fa14a'); const [x2, y2] = at(v, 6); R(x2, y2, 1, 1, '#8fd36a'); }
     for (const v of [0, 0.3, 0.6, 0.9, 1.2]) { const [x, y] = at(v, 6); R(x, y, 1, 1, '#2b2420'); } { const [x, y] = at(hot, 6); R(x, y, 1, 1, '#c0392b'); const [x2, y2] = at(hot, 5); R(x2, y2, 1, 1, '#c0392b'); }
     for (let r = 0; r <= 5; r++) { const [x, y] = at(Math.min(1.2, temp), r); R(x, y, 1, 1, '#c0392b'); } R(DX, DY, 1, 1, '#2b2420'); }
+  if (phase === 'cut') {   /* Build 807: on a little shelf at the left, the wheel it would make now: low and white when soft, tall and gold when hard */
+    const f = stirs / maxStirs, w = f < 1 / 3 ? 'SOFT' : f < 2 / 3 ? 'MEDIUM' : 'HARD', H2 = stirs ? Math.round(6 + 7 * f) : 0, Y0 = 44, c = [[240, 232, 208], [226, 176, 74]], m2 = q => c[0].map((v, i) => Math.round((v + (c[1][i] - v) * f) * q)); R(2, Y0, 25, 2, '#8a5a2a'); R(2, Y0, 25, 1, '#b07a3e'); R(4, Y0 + 2, 2, 3, '#6b431f'); R(23, Y0 + 2, 2, 3, '#6b431f');
+    if (H2) { const col = q => `rgb(${m2(q).map(v => Math.min(255, v)).join(',')})`; R(5, Y0 - H2, 19, H2, col(0.9)); R(4, Y0 - H2 + 1, 21, H2 - 2, col(0.9)); R(5, Y0 - H2 - 2, 19, 3, col(1.06)); R(7, Y0 - H2 - 3, 15, 1, col(1.06)); R(4, Y0 - H2 + 1, 2, H2 - 2, col(1)); R(21, Y0 - H2 + 1, 4, H2 - 2, col(0.76)); R(5, Y0 - 1, 19, 1, col(0.7)); if (f >= 1 / 3) R(9, Y0 - H2 + 4, 2, 1, col(0.68)); if (f >= 2 / 3) { R(16, Y0 - H2 + 6, 2, 1, col(0.68)); R(12, Y0 - H2 + 8, 1, 1, col(0.68)); }
+      drawText(ctx, w, Math.round(14.5 - textWidth(w, 1) / 2), Y0 + 8, '#3b2314', 1, null); } }
   // the paddle in your hand: a long handle and a flat blade, down in the curd
   if (paddle) { const [px, py] = paddle; R(px - 1, py - 40, 3, 34, '#8c6a42'); R(px - 1, py - 40, 1, 34, '#b08a5a'); R(px + 1, py - 40, 1, 34, '#5a4020'); R(px - 6, py - 7, 13, 8, '#a07a4a'); R(px - 6, py - 7, 13, 1, '#c9a06a'); R(px - 6, py, 13, 1, '#5a4020'); R(px - 1, py - 7, 3, 1, '#5a4020'); }
 }

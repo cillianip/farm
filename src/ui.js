@@ -18,7 +18,7 @@ import { bredInBook, formatMoney, titleFor, salePrice, seedBookBonus, driedFacto
 import { coneSprite, parasolSprite, cafeTableSprite, iceSignSprite } from './render/icestore.js';   // Build 456 (458: the upgrades)
 import { meatIcon } from './render/butcher.js';
 import { cropSprite, produceSprite, driedSprite } from './render/crops.js';
-import { kfloorTile, stoveSprite, dispatchSprite, jarSprite, vanSprite, jamColour, sugarWorksSprite, sugarIcon, kitchenIcon, bakeryLook, CUT_W, CUT_H, cutLayout, chopSpots, drawCutScene, VAT_W, VAT_H, VAT_IN, drawVatScene, pieSprite, pieBoxIcon, iceMachineSprite, iceTruckIcon, caskIcon, aleBottleIcon, drinkBottleIcon, BAR_ALE } from './render/kitchen.js';
+import { kfloorTile, stoveSprite, dispatchSprite, jarSprite, vanSprite, jamColour, sugarWorksSprite, sugarIcon, kitchenIcon, bakeryLook, CUT_W, CUT_H, cutLayout, chopSpots, drawCutScene, VAT_W, VAT_H, VAT_IN, drawVatScene, vatCurds, pieSprite, pieBoxIcon, iceMachineSprite, iceTruckIcon, caskIcon, aleBottleIcon, drinkBottleIcon, BAR_ALE } from './render/kitchen.js';
 import { caveStairsSprite } from './render/cave.js';   // Build 465: catalogue icons
 import { breedBenchIcon, cormIcon, horseSprite, stableIcon, stableSprite, horseIcon, birdCrateSprite, eggLook, barnIcon, cowIcon, milkIcon, barnSprite, cowSprite, fenceIcon, fenceGateIcon, henSprite, birdKey, roosterSprite, chickSprite, roosterIcon, birdCrateIcon, feederIcon, henEggIcon, henIcon, coopIcon, trayIcon, soilTile, grassTile, chipSprite, bottleIcon, villagerSprite, regrowIcon, seedRackIcon, compostBinIcon, stallSprite, boardSprite, roadSignSprite } from './render/sprites.js';
 import { toolIcon, seedIcon, parcelSprite, fertIcon, fuelIcon, stationPlanIcon, powerStationSprite, waterTowerSprite, coverIcon, coinIcon, sprinklerSprite, pipeSprite, witheredSprite, seedRackSprite, crateSprite, treeSprite, benchSprite, cartSprite, handsIcon, compostSprite, pumpIcon, stationIcon, chestSprite, basketIcon, barrowSprite, forkliftSprite } from './render/sprites.js';
@@ -1869,7 +1869,8 @@ export class UI {
       };
       const paint = now => {
         if (!c.isConnected) return; const pn = S.vatPhase(s, o);
-        drawVatScene(ctx, { phase: pn, milk: S.vatMilk(o), holds: Q.holds, salt: !!o.salt, adds: (o.adds || []).map(a => s.species[a.species]?.genome).filter(Boolean).map(S.cropTint), temp: S.vatTemp(s, o), green: Q.green, hot: 1, setK: pn === 'set' ? 1 - Math.max(0, o.until - s.minutes) / Q.setMins : 0, stirs: o.cuts || 0, maxStirs: Q.cuts, paddle: pn === 'cut' && V.mouse ? [Math.round(Math.max(IX + 7, Math.min(IX + IW - 8, V.mouse[0]))), Math.round(Math.max(IT + 10, Math.min(IB - 2, V.mouse[1])))] : null, now });
+        const paddle = pn === 'cut' && V.mouse ? [Math.round(Math.max(IX + 7, Math.min(IX + IW - 8, V.mouse[0]))), Math.round(Math.max(IT + 10, Math.min(IB - 2, V.mouse[1])))] : null, curds = pn === 'cut' ? vatCurds(V, o.cuts || 0, Q.cuts, V.stir ? paddle : null, now) : null;   // Build 807: the curd moves with the paddle while you hold it
+        drawVatScene(ctx, { phase: pn, milk: S.vatMilk(o), holds: Q.holds, salt: !!o.salt, adds: (o.adds || []).map(a => s.species[a.species]?.genome).filter(Boolean).map(S.cropTint), temp: S.vatTemp(s, o), green: Q.green, hot: 1, setK: pn === 'set' ? 1 - Math.max(0, o.until - s.minutes) / Q.setMins : 0, stirs: o.cuts || 0, maxStirs: Q.cuts, paddle, curds, now });
         if (now - V.flash < 120) { ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fillRect(IX, IT, IW, IB - IT); }
         if (pn === 'set' && ph === 'set') { const left = Math.ceil((o.until - s.minutes) / S.gameMinutesPerRealSecond()); if (left !== V.left) { V.left = left; label(); } }   // the seconds count down in place
         requestAnimationFrame(paint);
@@ -4116,7 +4117,7 @@ export class UI {
       if (!on) { body.appendChild(el('div', 'pc-note warn', `No meeting today: the book opens ${RA.nextMeetingIn(s) === 1 ? 'tomorrow' : `in ${RA.nextMeetingIn(s)} days`}.`)); return; }
       { const row = el('div', 'coop-tabs'); for (const r of M) { const b = el('button', (this.toteTab === r.id ? 'primary ' : '') + 'small', `${r.name}${r.ran ? ' (run)' : r.bets.length ? ` (${r.bets.length})` : ''}`); b.onclick = () => { this.toteTab = r.id; this.refresh(); }; row.appendChild(b); } body.appendChild(row); }
       const r = M.find(q => q.id === this.toteTab); if (!r) return;
-      body.appendChild(el('div', 'pc-sec', `${r.name} · ${r.len} lengths · ${r.going} · purse ${formatMoney(r.purse)}`));
+      body.appendChild(el('div', 'pc-sec', `Race ${RA.raceNo(s, r.id)} of ${M.length} · ${r.name} · ${r.len} lengths · ${r.going} · purse ${formatMoney(r.purse)}`));
       if (r.bets.length) { const wrap = el('div', 'rc-slips'); for (const b of r.bets) { const f = r.field.find(q => q.id === b.ref); wrap.appendChild(el('div', 'rc-slip', `<b>${formatMoney(b.stake)}</b> on <b>${esc(b.name)}</b> at ${RA.oddsText(b.odds)} · <span class="muted">${formatMoney(b.stake * (b.odds + 1))} back if ${f ? 'she' : 'it'} wins</span>`)); } body.appendChild(wrap); }
       if (r.ran) { body.appendChild(el('div', 'muted', 'Run. Bets on it are settled.')); return; }
       const full = r.bets.length >= CONFIG.races.betsPerRace; if (full) body.appendChild(el('div', 'muted', `${CONFIG.races.betsPerRace} bets laid on this race: the limit.`));
@@ -4156,7 +4157,7 @@ export class UI {
     const g = this.game;
     this.show(`${R.name} · the result`, body => {
       const list = el('div', 'rc-result'); for (const o of res.order) { const row = el('div', 'rc-row' + (o.you ? ' you' : '')); const sw = el('span', 'rc-silks'); sw.style.background = o.silks; row.append(el('span', 'rc-place', RA.placeWord(o.place)), sw, el('span', 'rc-name', `${esc(o.name)}${o.you ? ' <small>you</small>' : ''}`), el('span', 'rc-odds', `${o.time.toFixed(1)}s`)); list.appendChild(row); } body.appendChild(list);
-      if (res.place) body.appendChild(el('div', 'pc-sec', res.pay ? `${res.place === 1 ? 'Won' : 'Placed ' + RA.placeWord(res.place)} · ${formatMoney(res.pay)}${res.jockey ? ` after ${res.jockey}'s cut` : ''}` : R.purse ? `${RA.placeWord(res.place)} · nothing won` : `${RA.placeWord(res.place)} · the gallop: nothing to win, a race seen`));
+      if (res.place) body.appendChild(el('div', 'pc-sec', res.pay ? `${res.place === 1 ? 'Won' : 'Placed ' + RA.placeWord(res.place)} · ${formatMoney(res.pay)}${res.jockey ? ` after ${res.jockey}'s cut` : ''}` : R.purse ? `${RA.placeWord(res.place)} · nothing won` : `${RA.placeWord(res.place)} · nothing to win`));
       if (res.betPay) body.appendChild(el('div', 'pc-sec', `Your bet came in · ${formatMoney(res.betPay)}`)); else if (res.won?.length === 0 && !res.place) body.appendChild(el('div', 'muted', 'Your bet went down.'));
       body.appendChild(el('div', 'pc-note', esc(res.line)));
       const b = el('button', 'primary', g.race ? 'Back to the office' : 'Close'); b.onclick = () => { this.closePanel(); g.endRace(); }; body.appendChild(b);
@@ -4165,30 +4166,30 @@ export class UI {
   // Build 497: the course's tables in colour: a place as a medal (gold, silver, bronze, else the number), the last five runs as pips
   placeMedal(p) { return el('span', 'rc-pl' + (p === 1 ? ' g' : p === 2 ? ' s' : p === 3 ? ' b' : ''), String(p)); }
   formPips(form) { const w = el('span', 'rc-pips'); if (!form?.length) { w.appendChild(el('em', '', 'first run')); return w; } for (const p of form.slice(-5)) w.appendChild(el('i', 'p' + (p >= 1 && p <= 3 ? p : 0), p >= 1 && p <= 3 ? String(p) : '·')); return w; }
-  // Build 479: the racecourse's office: today's meeting and its fields, your horses off the forklift to enter, the gallop
+  // Build 479: the racecourse's office: today's meeting and its fields, your horses in the square to enter
   openCourse() {
     const s = this.state, g = this.game, M = RA.meeting(s), E = RA.entrants(s), Rs = RA.ensureRaces(s), going = RA.goingToday(s);
     this.show('The racecourse', body => {
-      this.help(`"Four meetings a season, on its odd days, three races at each against the town's stables: the Town's, the County's and the Open, each a class up in horses and purses. A horse runs in her class or above; two wins and she goes up. Enter a horse here, then out by the START door to the gate: ride her, or hire a jockey and watch from the stand."`, ['racing', 'machine']);   /* Build 563: behind the ?, with the how-to card */
+      this.help(`"Four meetings a season, on its odd days, three races at each against the town's stables: the Town's, the County's and the Open, each a class up in horses and purses. A horse runs in her class or above; two wins and she goes up. Enter a horse any time before her race; the three go off in order. Then out by the START door to the gate, where she waits her turn: ride her, or hire a jockey and watch from the stand."`, ['racing', 'machine']);   /* Build 563: behind the ?, with the how-to card */
       { const Et = RA.entriesToday(s), onDay = RA.meetingOn(s), nx = RA.nextMeetingIn(s); this.uiStats(body, [[onDay ? 'Today' : nx === 1 ? 'Tomorrow' : `${nx} days`, 'next meeting', onDay ? 'good' : ''], [going, going === 'soft' ? 'going · rain' : 'going'], [`${E.length}`, 'your horses here', E.length ? '' : 'warn'], [`${Et.length}`, 'entered today']]); }
       const open = M.find(r => !r.ran); if (!['standings', 'jockeys', 'you'].includes(this.courseTab) && !M.some(r => r.id === this.courseTab)) this.courseTab = open ? open.id : M[0] ? M[0].id : 'you'; const tab = this.courseTab;   // Build 494: tabs, so the panel fits
       { const row = el('div', 'coop-tabs'); for (const [k, label] of [...M.map(r => [r.id, r.name.replace(/^The /, '') + (r.ran ? ' (run)' : '')]), ['standings', 'Standings'], ['jockeys', 'Jockeys'], ['you', 'You']]) { const b = el('button', (tab === k ? 'primary ' : '') + 'small', label); b.onclick = () => { this.courseTab = k; this.refresh(); }; row.appendChild(b); } body.appendChild(row); }
       const showOffer = () => { const o = RA.offerNow(s); if (o) { const box = el('div', 'pc-note good'); box.innerHTML = `<b>An offer.</b> ${esc(o.from)} will pay <b>${formatMoney(o.sum)}</b> for <b>${esc(o.name)}</b>, good ${o.until - S.dayOf(s) === 0 ? 'today only' : `for ${o.until - S.dayOf(s)} more ${o.until - S.dayOf(s) === 1 ? 'day' : 'days'}`}. `; const row = el('div', 'coop-row'); const a = el('button', 'primary', 'Accept'); a.onclick = () => { if (g.coop?.visiting) return this.toast('The owner decides'); const r = RA.takeOffer(s); this.toastRes(r); if (r.ok) { g.earned(o.sum); g.save(); } this.refresh(); }; const d = el('button', 'small', 'Decline'); d.onclick = () => { if (g.coop?.visiting) return this.toast('The owner decides'); const r = RA.declineOffer(s); this.toastRes(r); this.refresh(); }; row.append(a, d); box.appendChild(row); body.appendChild(box); } }   /* Build 538: an offer for a horse */;
       if (M.some(r => r.id === tab)) {
       if (!RA.meetingOn(s)) body.appendChild(el('div', 'pc-note warn', `No meeting today. The next is ${RA.nextMeetingIn(s) === 1 ? 'tomorrow' : `in ${RA.nextMeetingIn(s)} days`}: a meeting every ${CONFIG.races.meetingEvery === 2 ? 'other day' : CONFIG.races.meetingEvery + ' days'}, run at nightfall whether you come or not.`));   // Build 486
-      { const E = RA.entriesToday(s); if (E.length) body.appendChild(el('div', 'pc-note', `Entered today: ${E.map(e => `the ${e.name} in ${RA.COURSES.find(c => c.id === e.raceId)?.name || e.raceId}${e.jockey ? `, ${RA.jockeyOf(e.jockey, s)?.name || 'a jockey'} up (runs at nightfall if you don't take her to the gate)` : ' (take her out by the START door to the gate, or she is withdrawn at nightfall and the fee comes back)'}`).join('; ')}.`)); }
+      { const E = RA.entriesToday(s); if (E.length) body.appendChild(el('div', 'pc-note', `Entered today: ${E.map(e => `the ${e.name} in ${RA.COURSES.find(c => c.id === e.raceId)?.name || e.raceId}${e.jockey ? `, ${RA.jockeyOf(e.jockey, s)?.name || 'a jockey'} up (runs at nightfall if you don't take her to the gate)` : (e.post ? ' (at the gate: she goes in her turn)' : ' (take her out by the START door to the gate, or she is withdrawn at nightfall and the fee comes back)')}`).join('; ')}.`)); }
       showOffer();
       body.appendChild(el('div', 'pc-sec', 'Your horses · in the square'));
       if (!E.length) body.appendChild(this.uiEmpty('None here. Ride her to the market: E in the square and she waits where you got off; ride another over the same way.'));   // Build 666
       else for (const { h, ok, why } of E) body.appendChild(el('div', ok ? '' : 'muted', `${S.horseName(s, h)} · ${RA.className(s, h)} class · ${S.feedWord(s, h)}${h.rec ? ` · ${h.rec.runs} ${h.rec.runs === 1 ? 'run' : 'runs'}, ${h.rec.wins} ${h.rec.wins === 1 ? 'win' : 'wins'}` : ''}${why ? ` · ${why}` : ''}`));
       for (const r of M) { if (r.id !== tab) continue;
-        body.appendChild(el('div', 'pc-sec', `${r.name} · ${r.len} lengths · entry ${formatMoney(r.fee)} · purse ${formatMoney(r.purse)}`));
+        body.appendChild(el('div', 'pc-sec', `Race ${RA.raceNo(s, r.id)} of ${M.length} · ${r.name} · ${r.len} lengths · entry ${formatMoney(r.fee)} · purse ${formatMoney(r.purse)}`));
         const tbl = el('div', 'rc-table'), fav = r.field.slice().sort((a, b) => a.oddsNum - b.oddsNum)[0]; for (const f of r.field) { const row = el('div', 'rc-tr' + (f === fav ? ' top' : '')); const sw = el('span', 'rc-silks'); sw.style.background = f.stable.silks; row.append(sw, el('span', 'rc-name', `<b>${esc(f.name)}</b> <small>${esc(f.stable.name)}</small>${f === fav ? ' <em class="rc-fav">fav</em>' : ''}`), this.formPips(f.form), el('span', 'rc-oddp', f.odds)); tbl.appendChild(row); } body.appendChild(tbl);   // Build 497: in colour: the favourite marked, the form as pips, the odds in a pill
         if (r.ran) { const res = Rs.results.find(q => q.day === S.dayOf(s) && q.id === r.id); if (res?.order?.length) { body.appendChild(el('div', 'pc-sec', 'The result')); res.order.forEach((o, k) => body.appendChild(el('div', 'pc-row' + (o.you ? ' good' : ''), `<span>${k + 1}${['st', 'nd', 'rd'][k] || 'th'}</span><span>${esc(o.name)}${o.you ? ' · yours' : ''}</span>`))); } else body.appendChild(el('div', 'muted', 'Run today.')); }   /* Build 639: who came where. Cillian */
         else {
           const row = el('div', 'coop-row'); let any = false;
           for (const { h, i, ok } of E) { if (!ok) continue; any = true; const who = S.horseRef(s, h);
-            { const en = RA.entriesToday(s).find(q => q.i === i && q.raceId !== 'gallop'); if (en) {   /* Build 749: entered already: in another race, with a jockey, or to ride yourself (a jockey can still be hired) */
+            { const en = RA.entriesToday(s).find(q => q.i === i); if (en) {   /* Build 749: entered already: in another race, with a jockey, or to ride yourself (a jockey can still be hired) */
               if (en.raceId !== r.id) { row.appendChild(el('div', 'muted', `${esc(S.horseName(s, h))}: entered in ${esc(RA.COURSES.find(c => c.id === en.raceId)?.name || 'another race')} today`)); continue; }
               if (en.jockey) { row.appendChild(el('div', 'muted', `${esc(S.horseName(s, h))} is entered: ${esc(RA.jockeyOf(en.jockey, s)?.name || 'a jockey')} rides her`)); continue; }
               const key = `hire:${r.id}:${i}`; row.appendChild(el('div', 'muted', `${esc(S.horseName(s, h))} is entered: you ride her.`));
@@ -4206,9 +4207,6 @@ export class UI {
       }
       if (tab === 'you') {
       showOffer();
-      body.appendChild(el('div', 'pc-sec', 'The gallop · free'));
-      body.appendChild(el('div', 'muted', `A sprint's length against Old Tom, the course's old horse. Nothing to pay, nothing to win: a race from the saddle to see how it goes.`));
-      { const row = el('div', 'coop-row'); for (const { h, i } of E) { if (h.foal) continue; const b = el('button', 'small', `Gallop with ${S.horseRef(s, h)}`); b.onclick = () => g.enterFor('gallop', i); row.appendChild(b); } if (row.children.length) body.appendChild(row); }
       }
       if (tab === 'standings') {
       { const ST = RA.standings(s), B = RA.rivalsBoard(s), top = ST.table[0]?.pts || 0; body.appendChild(el('div', 'rc-head', `<span>The standings · season ${ST.season + 1}</span><b>${ST.daysLeft} ${ST.daysLeft === 1 ? 'day' : 'days'} left</b>`));

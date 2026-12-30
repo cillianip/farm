@@ -443,10 +443,10 @@ export class Game {
   // Build 484: entered at the desk, she goes to post at the paddock gate: the race starts there, with a word from the starter
   enterFor(raceId, i, jockeyId = null) {
     const s = this.state, E = RA.entrant(s, i); if (!E) { this.ui.toast('Ride a horse to the market: she waits in the square'); return; }   /* Build 666: i is her tag */
-    const M = RA.meeting(s), r = raceId === 'gallop' ? null : M.find(c => c.id === raceId); if (r?.ran) { this.ui.toast('That race has been run today'); return; } if (!E.ok && raceId !== 'gallop') { this.ui.toast(E.why === 'ran today' ? 'She has run today: one race a day' : 'Too young to race'); return; }
+    const M = RA.meeting(s), r = M.find(c => c.id === raceId); if (r?.ran) { this.ui.toast('That race has been run today'); return; } if (!E.ok) { this.ui.toast(E.why === 'ran today' ? 'She has run today: one race a day' : 'Too young to race'); return; }
     const en = RA.enterHorse(s, raceId, i, jockeyId); if (!en.ok) { this.ui.toastRes(en); return; } const J = en.entry.jockey ? RA.jockeyOf(en.entry.jockey, s) : null;   // Build 486: paid at the desk, kept for the day
-    const entry = { raceId, i, jockey: jockeyId || null, paid: true }; if (this.guest) this.guest.entered = entry; else this.entered = entry; this.save();
-    this.ui.closePanel(); const who = S.horseRef(s, E.h); this.ui.toast(J ? `${J.name} takes ${who} to the gate: out by the START door and see her off` : `Walk ${who} to the start gate: out by the START door, top right`);   /* Build 536: by name */
+    en.entry.by = this.guest?.slot || 0; this.save(); this.coop?.markDirty?.(); const no = RA.raceNo(s, raceId), first = RA.nextRace(s)?.id === raceId;   /* Build 807: kept on the entry itself, so it outlives a reload */
+    this.ui.closePanel(); const who = S.horseRef(s, E.h); if (!first) this.ui.toast(`Race ${no} of ${M.length}: the races before it go first. Take her to the gate whenever you like and she waits her turn`); this.ui.toast(J ? `${J.name} takes ${who} to the gate: out by the START door and see her off` : `Walk ${who} to the start gate: out by the START door, top right`);   /* Build 536: by name */
     if (this.guest) this.guest.link.send({ t: 'toast', msg: `Walk to the start gate: out by the START door, top right` });
     if (J) this.ui.toast(`${J.name} rides her whether you stay or not: the race goes off at nightfall if you don't take her to the gate`);
   }
@@ -454,17 +454,26 @@ export class Game {
   hireFor(raceId, i, jockeyId) {
     const s = this.state; if (this.race && !this.race.R.done) { this.ui.toast('A race is being run: hire him after it'); return; }
     const r = RA.hireForEntry(s, raceId, i, jockeyId); if (!r.ok) { this.ui.toastRes(r); return; }
-    const e = this.guest ? this.guest.entered : this.entered; if (e && e.raceId === raceId && e.i === i) e.jockey = jockeyId;
     this.save(); this.ui.closePanel(); const nm = RA.COURSES.find(c => c.id === raceId)?.name || 'the race', msg = `${r.jockey.name} rides ${r.entry.ref || r.entry.name} in ${nm}: see her off at the gate, or she goes at nightfall`;
     this.ui.toast(msg); if (this.guest) this.guest.link.send({ t: 'toast', msg });
   }
-  toPost() {
-    { const V = this.coop?.role === 'host' && this.coop.view, on = this.bg && !this.bg.R.done ? this.bg.R : this.race && !this.race.R.done ? this.race.R : V && V.by != null && !V.R.done ? V.R : null; if (on) { this.ui.toast(`${on.name} is being run: she goes to post after it`); return; } }
-    const e = this.guest ? this.guest.entered : this.entered; if (!e) { this.ui.toast('Nothing entered: the entries counter is inside. The gallop is free'); return; }
-    if (this.guest) this.guest.entered = null; else this.entered = null;
-    { const E = RA.entriesToday(this.state), k = E.findIndex(q => q.raceId === e.raceId && q.i === e.i); if (k >= 0) E.splice(k, 1); }   // Build 486: taken to post: no longer waiting for the night
-    this.startRace(e.raceId, e.i, e.jockey, true);
+  // Build 807 (Cillian: you can enter any time, but it should be in the order of the races going): your entries today, in the
+  // order of the card; one a friend made who has since left is the host's. The gate sends her out if hers is the next race;
+  // if not she waits there (`post`), the races before it are run, and hers goes off when its turn comes
+  myEntries() {
+    const s = this.state, C = this.coop, me = this.guest ? this.guest.slot : C?.visiting ? C.slot || 0 : 0, here = new Set((C?.ctxs || []).map(q => q.slot));
+    return RA.entriesToday(s).filter(e => (e.by || 0) === me || (me === 0 && !C?.visiting && !here.has(e.by))).sort((a, b) => RA.raceNo(s, a.raceId) - RA.raceNo(s, b.raceId));
   }
+  myEntry() { const E = this.myEntries(); return E.find(e => !e.post) || E[0] || null; }
+  raceRunning() { const V = this.coop?.role === 'host' && this.coop.view; return this.bg && !this.bg.R.done ? this.bg.R : this.race && !this.race.R.done ? this.race.R : V && V.by != null && !V.R.done ? V.R : null; }
+  toPost() {
+    const s = this.state, e = this.myEntry(), next = RA.nextRace(s), on = this.raceRunning();
+    if (!e) { this.ui.toast(RA.meetingOn(s) ? 'Nothing entered: enter her at the counter inside first' : `No meeting today: the next is ${RA.nextMeetingIn(s) === 1 ? 'tomorrow' : `in ${RA.nextMeetingIn(s)} days`}`); return; }
+    if (!on && next?.id === e.raceId) { this.goToPost(e); return; }
+    e.post = true; this.save(); this.coop?.markDirty?.(); this.sound.play('ui'); const no = RA.raceNo(s, e.raceId), nm = RA.meeting(s)[no - 1]?.name || 'Her race';
+    this.ui.toast(`${nm} is race ${no}. ${on ? `${on.name} is being run` : `${next?.name || 'Another'} goes first`}: she waits at the gate, and you ride when it is her turn`);
+  }
+  goToPost(e) { const E = RA.entriesToday(this.state), k = E.indexOf(e); if (k >= 0) E.splice(k, 1); if (!this.startRace(e.raceId, e.i, e.jockey, true) && k >= 0) { delete e.post; E.splice(k, 0, e); } }   // Build 486: taken to post: no longer waiting for the night (807: kept if the race cannot start)
   // the stand: seated, the whole oval is in front of you; a race run by anyone here shows on it
   standView() { const s = this.state; if (!CR.inCourse(s) || !CR.isSeated(s.player)) return null; return this.raceOn() || this.idleR(); }
   // Build 542 (Cillian): the Cup's presentation, a cutscene on coming into the course with a Cup of yours waiting: the
@@ -472,15 +481,15 @@ export class Game {
   startPodium(c, guest = false) { if (this.podium || !c) return; this.podium = { at: performance.now(), t: 0, c, cap: null, guest }; this.keys.clear(); this.sound.play('ui'); this.ui.showSkip(() => { if (this.podium) this.podium.skip = true; }); if (!guest && this.coop?.role === 'host') this.coop.sendPodium(c); }   /* Build 543: friends at the course see it too */
   endPodium() { if (!this.podium) return; const guest = this.podium.guest; this.podium = null; this.ui.caption(''); this.ui.hideSkip(); if (guest) return; const r = RA.presentCup(this.state); if (r.ok) { const k = this.state.inventory.slots.findIndex(it => it?.kind === 'cup'); if (k >= 0) this.selected = k; this.ui.toastRes(r); this.ui.refresh(); } this.save(); }
   startRace(raceId, i, jockeyId = null, paid = false, lead = null) {
-    const on = this.bg && !this.bg.R.done ? this.bg.R : this.coop?.role === 'host' && this.coop.view?.by != null && !this.coop.view.R.done ? this.coop.view.R : null; if (on) { this.ui.toast(`${on.name} is being run: wait for it`); return; }   // Build 488: one race at a time on the course
-    const s = this.state, r = RA.startRace(s, raceId, i, jockeyId, paid, lead); if (!r.ok) { this.ui.toastRes(r); return; }
+    const on = this.bg && !this.bg.R.done ? this.bg.R : this.coop?.role === 'host' && this.coop.view?.by != null && !this.coop.view.R.done ? this.coop.view.R : null; if (on) { this.ui.toast(`${on.name} is being run: wait for it`); return false; }   // Build 488: one race at a time on the course
+    const s = this.state, r = RA.startRace(s, raceId, i, jockeyId, paid, lead); if (!r.ok) { this.ui.toastRes(r); return false; }
     const look = i != null ? RA.entrant(s, i)?.h.look || 0 : 0;
-    if (this.guest) { this.guest.link.send({ t: 'race', R: r.race, look }); this.ui.closePanel(); this.coop.markDirty(); this.coop.raceView(r.race, 'start', this.guest.slot); return; }   /* 792: on every stand from this moment: the post clock used to send the next race out at once, and the host watched that one (Cillian: spectating) */   // Build 480: a guest's: entered here as them, run on their own screen
+    if (this.guest) { this.guest.link.send({ t: 'race', R: r.race, look }); this.ui.closePanel(); this.coop.markDirty(); this.coop.raceView(r.race, 'start', this.guest.slot); return true; }   /* 792: on every stand from this moment: the post clock used to send the next race out at once, and the host watched that one (Cillian: spectating) */   // Build 480: a guest's: entered here as them, run on their own screen
     if (i == null || jockeyId) {   // Build 488: watched, or a jockey up: the race runs behind the day; it shows from a seat and on the boards
       this.bg = { R: r.race, look, result: null, at: performance.now() }; this.sound.play('cheer'); this.save(); this.coop?.raceView(r.race, 'start');
-      if (jockeyId) this.ui.toast(`${RA.jockeyOf(jockeyId, s)?.name || 'The jockey'} has her at the post: take a seat in the stand to watch`); return; }
+      if (jockeyId) this.ui.toast(`${RA.jockeyOf(jockeyId, s)?.name || 'The jockey'} has her at the post: take a seat in the stand to watch`); return true; }
     this.ui.closePanel(); this.ui.hideHover(); this.keys.clear(); this.action = null; this.press = null; this.racePush = false;
-    this.race = { R: r.race, look, result: null }; this.sound.play('cheer'); this.save(); this.coop?.raceView(r.race, 'start');   // Build 484: the stand sees it
+    this.race = { R: r.race, look, result: null }; this.sound.play('cheer'); this.save(); this.coop?.raceView(r.race, 'start'); return true;   // Build 484: the stand sees it
   }
   // Build 488: a race run behind the day: stepped each frame, relayed to the stands, settled when it is done; the field stays
   // on the board a while after. The post clock: on a meeting day, with someone in a seat and nothing running, the next race
@@ -493,18 +502,23 @@ export class Game {
     if (performance.now() - (B.doneAt || 0) > 8000 && !(this.ui.openPanel?.key === 'raceres')) { this.bg = null; this.coop?.raceView(R, 'end');
       { const s = this.state; if (RA.meetingOn(s) && RA.meeting(s).every(r => r.ran) && CR.isSeated(s.player)) { CR.standUp(s); this.ui.toast("That's racing for today: the crowd is going home"); } } }   // Build 532: the last race run, everyone up
   }
-  entryWaiting(raceId) { if (RA.entriesToday(this.state).some(e => e.raceId === raceId)) return true; if (this.entered?.raceId === raceId) return true; for (const C of this.coop?.ctxs || []) if (C?.entered?.raceId === raceId) return true; return false; }
+  entryWaiting(raceId) { return RA.entriesToday(this.state).some(e => e.raceId === raceId && !e.post); }
   anySeated() { const s = this.state; return (CR.inCourse(s) && CR.isSeated(s.player)) || (this.coop?.seatsTaken?.().size > 0); }
   postClock() {
-    if (this.coop?.visiting || this.guest || this.race || this.bg || this.coop?.view) return; const s = this.state; if (!RA.meetingOn(s) || !this.anySeated()) return;
+    if (this.coop?.visiting || this.guest || this.race || this.bg || this.coop?.view) return; const s = this.state; if (!RA.meetingOn(s)) return;
+    const atGate = RA.entriesToday(s).some(e => e.post); if (!atGate && !this.anySeated()) return;   // Build 807: someone at the gate starts the card as well as someone in a seat
     const M = RA.meeting(s), next = M.find(r => !r.ran); if (!next || this.entryWaiting(next.id)) return;
-    const lead = M.some(r => r.ran) ? CONFIG.races.nextOff : CONFIG.races.firstOff; this.startRace(next.id, null, null, false, lead);
+    const e = RA.entriesToday(s).find(q => q.raceId === next.id);
+    if (e) {   // her turn: whoever entered her rides, if they are at the course (a jockey goes without them)
+      const C = (this.coop?.ctxs || []).find(q => q.slot === e.by); if (C) { if (!C.trip && (e.jockey || (C.place?.at && C.place.room === 'course'))) this.asGuest(C, () => this.goToPost(e)); return; }
+      if (this.ui.openPanel || this.stairs || this.trip || !(e.jockey || CR.inCourse(s))) return; if (CR.isSeated(s.player) && !e.jockey) CR.standUp(s); this.goToPost(e); return; }
+    const lead = atGate ? CONFIG.races.gateOff : M.some(r => r.ran) ? CONFIG.races.nextOff : CONFIG.races.firstOff; this.startRace(next.id, null, null, false, lead);
   }
   betRefs(R) { const s = this.state; if (!R || R.idle || !R.id) return []; const r = RA.meeting(s).find(c => c.id === R.id); return (r?.bets || []).map(b => b.ref); }   // Build 534: the horses you have money on in this race, for the view's marks
   raceOn() { return this.race && !this.race.result ? this.race.R : this.bg ? this.bg.R : this.coop?.view?.R || null; }
   idleWords() {
     const s = this.state; if (!RA.meetingOn(s)) { const n = RA.nextMeetingIn(s); return `NO MEETING TODAY - THE NEXT IS ${n === 1 ? 'TOMORROW' : `IN ${n} DAYS`}`; }
-    const M = RA.meeting(s), next = M.find(r => !r.ran); if (!next) return 'RACING IS OVER FOR TODAY'; if (this.entryWaiting(next.id)) { const E = RA.entriesToday(s).find(e => e.raceId === next.id); return `WAITING FOR ${(E?.ref || 'THE ENTERED HORSE').toUpperCase()} AT THE START GATE`;   /* Build 543: by her name, or 'the bay mare' */ } return 'THE FIELD IS COMING OUT';
+    const M = RA.meeting(s), next = M.find(r => !r.ran); if (!next) return 'RACING IS OVER FOR TODAY'; { const E = RA.entriesToday(s).find(e => e.raceId === next.id); if (E?.post) return `${(E.ref || 'THE ENTERED HORSE').toUpperCase()} IS AT THE GATE - HER RIDER IS WANTED`; if (E) return `WAITING FOR ${(E?.ref || 'THE ENTERED HORSE').toUpperCase()} AT THE START GATE`;   /* Build 543: by her name, or 'the bay mare' */ } return 'THE FIELD IS COMING OUT';
   }
   idleR() { const s = this.state, next = RA.meetingOn(s) ? RA.meeting(s).find(r => !r.ran) : null; return { id: 'idle', idle: true, name: next ? `NEXT  ${next.name}  ${next.len} LENGTHS  ${next.going}` : RA.meetingOn(s) ? 'Racing over for today' : 'No meeting today', len: next?.len || CONFIG.races.lengths.sprint, going: RA.goingToday(s), horses: [], you: -1, t: 0, done: false, order: [] }; }
   seatMark() { const p = this.state.player; if (!CR.isSeated(p)) return null; const st = CR.COURSE.stand, [x, y] = p.sit.slice(6).split(',').map(Number), row = st.rows.findIndex(r => Math.abs(r + 0.1 - y) < 0.05); return { k: (x - st.x0) / (st.x1 - st.x0), row: row < 0 ? 0 : row }; }
@@ -1630,6 +1644,7 @@ export class Game {
   // what the cursor is on, and its card (Build 284: a guest aims and reads cards on their own screen too)
   hoverTick(s) {
     this.mouse.tx = Math.floor((this.mouse.x + this.cam.x) / T); this.mouse.ty = Math.floor((this.mouse.y + this.cam.y) / T);
+    if (this.race || (CR.inCourse(s) && CR.isSeated(s.player))) { this.hit = null; this.hotbarHover = -1; if (!this.ui.panelHover) this.ui.hideHover(); return; }   // Build 807 (Cillian: a card over the race): the race fills the screen, there is nothing under the cursor to name
     this.aimHit();
     const hbSlot = this.mouse.inside ? hotbarRects(this.vw, this.vh, this.state.inventory.slots.length).slots.findIndex(r => this.mouse.x >= r.x && this.mouse.x < r.x + r.w && this.mouse.y >= r.y && this.mouse.y < r.y + r.h) : -1;
     this.hotbarHover = hbSlot;
@@ -1922,8 +1937,8 @@ export class Game {
 
   // ---------- render ----------
   render(now) {
-    if (this.race && this.race.R.you >= 0) { const Rc = this.race; return drawRace(this.ctx, this.vw, this.vh, Rc.R, now, { u: CONFIG.scale, rider: (dir, frame) => playerSprite(dir, frame, 'idle'), jockey: Rc.R.jockey ? RA.jockeyOf(Rc.R.jockey, this.state)?.name : null, bets: this.betRefs(Rc.R), look: Rc.look, result: Rc.result, waiting: Rc.R.done && !Rc.result }); }   // Build 479: a race is all there is, at the market or not
-    { const SV = this.standView(); if (SV) return drawRace(this.ctx, this.vw, this.vh, SV, now, { u: CONFIG.scale, overview: true, rider: (dir, frame) => playerSprite(dir, frame, 'idle'), bets: this.betRefs(SV), standWords: 'FROM THE STAND - ANY MOVE GETS YOU UP', idleWords: SV.idle ? this.idleWords() : '', seat: this.seatMark() }); }   // Build 484: seated, the whole course (488: race or none)
+    if (this.race && this.race.R.you >= 0) { const Rc = this.race; return drawRace(this.ctx, this.vw, this.vh, Rc.R, now, { u: CONFIG.scale, rider: (dir, frame) => playerSprite(dir, frame, 'idle'), jockey: Rc.R.jockey ? RA.jockeyOf(Rc.R.jockey, this.state)?.name : null, crowd: RA.crowdFill(this.state), bets: this.betRefs(Rc.R), look: Rc.look, result: Rc.result, waiting: Rc.R.done && !Rc.result }); }   // Build 479: a race is all there is, at the market or not
+    { const SV = this.standView(); if (SV) return drawRace(this.ctx, this.vw, this.vh, SV, now, { u: CONFIG.scale, overview: true, rider: (dir, frame) => playerSprite(dir, frame, 'idle'), crowd: RA.crowdFill(this.state), bets: this.betRefs(SV), standWords: 'FROM THE STAND - ANY MOVE GETS YOU UP', idleWords: SV.idle ? this.idleWords() : '', seat: this.seatMark() }); }   // Build 484: seated, the whole course (488: race or none)
     if (this.trip?.moved && this.trip.t >= 2.95) this.trip.settle = (this.realDt || 0) < 0.05 ? (this.trip.settle || 0) + 1 : 0;   // Build 187: smooth frames under the dark, counted
     if (this.trip?.moved && !this.trip.warm && this.state.market?.at && this.trip.t < 2.95) { this.trip.warm = true; try { this.renderMarket(now); } catch {} }   // Build 174: the square drawn once under the road, so its sprites are made before it fades in
     if (this.trip?.walk && !this.inWatch) { const T0 = this.trip, mid = T0.t >= 0.35 && T0.t < T0.walk - 0.45; if (mid && this.spectate != null) return this.renderWatch(now); if (mid) return this.drawWalk(now); }   // Build 289: the co-op walk, or a look at the farm
@@ -3597,11 +3612,11 @@ export class Game {
     for (const [d, word] of [[C0.door, 'INSIDE'], [C0.padIn, 'THE START']]) { const f = Math.max(1, u - 2), w = textWidth(word, f) + 8 * u; const sx = X(d.x) + 19 * u, sy = Y(Hh - 1) + 2 * u; ctx.fillStyle = cream; ctx.fillRect(sx, sy, w, 10 * u); ctx.fillStyle = ink; ctx.fillRect(sx, sy, w, u); drawText(ctx, word, sx + 4 * u, sy + 3 * u, ink, f); }   /* Build 748: on the wall beside the door (it stood on the floor above it, and you walked through it) */
     for (const yy of C0.stand.rows) { const A = C0.stand.aisle; drawables.push({ y: yy + 0.6, draw: () => { img(longBenchSprite('up', (A.x0 - C0.stand.x0) * 16), X(C0.stand.x0), Y(yy + 0.6) - 16 * u); img(longBenchSprite('up', (C0.stand.x1 - A.x1) * 16), X(A.x1), Y(yy + 0.6) - 16 * u); } }); }   // the stand's benches, either side of the stair
     for (const q of CR.seatsOf()) { const c = CR.crowdAt(q.x, q.y, q.row, S.dayOf(s), RA.crowdFill(s)); if (c) drawables.push({ y: q.y, draw: () => ctx.drawImage(villagerSprite(c.look, 'up', 0), Math.round(X(q.x) - T / 2), Math.round(Y(q.y)) - PLAYER_H * u + 3 * u, T, PLAYER_H * u) }); }   // the crowd
-    { const e = this.guest ? this.guest.entered : this.entered, E = e ? RA.entrant(s, e.i) : null; if (E) {   // Build 490: the entered horse waits at the gate with her groom, and her jockey if one is hired
+    { const e = this.myEntry(), E = e ? RA.entrant(s, e.i) : null; if (E) {   // Build 490: the entered horse waits at the gate with her groom, and her jockey if one is hired
         const hx = C0.gate.x, hy = C0.gate.y + 1.3, im = horseSprite(E.h.look || 0, 0, 'mare'); drawables.push({ y: hy, draw: () => { ctx.save(); ctx.translate(Math.round(X(hx)), 0); ctx.scale(-1, 1); ctx.drawImage(im, -(im.width / 2) * u, Math.round(Y(hy)) - (im.height - 1) * u, im.width * u, im.height * u); ctx.restore(); } });   // Build 503: her own size
         drawables.push({ y: hy + 0.6, draw: () => ctx.drawImage(villagerSprite(9, 'up', 0), Math.round(X(hx - 0.55) - T / 2), Math.round(Y(hy + 0.6)) - PLAYER_H * u + 3 * u, T, PLAYER_H * u) });
         if (e.jockey) { const jx = hx + 0.55, jy = hy + 0.6; drawables.push({ y: jy, draw: () => { ctx.drawImage(playerSprite('up', 0, 'idle'), Math.round(X(jx) - T / 2), Math.round(Y(jy)) - PLAYER_H * u + 3 * u, T, PLAYER_H * u); ctx.fillStyle = '#f0c040'; ctx.globalAlpha = 0.8; ctx.fillRect(Math.round(X(jx)) - 4 * u, Math.round(Y(jy)) - 13 * u, 8 * u, 6 * u); ctx.globalAlpha = 1; } }); } } }
-    drawables.push({ y: C0.gate.y + 0.4, draw: () => img(raceGateSprite(!!(this.guest ? this.guest.entered : this.entered)), X(C0.gate.x) - 18 * u, Y(C0.gate.y + 0.4) - 30 * u) });   // the paddock gate, open when a horse is entered
+    drawables.push({ y: C0.gate.y + 0.4, draw: () => img(raceGateSprite(!!this.myEntry()), X(C0.gate.x) - 18 * u, Y(C0.gate.y + 0.4) - 30 * u) });   // the paddock gate, open when a horse is entered
     img(hallDoorSprite(/^terrace/.test(this.stairs?.dir || '')), X(C0.door.x) - 16 * u, Y(Hh - 1)); img(hallDoorSprite(/^paddock/.test(this.stairs?.dir || '')), X(C0.padIn.x) - 16 * u, Y(Hh - 1));   /* Build 748: open both ways, coming out too (Cillian: you came out of a shut door) */
     { const f = Math.max(1, u - 2), t = 'TO THE START', tx = X(C0.gate.x) - Math.round(textWidth(t, f) / 2); ctx.fillStyle = cream; ctx.fillRect(tx - 3 * u, Y(C0.rail) + 2 * u, textWidth(t, f) + 6 * u, 9 * u); ctx.fillStyle = ink; ctx.fillRect(tx - 3 * u, Y(C0.rail) + 2 * u, textWidth(t, f) + 6 * u, u); drawText(ctx, t, tx, Y(C0.rail) + 4 * u, ink, f); }   // Build 488: the sign over the gate
     const { p, px, py } = this.pushPlayer(ctx, s, cx, cy, now, drawables);
@@ -3612,8 +3627,8 @@ export class Game {
     this.renderOverlay(ctx, s, cx, cy, now, p, px, py, { w: W, h: Hh });
   }
   courseInteractables() {
-    const s = this.state, C0 = CR.COURSE, out = [], e = this.guest ? this.guest.entered : this.entered;
-    out.push({ kind: 'paddockGate', near: { x: C0.gate.x - 1, y: C0.gate.y - 0.5, w: 2, h: 1.6 }, rect: [Math.round((C0.gate.x - 1.1) * 16), Math.round(C0.gate.y * 16) - 24, 36, 30], label: e ? 'To post  (E: the race)' : 'The start gate: enter a race at the counter inside first' });
+    const s = this.state, C0 = CR.COURSE, out = [], e = this.myEntry();
+    out.push({ kind: 'paddockGate', near: { x: C0.gate.x - 1, y: C0.gate.y - 0.5, w: 2, h: 1.6 }, rect: [Math.round((C0.gate.x - 1.1) * 16), Math.round(C0.gate.y * 16) - 24, 36, 30], label: e ? (e.post ? 'She is at the gate: her race goes in its turn' : RA.nextRace(s)?.id === e.raceId ? 'To post  (E: the race)' : `Race ${RA.raceNo(s, e.raceId)}: leave her at the gate  (E)`) : 'The start gate: enter a race at the counter inside first' });
     if (!CR.isSeated(s.player)) { const st = C0.stand, rect = [st.x0 * 16, Math.round(st.rows[0] * 16) - 8, (st.x1 - st.x0) * 16, Math.round((st.rows[st.rows.length - 1] - st.rows[0] + 1) * 16)]; out.push({ kind: 'stand', near: { x: st.x0, y: st.front, w: st.x1 - st.x0, h: 0.8 }, rect, label: 'The stand: take a seat and watch  (click)' }); out.push({ kind: 'stand', near: { x: st.x0, y: C0.back + 0.7, w: st.x1 - st.x0, h: 0.8 }, rect, label: 'The stand: up the stair to a seat  (click)' }); out.push({ kind: 'stand', near: { x: st.aisle.x0, y: st.front, w: st.aisle.x1 - st.aisle.x0, h: C0.back - st.front }, rect, label: 'The stand: click a row to sit  (any move gets you up)' }); }
     return out;
   }
