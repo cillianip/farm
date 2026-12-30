@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 800, lines: ['Drag a pile onto the same thing in your pockets and they become one pile.', 'They used to swap places.', 'No offers or haggling pop up while you are on the road.'] },
   { build: 799, lines: ['Once you have a truck, the morning report says where your parcels are: by the', 'delivery sign. It used to send you to a crate that was no longer there.', 'E at the sign opens them too, not only a click.', 'A new forklift parks at the top of the bay, not behind your bars.'] },
   { build: 798, lines: ['Co-op: a friend\'s panels open the moment they press E, and what they click', 'looks pressed at once. Both used to wait for the host.', 'Co-op sends less, and no longer sends the whole farm every 30 seconds.', 'A big farm runs lighter for everyone.'] },
   { build: 797, lines: ['Nothing goes overripe while you sleep: it is held until 10am, so the pickers', 'can get to it.', 'Excellent food needs a star on 3 crops in 4, not on every one.', 'Fresh chopped fruit no longer joins mouldy fruit in a pot or a machine.', 'Statistics: crops by stars, a Kitchen tab, an Animals tab, and Money by each', 'way of selling, with its share.'] },

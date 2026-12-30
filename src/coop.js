@@ -277,7 +277,7 @@ export class Coop {
       else if (m.k === 'mend' && !C.place?.at && Number.isInteger(m.x) && Number.isInteger(m.y)) this.ui.faultDo(m.x, m.y);   // Build 782: a guest mended what broke
       else if (m.k === 'art' && !C.place?.at && ['hang', 'off'].includes(m.act)) this.ui.artDo(m.act, m.price, m.id);   // Build 768
       else if (m.k === 'art' && C.place?.at && ['stay', 'pay', 'offer', 'no', 'accept', 'ask', 'out', 'in', 'copy', 'home'].includes(m.act)) this.ui.artDo(m.act, m.price, m.id);   // Build 761: a guest deals for a picture
-      else if (m.k === 'swap') { const inv = g.state.inventory.slots, a = m.a | 0, b = m.b | 0; if (a !== b && a < inv.length && b < inv.length) { [inv[a], inv[b]] = [inv[b], inv[a]]; g.selected = b; g.sound.play('move'); } }
+      else if (m.k === 'swap') { const inv = g.state.inventory.slots, a = m.a | 0, b = m.b | 0; if (a !== b && a < inv.length && b < inv.length) { S.moveSlot(g.state, g.state.inventory, a, g.state.inventory, b); g.selected = b; g.sound.play('move'); } }
     });
     if (C.trip) {}   // set off: their walk has begun
     else if (`${!!C.place.at}|${C.place.room}` !== pl0) { C.link.send({ t: 'place', place: C.place, x: C.player.x, y: C.player.y, dir: C.player.dir }); C.placeSent = performance.now(); }   // Build 289: somewhere else now

@@ -3824,7 +3824,7 @@ export class UI {
   // Build 131: a shopper bargaining at your stall: what they want, your price, their offer; accept, counter or refuse.
   // Rebuilt only when the bargain changes (game.js calls this every frame).
   haggleCard() {
-    const s = this.state, h = s.market?.at && s.market.haggle && !this.notMine('haggle') ? s.market.haggle : null, c = !h && !this.openPanel && !this.notMine('caller') && s.market?.at && (s.market.room || 'square') === 'square' ? s.market.caller : null, key = h ? `${h.npc}:${h.v}` : c ? `art${c.npc}` : '';
+    const s = this.state, road = !!this.game.trip, h = !road && s.market?.at && s.market.haggle && !this.notMine('haggle') ? s.market.haggle : null, c = !h && !road && !this.openPanel && !this.notMine('caller') && s.market?.at && (s.market.room || 'square') === 'square' ? s.market.caller : null, key = h ? `${h.npc}:${h.v}` : c ? `art${c.npc}` : '';
     { const a = s.market?.caller, k = a ? `${a.npc}:${a.v}` : '', w = this.openPanel?.key === 'pictures' ? (s.art?.own || []).map(o => `${o.id}${o.out ? o.out.price : ''}`).join() : ''; if (w !== (this.artOwn || '')) { const was = this.artOwn; this.artOwn = w; if (w && was) this.refresh(); } if (a && this.openPanel?.key === 'artoffer' && a.by != null && a.by !== this.meSlot()) { this.closePanel(); this.toast(this.notMine('caller'), 'warn'); }   /* 789: a friend was quicker */ if (k !== this.artKey) { this.artKey = k; if (this.openPanel?.key === 'artoffer') { if (a) this.refresh(); else this.closePanel(); } } }   // Build 761: the bargain moved on, or they left
     if (key === this.haggleKey) return; this.haggleKey = key;
     let card = document.getElementById('haggle-card');

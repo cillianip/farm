@@ -5,7 +5,7 @@ import { CONFIG } from './config.js';
 import { makeRng, randomSeed, hashString } from './rng.js';
 import { WH_RACKS, WH_DOCKS, isStoreRow } from './world.js';   // Build 421: the model farm's warehouse
 import { inVanYard, inBayGround, createWorld, tileAt, isOwnedFarmland, YARD, chunkKey, chunkOrigin, buyableChunks, chunkInRange, ownsChunk, PLAYER_START, BUILDINGS, MOVABLE, isCleared , inBay, baySpots, BAY, TRUCK_SPOT, isTruckTile, truckSpot, truckSpot2, LANE2, truckSpotB, LANE_Y, inPad2, PAD2 } from './world.js';
-import { asPile, makeInventory, addItem, removeFromSlot, removeByKey, itemKey, growInventory, countItem, hasRoom, itemName, isFood, stackMax, roomFor } from './items.js';
+import { asPile, makeInventory, addItem, removeFromSlot, removeByKey, itemKey, growInventory, countItem, hasRoom, itemName, isFood, stackMax, roomFor, stackable } from './items.js';
 import { hasCorm, warmthGrowth, starterSpecies, makeSpecies, genRarity, cross, RARE_TRAITS, GENES, FAMILIES, ARCHETYPES, SURFACES, PATTERNS, COLOUR_NAMES, colourWord, shownSurface, STARTER_KEYS, variantWord, baseName, wildSpecies, blendName, growRealMinutes, WILD_BASES, WILD_NAMES } from './genetics.js';
 import { salePrice, breedCost, seedBookBonus, formatMoney, dryHours, SELLABLE, listPrice, secondHand, earn, tally, tallyStars } from './economy.js';
 import { makeCompost } from './fertiliser.js';
@@ -3478,7 +3478,9 @@ export function claimLand(state, cx, cy) {
 export function moveSlot(state, from, fi, to, ti) {
   const a = from.slots[fi], b = to.slots[ti];
   if (!a) return;
-  if (b && itemKey(a) === itemKey(b) && a.kind !== 'tool') { const take = Math.min(stackMax(to, b) - b.qty, a.qty); b.qty += take; a.qty -= take; if (!a.qty) from.slots[fi] = null; return; }
+  if (a === b) return;
+  /* Build 800: the pockets use this too. A stack with no room left changes places; bottles, birds and pictures are never one pile */
+  if (b && itemKey(a) === itemKey(b) && stackable(a) && stackMax(to, b) > b.qty) { const take = Math.min(stackMax(to, b) - b.qty, a.qty); if (a.made != null && b.made != null) b.made = (b.made * b.qty + a.made * take) / (b.qty + take); if (a.fz) b.fz = Math.max(b.fz || 0, a.fz); b.qty += take; a.qty -= take; if (!a.qty) from.slots[fi] = null; return; }
   from.slots[fi] = b; to.slots[ti] = a;
 }
 export function quickMove(state, from, fi, to) { const it = from.slots[fi]; if (!it || it.kind === 'tool') return; const left = addItem(to, it); from.slots[fi] = left ? { ...it, qty: left } : null; }

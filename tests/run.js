@@ -7902,6 +7902,13 @@ await test('Build 799: with a truck, parcels are said to be by the sign, and a n
   const b = W.bayRect(2); S.collectParcels(s); assert.deepEqual([s.forklift.x, s.forklift.y], [b.x0, b.y0]);
   s.world.tiles[b.y0 * s.world.w + b.x0].obj = { kind: 'dcrate', items: [] }; assert.deepEqual(forkSpot(s), [b.x0 + 1, b.y0], 'beside a crate, not on it');
 });
+await test('Build 800: a pile dragged onto the same thing joins it, up to the cap; a full pile or another thing swaps; bottles never pile up', async () => {
+  const s = newFarm(1), inv = s.inventory, sp = Object.keys(s.species), crop = (k, qty, q = 0) => ({ kind: 'crop', species: sp[k], q, qty }), go = (a, b) => { inv.slots[0] = a; inv.slots[1] = b; S.moveSlot(s, inv, 0, inv, 1); return inv.slots.slice(0, 2).map(i => i && i.qty); };
+  const cap = CONFIG.inventory.cropStack[0]; assert.deepEqual(go(crop(0, 5), crop(0, 7)), [null, 12]); assert.deepEqual(go(crop(0, 10), crop(0, cap - 4)), [6, cap]);
+  assert.deepEqual(go(crop(0, 5), crop(0, cap)), [cap, 5], 'full: they change places'); assert.deepEqual(go(crop(0, 5), crop(1, 7)), [7, 5]); assert.deepEqual(go(crop(0, 5), crop(0, 7, 2)), [7, 5], 'other stars are another thing');
+  assert.deepEqual(go({ kind: 'bottle', sips: 2, qty: 1 }, { kind: 'bottle', sips: 2, qty: 1 }), [1, 1]);
+  assert.deepEqual(go(crop(0, 5), null), [null, 5]); const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'); assert.ok(ui.includes('road = !!this.game.trip, h = !road &&') && ui.includes('c = !h && !road &&'), 'no card on the road');
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
