@@ -257,6 +257,7 @@ export class Coop {
     const s = this.game.state, F = s.forklift, B = s.barrow, p = C.player;
     if (F && F.by === C.slot) { F.x = p.x - 0.5; F.y = p.y - 0.5; F.face = p.dir; }
     if (B && B.by === C.slot) this.game.placeBarrowFor?.(B, p);
+    if (s.hcart && s.hcart.by === C.slot) S.placeHcart(s.hcart, p);   // Build 805
   }
   nameOf(slot) { if (slot == null) return ''; if (this.role === 'guest') return slot === 0 ? this.host : (this.lobby?.players || []).find(q => q.slot === slot)?.name || ''; return slot === 0 ? this.game.state.player.name || 'The host' : this.guests.find(l => l.slot === slot)?.name || ''; }
   get ctxs() { return this.guests.map(l => l.C).filter(Boolean); }
@@ -331,7 +332,7 @@ export class Coop {
   // in co-op a trip to or from the market is walked: the hour passes for everyone as it does
   get together() { return (this.role === 'host' && this.phase === 'play' && this.guests.length > 0) || this.visiting; }
   walk(dest) {
-    const g = this.game, C = g.guest, secs = ((C ? C.player?.ride : g.state.riding) ? CONFIG.horses.rideMinutes : CONFIG.market.travelMinutes / S.roadPace(g.state)) * CONFIG.time.dayRealSeconds / 1440;   /* Build 751: a load makes it longer (as them, a guest's own pockets and barrow) */   // Build 666: a trot is quicker
+    const g = this.game, C = g.guest, secs = S.roadMinutes(g.state) /* 805: a friend on horseback had the hour's walk; as them, their own horse and cart */ * CONFIG.time.dayRealSeconds / 1440;   /* Build 751: a load makes it longer (as them, a guest's own pockets and barrow) */   // Build 666: a trot is quicker
     if (C) { C.trip = { dest, secs, until: performance.now() + secs * 1000 }; C.g.action = null; C.g.press = null; C.player.sit = null; C.link.send({ t: 'trip', dest, secs }); this.panelClose(C); return; }
     g.travelling = true; g.ui.hideHover(); g.ui.closePanel(); g.action = null; g.press = null; g.state.player.sit = null; g.spectate = null; g.trip = { t: 0, dest, walk: secs, moved: false, at: performance.now() };
   }
@@ -447,8 +448,8 @@ export class Coop {
   // everyone's pose, for the 15-a-second message: the host, then each guest
   poses() {
     const g = this.game, s = g.state, p = s.player, own = {}; for (const k of OWN_KEYS) own[k] = s[k];
-    const out = [pose({ slot: 0, name: p.name || 'Host', look: playerLook(), x: +p.x.toFixed(3), y: +p.y.toFixed(3), dir: p.dir, sit: p.sit || null, emo: g.emote ? { id: g.emote.id, n: g.emote.n } : null, moving: !!g.moving, place: g.trip || this.inRun(0) ? 'road' : this.placeOf(s), road: g.trip ? { home: g.trip.dest === 'farm', k: +Math.min(1, g.trip.t / (g.trip.walk || 1)).toFixed(3) } : null, run: this.inRun(0) }, own, g, { fork: !!s.forklift?.mounted, bar: !!s.barrow?.held })];
-    for (const l of this.guests) { const C = l.C; if (!C) continue; out.push(pose({ slot: l.slot, name: l.name, look: l.look, x: +C.player.x.toFixed(3), y: +C.player.y.toFixed(3), dir: C.player.dir, sit: C.player.sit || null, emo: this.peers.get(l.slot)?.emo || null, moving: !!C.g.moving, place: this.placeOfC(C), run: this.inRun(l.slot), road: C.trip ? { home: C.trip.dest === 'farm', k: +Math.max(0, Math.min(1, 1 - (C.trip.until - performance.now()) / ((C.trip.secs || 1) * 1000))).toFixed(3) } : null }, C.own, C.g, { fork: s.forklift?.by === C.slot, bar: s.barrow?.by === C.slot })); }
+    const out = [pose({ slot: 0, name: p.name || 'Host', look: playerLook(), x: +p.x.toFixed(3), y: +p.y.toFixed(3), dir: p.dir, sit: p.sit || null, emo: g.emote ? { id: g.emote.id, n: g.emote.n } : null, moving: !!g.moving, place: g.trip || this.inRun(0) ? 'road' : this.placeOf(s), road: g.trip ? { home: g.trip.dest === 'farm', k: +Math.min(1, g.trip.t / (g.trip.walk || 1)).toFixed(3) } : null, run: this.inRun(0) }, own, g, { fork: !!s.forklift?.mounted, bar: !!s.barrow?.held, crt: !!s.hcart?.held })];
+    for (const l of this.guests) { const C = l.C; if (!C) continue; out.push(pose({ slot: l.slot, name: l.name, look: l.look, x: +C.player.x.toFixed(3), y: +C.player.y.toFixed(3), dir: C.player.dir, sit: C.player.sit || null, emo: this.peers.get(l.slot)?.emo || null, moving: !!C.g.moving, place: this.placeOfC(C), run: this.inRun(l.slot), road: C.trip ? { home: C.trip.dest === 'farm', k: +Math.max(0, Math.min(1, 1 - (C.trip.until - performance.now()) / ((C.trip.secs || 1) * 1000))).toFixed(3) } : null }, C.own, C.g, { fork: s.forklift?.by === C.slot, bar: s.barrow?.by === C.slot, crt: s.hcart?.by === C.slot })); }
     return out;
   }
   // a float over someone's head, and a sound somewhere on the farm: everyone sees it, whoever is near hears it
@@ -525,7 +526,7 @@ export class Coop {
       if (ph !== 'play') return;
       this.game.state.company = 1 + this.ctxs.length;   // Build 387: every farmer here breathes
       if (this.run?.phase === 'jail' && !S.freightVehicle(this.game.state)?.impound) this.runFree(`Bail paid: the ${S.truckTier(this.game.state, 3).name.toLowerCase()} is back in the bay with its load.`);   // Build 381: paid, at the desk or the freight bay
-      { const s = this.game.state, F = s.forklift, sig = `${!!F?.mounted}|${F?.crates?.length || 0}|${!!F?.thing}|${!!s.barrow?.held}|${s.carrying || ''}`;   // Build 282: the host gets on the forklift, takes the barrow, lifts something: guests see it now, not at the next copy
+      { const s = this.game.state, F = s.forklift, sig = `${!!F?.mounted}|${F?.crates?.length || 0}|${!!F?.thing}|${!!s.barrow?.held}|${!!s.hcart?.held}|${s.carrying || ''}`;   // Build 282: the host gets on the forklift, takes the barrow, lifts something: guests see it now, not at the next copy
         if (sig !== this.poseSig && now - (this.lastPose || 0) > 250) { this.poseSig = sig; this.lastPose = now; this.dirty = true; } }   /* 764: with the next send, not past a full queue */
       if (now - this.lastMe >= (this.poseNow ? 16 : ME_EVERY)) { this.lastMe = now; this.poseNow = false; const ps = this.poses().map(slimPose); for (const l of G) quick(l, { t: 'all', ps }); }   /* Build 764: not onto a pile: it would only come late. 766: at once when a friend starts or ends something */
       if (now - (this.lastBoom || 0) >= 100) { this.lastBoom = now; const l0 = boomNews(this.game.state, this.boomSeen || (this.boomSeen = new Map())); if (l0.length) for (const l of G) quick(l, { t: 'boom', m: this.game.state.minutes, l: l0 }); }   // Build 802: the machines' arms
@@ -574,7 +575,7 @@ export class Coop {
     this.links = this.links.filter(x => x !== l); if (this.pending === l) this.pending = null;
     if (l.tried && !l.name && !l.old) this.say('host', 'fail', l.online ? NO_LINK_NET : NO_LINK);   // the reply was pasted (or fetched, 659) but the link never opened
     l.C?.skel?.remove();
-    if (l.name) { this.peers.delete(l.slot); if (this.status?.who === 'host') this.say('host', 'fail', `${l.name} ${l.bye ? 'left' : 'dropped out'}. Make a new code to bring them back.`); this.ui.toast(this.phase === 'play' && !l.bye ? `${l.name} dropped out. Their things wait for them: open Co-op and make a new code to bring them back` : `${l.name} left`); this.sendLobby(); const s = this.game.state; for (const W of [s.forklift, s.barrow]) if (W?.by === l.slot) { W.by = null; delete W.going; } }
+    if (l.name) { this.peers.delete(l.slot); if (this.status?.who === 'host') this.say('host', 'fail', `${l.name} ${l.bye ? 'left' : 'dropped out'}. Make a new code to bring them back.`); this.ui.toast(this.phase === 'play' && !l.bye ? `${l.name} dropped out. Their things wait for them: open Co-op and make a new code to bring them back` : `${l.name} left`); this.sendLobby(); const s = this.game.state; for (const W of [s.forklift, s.barrow, s.hcart]) if (W?.by === l.slot) { W.by = null; delete W.going; } }
     if (this.run && l.slot != null && this.inRun(l.slot)) { if (l.slot === this.run.driver) this.runOver(`${l.name} dropped out: the run is over, everyone home`); else this.run.riders = this.run.riders.filter(k => k !== l.slot); }   // Build 381
     for (const s of (this.cutVotes || new Map()).values()) s.delete(l.slot); this.cutCheck();   // Build 387: one gone no longer holds a cutscene up
     if (this.beds && !this.checkBeds()) this.sendBeds();   // Build 286: the one still up went home

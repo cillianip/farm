@@ -26,7 +26,7 @@ export function retireBins(state) {
   for (const c of [...(state.forklift?.crates || []), ...(state.truck4?.bed || []), ...(state.freight?.yard || []), ...(state.freight?.wagons || [])]) un(c);
   for (const b of truckBays(state)) for (const c of truckOf(state, b)?.bed || []) un(c);
   const B = CONFIG.freight.train.bins, each = B.price / B.pack, pay = slots => { for (let i = 0; i < (slots || []).length; i++) if (slots[i]?.kind === 'bin') { state.money = r2(state.money + slots[i].qty * each); n += slots[i].qty; slots[i] = null; } };
-  pay(state.inventory?.slots); pay(state.chest?.slots); pay(state.barrow?.slots); for (const t of state.world.tiles) if (t.obj?.kind === 'chest') pay(t.obj.slots);
+  pay(state.inventory?.slots); pay(state.chest?.slots); pay(state.barrow?.slots); pay(state.hcart?.slots); for (const t of state.world.tiles) if (t.obj?.kind === 'chest') pay(t.obj.slots);
   return n;
 }
 // opening: buyers to match what the farm already sells, in goods' worth

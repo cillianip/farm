@@ -6,6 +6,7 @@
 // sets how much of them she shows (`potential`: oats all of it, other grain most, stars a touch over, hungry well under).
 // Condition is a word, from the last day she was ridden or raced: fit, fresh, or soft. She never dies.
 // A horse is { look, sex?: 'stallion', foal?, born (day), genes: { speed, stamina, temper }, fed?, hungry?, worked?, ... }
+import { unhitchHcart, rehitchHcart } from './hcart.js';   // Build 805
 import { CONFIG } from './config.js';
 import { tileAt, isCleared } from './world.js';
 import { removeFromSlot } from './items.js';
@@ -187,14 +188,14 @@ export function mountParked(state, k) {
   const m = state.market, p = m?.at && m.parked?.[k]; if (!p) return fail('');
   if (state.riding) return fail('You are riding already'); if (state.carrying) return fail('Put down what you carry first'); if (state.forklift?.mounted) return fail('Get off the forklift first'); if (state.barrow?.held) return fail('Let go of the barrow first');
   if (Math.hypot(state.player.x - p.x, state.player.y - p.y) > CONFIG.player.reach + 1) return fail('Too far');
-  m.parked.splice(k, 1); state.riding = { h: p.h, from: p.from || null }; state.beltRev = (state.beltRev || 0) + 1;
+  m.parked.splice(k, 1); state.riding = { h: p.h, from: p.from || null }; rehitchHcart(state); state.beltRev = (state.beltRev || 0) + 1;
   return { ok: true, msg: '', float: `Up on the ${horseWord(state, p.h).toLowerCase()}` };
 }
 export const squareHorses = state => [...(state.market?.parked || []).map(p => p.h), ...(state.riding?.h && state.market?.at ? [state.riding.h] : [])];
 export const horseTag = (state, h) => h.tag || (h.tag = `hq${state.horseTags = (state.horseTags || 0) + 1}`);
 // off her: in the square she waits where you got off (666); on the farm she grazes where you got off (703)
 export function dismountHorse(state) {
-  const h = ridden(state); if (!h) return fail('');
+  const h = ridden(state); if (!h) return fail(''); unhitchHcart(state, h);   /* 805: her cart stands where she stops */
   if (state.market?.at) { const m = state.market; (m.parked || (m.parked = [])).push({ h, x: state.player.x, y: state.player.y, from: state.riding.from || null }); delete state.riding; state.beltRev = (state.beltRev || 0) + 1; return { ok: true, msg: '', float: 'She waits here' }; }   // Build 666: in the square she stands where you got off
   (state.loose || (state.loose = [])).push({ h, x: state.player.x, y: state.player.y, from: state.riding.from || null }); delete state.riding; state.beltRev = (state.beltRev || 0) + 1;   // Build 703: on the farm too, she grazes where you got off
   const told = state.told || (state.told = {}); if ((told.loose || 0) < 2) { told.loose = (told.loose || 0) + 1; return { ok: true, msg: 'She grazes here: click her to get back on. Ride her to a stable and click it to put her in; at night she walks home', float: 'She waits here' }; }
@@ -207,14 +208,14 @@ export function mountLoose(state, k) {
   const p = state.loose?.[k]; if (!p) return fail(''); if (state.market?.at) return fail('');
   if (state.riding) return fail('You are riding already'); if (state.carrying) return fail('Put down what you carry first'); if (state.forklift?.mounted) return fail('Get off the forklift first'); if (state.barrow?.held) return fail('Let go of the barrow first');
   if (Math.hypot(state.player.x - p.x, state.player.y - p.y) > CONFIG.player.reach + 1) return fail('Too far');
-  state.loose.splice(k, 1); p.h.worked = horseDay(state); state.riding = { h: p.h, from: p.from || null }; state.beltRev = (state.beltRev || 0) + 1;
+  state.loose.splice(k, 1); p.h.worked = horseDay(state); state.riding = { h: p.h, from: p.from || null }; rehitchHcart(state); state.beltRev = (state.beltRev || 0) + 1;
   return { ok: true, msg: '', float: `Up on the ${horseWord(state, p.h).toLowerCase()}` };
 }
 export function stableHorse(state, x, y) {
   const h = ridden(state); if (!h || state.market?.at) return fail(''); const a = stableAnchor(state, x, y), o = a && tileAt(state.world, a.x, a.y)?.obj; if (o?.kind !== 'stable') return fail('');
   if (!stableReach(state, a.x, a.y)) return fail('Ride closer to the stable');
   if (o.horses.length >= H().perStable) return fail(`The stable is full (${o.horses.length} of ${H().perStable}): ride her to one with room`);
-  o.horses.push(Object.assign(h, { inAt: state.minutes })); delete state.riding; state.beltRev = (state.beltRev || 0) + 1;
+  unhitchHcart(state); o.horses.push(Object.assign(h, { inAt: state.minutes })); delete state.riding; state.beltRev = (state.beltRev || 0) + 1;
   return { ok: true, msg: '', float: `${horseName(state, h)} is in` };
 }
 export function looseHome(state) {

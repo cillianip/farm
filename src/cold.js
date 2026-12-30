@@ -59,5 +59,5 @@ export function coldTick(state, dtMinutes) {
 // a save from before: what would go off starts fresh now
 export function stampOld(state) {
   const now = state.minutes || 0, walk = v => { if (!v || typeof v !== 'object') return; if (Array.isArray(v)) { v.forEach(walk); return; } if (v.kind === 'meat' || v.kind === 'milk' || v.kind === 'butter' || (typeof v.product === 'string' && (v.product.startsWith('m:') || v.product === 'milk') && v.species != null)) { if (v.made == null) v.made = now; return; } if (v.kind === 'dish' || v.kind === 'slice' || v.kind === 'chopped') { if (keepOf(v) && v.made == null) v.made = now; return; } if (v.dish && v.bags != null && v.made == null) v.made = now; if (v.kind === 'cutboard' && v.bread && v.bread.made == null) v.bread.made = now; for (const k in v) if (v[k] && typeof v[k] === 'object') walk(v[k]); };
-  walk(state.inventory); walk(state.chest); walk(state.barrow); walk(state.carrying); walk(state.carriedThing); walk(state.carriedChest); for (const t of state.world.tiles) if (t?.obj) walk(t.obj);
+  walk(state.inventory); walk(state.chest); walk(state.barrow); walk(state.hcart); walk(state.carrying); walk(state.carriedThing); walk(state.carriedChest); for (const t of state.world.tiles) if (t?.obj) walk(t.obj);
 }

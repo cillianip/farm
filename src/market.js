@@ -1,6 +1,7 @@
 // The market: a lane of stalls an hour's walk down the track. Your stall sells to the shoppers who pass while you stand
 // there, at full price with no daily order and a tip on top; the other stalls sell seeds from elsewhere and hardware
 // on the spot. Pure rules; sim.js ticks it and game.js draws it. Nothing here touches the farm's tiles.
+import { placeHcart } from './hcart.js';   // Build 805
 import { LOOKS, dueCaller, dueBuyer, startCaller, endCaller, callerTick } from './dealer.js';   // Build 761
 import { CONFIG } from './config.js';
 import { makeRng, hashString } from './rng.js';
@@ -128,6 +129,7 @@ export function depart(state, dest) {
   // Build 143: no longer too late to go: the square shuts at six, but the Root Cellar under it never does
   if (dest === 'market') m.farmPos = { x: state.player.x, y: state.player.y, dir: state.player.dir };
   { const B = state.barrow; if (B?.held || (dest === 'farm' && B?.doorDrop && B.at === 'market' && !B.busy && B.by == null)) B.going = state.actor ?? true; }   // Build 331: the barrow in your hands comes along (one let go of stays where it is). Build 708 (Cillian: it kept vanishing at the market): one a door took from your hands comes home with you too
+  if (state.hcart?.held && state.riding) state.hcart.going = state.actor ?? true;   // Build 805: the cart behind your horse
   if (state.forklift?.mounted) state.forklift.going = true;   // Build 474: and the forklift you sit on, with what is on its forks (it used to be left behind)
   return { ok: true, msg: '' };
 }
@@ -141,7 +143,9 @@ export function wakeHere(state) {
 export function arrive(state, dest, shared = false) {
   /* Build 788 (Cillian: the barrow was left at home in multiplayer): only the one who took it ends its trip. Whoever arrived first used to clear `going`, and a load makes its pusher the slower one, so it was nearly always left */
   const B = state.barrow, mineB = !!B?.going && (!!B.held || B.going === (state.actor ?? true)), bring = mineB && (!!B.held || (!!B.doorDrop && !B.busy && B.by == null)); if (mineB) { delete B.going; if (bring) delete B.doorDrop; } const F = state.forklift, bringF = !!F?.mounted && !!F.going; if (bringF) delete F.going;   // Build 639: in your hands or under you they come, let go of they stay, as before 636. Cillian: no forced return
+  const H = state.hcart, bringH = !!H?.going && !!H.held; if (bringH) delete H.going;   // Build 805
   arriveAt(state, dest, shared);
+  if (bringH) { if (dest === 'market') H.at = 'market'; else delete H.at; placeHcart(H, state.player); }
   if (bring) { if (dest === 'market') B.at = 'market'; else delete B.at; B.x = B.held ? state.player.x - 0.5 : Math.round(state.player.x) + 1; B.y = B.held ? state.player.y : Math.round(state.player.y); B.dx = null; }   // Build 331: brought along, it stands where you arrive, in your hands (636: or beside you)
   if (bringF) { if (dest === 'market') F.at = 'market'; else delete F.at; F.x = F.mounted ? state.player.x - 0.5 : Math.round(state.player.x) - 2; F.y = F.mounted ? state.player.y - 0.5 : Math.round(state.player.y); F.face = state.player.dir; }   // Build 474: the forklift under you, where you arrive (636: or beside you)
 }

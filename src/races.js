@@ -177,7 +177,7 @@ export const offerNow = state => { const R = ensureRaces(state); return R.offer 
 export function takeOffer(state) {
   const R = ensureRaces(state), o = offerNow(state); if (!o) return fail('No offer stands');
   for (const { t } of stableTiles(state)) { const k = t.obj.horses.findIndex(h => h.tag === o.tag); if (k >= 0) { t.obj.horses.splice(k, 1); state.beltRev = (state.beltRev || 0) + 1; return sold(state, R, o); } }
-  { const m = state.market, k = (m?.parked || []).findIndex(p => p.h.tag === o.tag); if (k >= 0) { m.parked.splice(k, 1); return sold(state, R, o); } if (state.riding?.h?.tag === o.tag) { delete state.riding; return sold(state, R, o); } }   // Build 666: in the square, or under you
+  { const m = state.market, k = (m?.parked || []).findIndex(p => p.h.tag === o.tag); if (k >= 0) { m.parked.splice(k, 1); return sold(state, R, o); } if (state.riding?.h?.tag === o.tag) { if (state.hcart?.held) state.hcart.held = false; delete state.riding; return sold(state, R, o); } }   // Build 666: in the square, or under you
   delete R.offer; return fail(`${o.name} is not here to sell`);
 }
 function sold(state, R, o) { state.money = r2(state.money + o.sum); (R.sold || (R.sold = [])).push({ ...o, day: dayOf(state) }); delete R.offer; state.stats.horsesSold = (state.stats.horsesSold || 0) + 1; return { ok: true, msg: `${o.name} goes to ${o.from} for ${formatMoney(o.sum)}`, float: `+${formatMoney(o.sum)}` }; }

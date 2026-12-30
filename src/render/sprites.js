@@ -1980,6 +1980,8 @@ export function figureSprite(C, key, dir, frame, pose = 'idle') {
     } else if (pose === 'plant') {
       if (!side) { rect(3, 10 + bob, 1, 3, C.shirt); px(3, 13 + bob, C.skin); rect(12, 10 + bob, 1, 5, C.shirtDark); px(12, 15 + bob, C.skin); }
       else { rect(3 + step, 10 + bob, 2, 3, C.shirtDark); px(3 + step, 13 + bob, C.skin); rect(11, 11 + bob, 1, 4, C.shirt); px(12, 15 + bob, C.skin); px(13, 15 + bob, C.skin); }
+    } else if (side && (pose === 'tip1' || pose === 'tip2')) { const y = pose === 'tip2' ? 5 : 8;   // Build 805: the barrow's handles lifted, to tip it
+      rect(11, y + 2, 1, 11 - y, C.shirt); rect(12, y + 1, 1, 2, C.shirt); rect(13, y, 2, 1, C.skin); px(14, y + 1, C.skinDark);
     } else if (pose === 'push') {   // both hands forward on the barrow's handles
       if (!side) { rect(3, 10 + bob, 1, 3, C.shirt); px(3, 13 + bob, C.skin); rect(12, 10 + bob, 1, 3, C.shirtDark); px(12, 13 + bob, C.skin); }
       else { rect(10, 11, 5, 1, C.shirtDark); px(14, 11, C.skinDark); rect(11, 12, 4, 1, C.shirt); px(15, 12, C.skin); px(15, 11, C.skin); }

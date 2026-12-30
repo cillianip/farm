@@ -43,6 +43,7 @@ import * as BK from './bank.js';   // Build 222: the Exchange's building
 import { exchangeFrontSprite, hallFloorTile, hallWallTile, hallEdgeTile, tradingCounterSprite, traderDeskSprite, bankCounterSprite, treasurySprite, palmSprite, hallBenchSprite, hallRailSprite, armchairSprite, sideTableSprite, slipDeskSprite, caseClockSprite, bondCaseSprite, directorySprite, newsStandSprite, hallDoorSprite } from './render/hall.js';
 import { iceTruckSprite, kfloorTile, stoveSprite, dispatchSprite, jarSprite, vanSprite, vanBackSprite, parkedVanSprite, vanArt, vanSlotAt, sugarWorksSprite, bakeryLook, crateLook, kitchenIcon, caskIcon, aleBottleHeld, BAR_ALE } from './render/kitchen.js';
 import { plantIcon, pawnSignSprite, computerDeskSprite, townBoardSprite, stadiumFrontSprite, presentsSprite, snowSplatSprite, raceGateSprite, horseSprite, stableSprite, plantSprite, twinSprite, bigTankSprite, trophySprite, xmasTreeSprite, santaHatSprite, henHatOverlay, cowAntlersOverlay, horseBowOverlay, xmasOverlay, birdCrateSprite, eggLook, cowSprite, barnSprite, bigBarnSprite, solarSprite, batterySprite, cableSprite, desalSprite, cisternSprite, fenceSprite, fenceGateSprite, birdCrateIcon, feederSprite, weedSprite, henSprite, foxSignSprite, birdKey, roosterSprite, chickSprite, coopSprite, eggSprite, EMOTES, emoteIcon, playerRest, emoteBubble, waterTowerSprite, powerStationSprite, fuelTankSprite, pusherSprite, coverRailSprite, regrowIcon, bottleIcon, bottleHeldSprite, fertIcon, towerSprite, yourStallBackSprite, yourStallFrontSprite, bigFountainSprite, decorSprite, bigOakSprite, butterflySprite, stallBackSprite, longBenchSprite, coverSprite, frostSprite, keyCapSprite, grassTile, soilTile, treeSprite, seasonal, houseSprite, sprinklerSprite, witheredSprite, playerSprite, farmerSprite, setPlayerLook, playerLook, PLAYER_H, rackSprite, wellSprite, birdSprite, splatSprite, toolOverlay, crateSprite, trackTile, seedRackSprite, signSprite, heldOverlay, cursorSprite, groundPatch, playerBob, benchSprite, parcelSprite, chestSprite, soilEdge, seedIcon, cartSprite, compostSprite, fertOverlay, spraySprite, pipeSprite, pumpSprite, lineSprite, buriedSprite, beltSprite, generatorSprite, pickerSprite, hopperSprite, stallSprite, roadSignSprite, villagerSprite, dryerSprite, cobbleTile, fountainSprite, tentBackSprite, tentFrontSprite, seatSprite, splitterSprite, gateSprite, filterSprite, truckSprite, bayTile, boardSprite, parkedTruckSprite, truckFrontSprite, TRUCK_BOX, truckArt, planterSprite, barrowSprite, barrowViewSprite, BARROW_W, BARROW_H, forkliftSprite, forkliftMastSprite, footShadow } from './render/sprites.js';
+import { hcartSprite, cartTack, barrowTip, cropBit, tipTilt, TIP, TIP_STEP } from './render/cart.js';   // Build 805
 import { drawHud, hotbarRects, itemSprite, miniIcon } from './render/hud.js';
 import { drawTitleScene } from './render/title.js';
 import { drawIntro, drawDeed, INTRO_LEN } from './render/intro.js';
@@ -63,7 +64,7 @@ import * as M from './market.js';
 import { MARKET } from './market.js';
 import { cafeChairBacks, cafeTableFront, parasolTop, iceSignSprite, coneSprite, iceStoreFrontSprite, iceStorePlotSprite, shopFloorTile, shopWallTop, shopBackWall, shopFrontWall, iceCounterSprite, iceBoardSprite } from './render/icestore.js';   // Build 452
 // What each timed action sounds like, and how often the sound strikes again while the animation runs (seconds of action time).
-const ACTION_SOUND = { tend: 'pull', sip: 'drink', hoe: 'dig', drain: 'drain', clear: 'dig', wither: 'wither', pull: 'pull', flatten: 'flatten', fill: 'fill', plant: 'plant', drop: 'drop', dry: 'rackPlace', compost: 'drop', eat: 'eat', drink: 'drink', water: 'water' };
+const ACTION_SOUND = { tip: 'pickup', tend: 'pull', sip: 'drink', hoe: 'dig', drain: 'drain', clear: 'dig', wither: 'wither', pull: 'pull', flatten: 'flatten', fill: 'fill', plant: 'plant', drop: 'drop', dry: 'rackPlace', compost: 'drop', eat: 'eat', drink: 'drink', water: 'water' };
 const ACTION_PERIOD = { tend: 0.3, hoe: 0.3, drain: 0.3, clear: 0.3, wither: 0.3, pull: 0.35, flatten: 0.35, eat: 0.42, fill: 0.75 };
 import { Sound } from './audio.js';
 
@@ -77,6 +78,7 @@ const barrowHere = s => !!s.barrow && !s.barrow.going && (s.barrow.at === 'marke
 const forkHere = s => !!s.forklift && (s.forklift.at === 'market') === !!s.market?.at;   // Build 474: the forklift goes to the market with you too, and can be left there   // Build 331: the barrow goes to the market with you, and can be left there
 // Build 405: a farmer's action as a guest sees it: it arrives some fifteen times a second; between packets it runs on at
 // its own pace (to its end, never past), so the bar and the swing go smoothly rather than in steps
+const midCols = new WeakMap(), midColour = c => { let v = midCols.get(c); if (!v) { const D = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let best = -1; v = [200, 150, 60]; for (let i = 0; i < D.length; i += 4) { if (D[i + 3] < 200) continue; const hi = Math.max(D[i], D[i + 1], D[i + 2]), k = hi + (hi - Math.min(D[i], D[i + 1], D[i + 2])) - (i / 4 < D.length / 12 ? 200 : 0); if (k > best) { best = k; v = [D[i], D[i + 1], D[i + 2]]; } } midCols.set(c, v); } return v; };   // Build 805: a crop's own colour, off its picture (its leaves, at the top, aside)
 const liveAct = a => a && a.at != null ? { ...a, t: Math.min(a.dur, a.t + (performance.now() - a.at) / 1000) } : a;
 const FORK = { lift: 0.4, rise: 0.4, load: 0.85 };   // Build 98: seconds the forks take to lift a crate, to rise to the truck's bed, and the whole load
 // Build 92: where a pushed barrow stands, so its handle ends sit in the player's hands (in world pixels from the player's
@@ -258,7 +260,7 @@ export class Game {
   }
 
   // Build 787: a walk to or from the market not finished when you go to the title is off: you and what you push stay where you set off, and the next farm opened doesn't go on with it
-  dropTrip() { const s = this.state; if (this.trip && !this.trip.moved) for (const v of [s.barrow, s.forklift]) if (v) delete v.going; this.trip = null; this.travelling = false; }
+  dropTrip() { const s = this.state; if (this.trip && !this.trip.moved) for (const v of [s.barrow, s.forklift]) if (v) delete v.going; if (s.hcart) delete s.hcart.going; this.trip = null; this.travelling = false; }
   toTitle() { if (!this.coop?.visiting) this.dropTrip(); this.action = null; this.press = null; this.save(); this.ui.closePanel(); this.title = { hasSave: true }; this.ui.showTitle(); }
   save() { if (this.demo || this.title || this.coop?.visiting) return; if (this.guest) { this.saveAfter = true; return; } saveLocal(this.state); this.lastSave = performance.now(); }   // Build 291: not while a guest's things are swapped in: once they are back
   exportSave() { return serialize(this.state); }
@@ -652,6 +654,7 @@ export class Game {
       M.stallsToday(this.state).forEach((d, i) => near({ x: d.x, y: d.y, w: 2, h: 2 }, () => this.ui.openMerchant('deco' + i)));   // Build 135: every stall sells
       near({ ...MARKET.store, w: 1, h: 1 }, () => this.ui.openChest(this.state.market.store));
       if (barrowHere(this.state)) { const b = this.state.barrow; near({ x: b.x, y: b.y, w: 1, h: 1 }, () => this.ui.openChest(b.slots)); }   // Build 331: the barrow you brought
+      if (S.hcartHere(this.state)) { const H = this.state.hcart; near({ x: H.x - 0.8, y: H.y - 0.8, w: 1.6, h: 0.8 }, () => this.ui.openChest(H.slots)); }   // Build 805
       if (best) best.open(); return;
     }
     const t = this.eTarget(); if (t) t.open();
@@ -661,6 +664,7 @@ export class Game {
     const s = this.state, out = [['seedrack', { ...S.objectPos(s, 'seedrack'), w: 1, h: 1 }, () => this.ui.openSeedRack()], ['crate', s.truck ? { x: -99, y: -99, w: 0, h: 0 } : BUILDINGS.crate, () => s.parcels?.length ? this.interact({ kind: 'crate', near: BUILDINGS.crate }) : this.ui.openCrate()], ['sign', BUILDINGS.sign, () => s.truck && s.parcels?.length ? this.interact({ kind: 'crate', near: BUILDINGS.sign }) : this.openSign()], ['chest', BUILDINGS.chest, () => this.ui.openChest()]];
     for (const { x, y, t } of S.chestTiles(s)) out.push(['fchest', { x, y, w: 1, h: 1 }, () => this.ui.openChest(t.obj), x, y]);
     if (barrowHere(s)) out.push(['barrow', { x: s.barrow.x, y: s.barrow.y, w: 1, h: 1 }, () => this.ui.openChest(s.barrow.slots)]);
+    if (S.hcartHere(s) && !s.hcart.held) out.push(['hcart', { x: s.hcart.x - 0.8, y: s.hcart.y - 0.8, w: 1.6, h: 0.8 }, () => this.ui.openChest(s.hcart.slots)]);   // Build 805
     if (s.forklift?.mounted) out.push(['forklift', { x: s.player.x - 0.5, y: s.player.y - 0.5, w: 1, h: 1 }, () => { const r = S.mountForklift(s); if (r.float) this.sound.play('drop'); }]);
     const BP = S.objectPos(s, 'bench'); if (BP && s.carrying !== 'bench') out.push(['bench', { ...BP, w: 1, h: 1 }, () => this.ui.openBench()]);
     const CP = S.objectPos(s, 'compost'); if (CP && s.carrying !== 'compost') out.push(['compost', { ...CP, w: 1, h: 1 }, () => this.ui.openCompost()]);
@@ -852,6 +856,7 @@ export class Game {
     for (const CP of S.placedBins(s)) { const cp = CP.cp;   // Build 195: every bin
       out.push({ kind: 'compost', x: CP.x, y: CP.y, unit: cp, extra: !CP.main, near: { x: CP.x, y: CP.y, w: 1, h: 1 }, rect: [CP.x * 16, (CP.y + 1) * 16 - 20 + 1, 16, 19], label: (cp.ready ? (it && it.kind !== 'fert' ? 'Compost ready: empty hands to take it' : 'Take the compost') : cp.running ? 'Rotting down, ready by morning' : S.compostable(s, it) ? (S.compostCount(s, cp) >= S.compostCap(s) ? 'The bin is full' : 'Drop it in') : 'Compost bin') + '  (E: open, hold: pick up)' }); }
     if (forkHere(s)) out.push(this.forkHit(s));
+    if (S.hcartHere(s)) out.push(this.hcartHit(s, it));   // Build 805
     if (barrowHere(s)) out.push(this.barrowHit(s, it));
     const Ch = B.chest; out.push({ kind: 'chest', near: Ch, rect: [Ch.x * 16 - 1, (Ch.y + 1) * 16 - 15, 18, 15], label: it && it.kind !== 'tool' ? `Put away  (E: open)` : 'Chest  (E: open)' });
     for (const { x, y, t } of S.chestTiles(s)) out.push({ kind: 'fchest', x, y, near: { x, y, w: 1, h: 1 }, rect: [x * 16 - 1, (y + 1) * 16 - 15, 18, 15], label: (it && it.kind !== 'tool' ? 'Put away' : t.obj.label?.text ? `Field chest "${t.obj.label.text}"` : 'Field chest') + '  (E: open, hold: pick up)' });
@@ -971,6 +976,7 @@ export class Game {
   interact(o) {
     const s = this.state, it = this.hotbarItem(), { tx, ty } = this.mouse;
     { const me = this.guest ? this.guest.slot : 0, F = s.forklift, B = s.barrow, taken = v => v && (v.busy || (v.by != null && v.by !== me));   // Build 287: one forklift and one barrow: whoever has it, has it
+      if (o.kind === 'hcart' && s.riding && taken(s.hcart)) { this.ui.toast(`${this.coop?.nameOf(s.hcart.busy ? 0 : s.hcart.by) || 'Someone'} has it just now`); return true; }   // Build 805
       if ((o.kind === 'forklift' && taken(F)) || (o.kind === 'barrow' && !(it && it.kind !== 'tool') && taken(B))) { this.ui.toast(`${this.coop?.nameOf(F?.busy || B?.busy ? 0 : (o.kind === 'forklift' ? F : B).by) || 'Someone'} has it just now`); return true; } }
     if (o.near && !this.near(o.near, o.kind === 'roadsign' ? (s.truck ? 4.6 : 3.2) : 1.8)) { this.ui.toast(o.kind === 'courseGate' ? 'Walk up to the door at the bottom of the front and in: the race is watched from the stand inside' : 'Walk closer'); return true; }   /* Build 545: the course says where */   // the market sign is tall: in reach from the bay too
     switch (o.kind) {
@@ -1102,6 +1108,11 @@ export class Game {
       case 'lhorse': { const r = S.mountLoose(s, o.k); if (r.msg) this.ui.toastRes(r); if (r.ok) { this.addFloat(r.float, s.player.x, s.player.y - 1.2, '#f6c453'); this.sound.play('pickup'); this.save(); } return true; }   // Build 703: back on a horse left on the farm
       case 'phorse': { const r = S.mountParked(s, o.k); if (r.msg) this.ui.toastRes(r); if (r.ok) { this.addFloat(r.float, s.player.x, s.player.y - 1.2, '#f6c453'); this.sound.play('pickup'); this.save(); } return true; }   // Build 666: back on a horse left in the square
       case 'forklift': { const r = S.mountForklift(s); if (r.msg) this.ui.toastRes(r); if (r.float) { this.addFloat(r.float, s.player.x, s.player.y - 1.4, '#ffffff'); this.sound.play(r.float === 'On' ? 'switch' : 'drop'); this.save(); } return true; }
+      case 'hcart': {   // Build 805: tip the barrow in, hitch it or let go, load it, or look in it
+        if (s.barrow?.held) { const c = S.canTip(s); if (!c.ok) { if (c.msg) this.ui.toast(c.msg, 'warn'); return true; } const H = s.hcart, p = s.player; this.startAction('tip', Math.floor(H.x), Math.floor(H.y - 0.4), TIP.secs); this.action.dur = TIP.secs; p.dir = H.x < p.x ? 'left' : 'right'; placeBarrow(s.barrow, p); return true; }
+        if (s.riding || s.hcart.held) { const r = S.hitchHcart(s); if (r.msg) this.ui.toastRes(r); if (r.ok) { this.addFloat(r.float, s.player.x, s.player.y - 1.9, '#ffffff'); this.sound.play(s.hcart.held ? 'pickup' : 'drop'); this.save(); } return true; }
+        if (it && it.kind !== 'tool') { const r = S.putInHcart(s, this.selected); if (r.msg) this.ui.toastRes(r); if (r.float) { this.addFloat(r.float, s.hcart.x, s.hcart.y - 1.9, '#f6c453'); this.sound.play('drop'); this.save(); } return true; }
+        this.ui.openChest(s.hcart.slots); return true; }
       case 'barrow': { if (it && it.kind !== 'tool') { const r = S.putInBarrow(s, this.selected); if (r.msg) this.ui.toastRes(r); if (r.float) { this.addFloat(r.float, s.barrow.x + 0.5, s.barrow.y - 0.2, '#f6c453'); this.sound.play('drop'); this.save(); } return true; } const r = S.grabBarrow(s); if (r.msg) this.ui.toastRes(r); if (r.float) { this.addFloat(r.float, s.barrow.x + 0.5, s.barrow.y - 0.2, '#ffffff'); this.sound.play('pickup'); } return true; }
       case 'board': { this.ui.openCrate(); return true; }   // Build 759: the contracts are gone; the board says what goes tonight
       case 'van': { if (it && (S.dcrateTakes(it) || it.kind === 'tub' || it.dish)) { this.ui.toast('The van takes crates, not loose food: fill a delivery crate on the kitchen floor or on the van\'s gravel, then carry it here', 'warn'); return true; }   /* Build 639: a word, not silence. Cillian */ if (s.forklift?.mounted && s.forklift.crates.length) { const r = S.forkLoadVan(s); if (r.msg) this.ui.toastRes(r); if (r.float) { this.addFloat(r.float, o.x + 0.5, o.y - 0.8, '#f6c453'); this.sound.play('stake'); this.save(); } return true; } this.ui.openVan(); return true; }   // Build 275
@@ -1159,6 +1170,7 @@ export class Game {
     if (a.type === 'ale') { const r = S.eat(s, a.slot); if (r.msg) this.ui.toastRes(r); if (r.float) this.addFloat(r.float, s.player.x, s.player.y - 1.6, '#f6c453'); this.ui.updateHud(); return; }   // Build 545
     if (a.type === 'eat') { const r = S.eat(s, a.slot); if (r.msg) this.ui.toastRes(r); if (r.float) this.addFloat(r.float, s.player.x, s.player.y - 1.6, '#f6c453'); return; }
     if (a.type === 'dry') { const r = S.putOnSeedRack(s, a.slot, -1, S.rackAt(s, tileAt(s.world, a.x, a.y)) || s.seedRack); if (r.msg) this.ui.toastRes(r); if (r.float) this.addFloat(r.float, a.x + 0.5, a.y - 0.2, '#f6c453'); return; }
+    if (a.type === 'tip') { const r = S.tipBarrow(s); if (r.msg) this.ui.toastRes(r); if (r.float) { this.addFloat(r.float, s.hcart.x, s.hcart.y - 1.9, '#f6c453'); this.sound.play('drop'); this.save(); } return; }   // Build 805
     if (a.type === 'drop') { const into = a.into || 'crate', r = into === 'dcrate' ? (a.from === 'barrow' ? S.putInDcrate(s, S.barrowFoodSlot(s), a.x, a.y, 1, s.barrow.slots) : S.putInDcrate(s, a.slot, a.x, a.y, 1)) : S.putInCrate(s, a.slot, 1); if (r.msg) this.ui.toastRes(r); if (r.float) this.addFloat(r.float, a.x + 0.5, a.y - 0.2, '#f6c453'); if (r.full) { this.ui.toast(`The crate is full. The ${s.truck ? 'truck' : 'cart'} comes tonight.`); this.sound.play('crateFull'); } else if (r.ok && this.mouseHeld) this.dropAgain = into; return; }
     if (a.type === 'compost') { const r = S.addToCompost(s, a.slot, 1, S.binAt(s, tileAt(s.world, a.x, a.y)) || s.compost); if (r.msg) this.ui.toastRes(r); if (r.float) this.addFloat(r.float, a.x + 0.5, a.y - 0.2, '#f6c453'); if (r.full) this.ui.toast(`The bin is full. It rots down while you sleep.`); else if (r.ok && this.mouseHeld) this.dropAgain = 'compost'; return; }
     if (a.type === 'tend') { const r = S.tendCrop(s, a.x, a.y); if (r.msg) this.ui.toastRes(r); if (r.float) { this.addFloat(r.float, a.x + 0.5, a.y - 0.2, '#9be07a'); this.fx('tend', { x: a.x, y: a.y, need: r.need }); this.save(); } return; }   // Build 322
@@ -1598,6 +1610,7 @@ export class Game {
     const unwear = wear(s, C.own); keepS.player = s.player; s.player = C.player;   // Build 350: their pockets, needs and can (all of what is in it, how clean too)
     if (F?.mounted) s.forklift = { ...F, mounted: false, busy: true }; else if (F && F.by === C.slot) F.mounted = true;   // Build 287: the host's wheels out of reach; the guest's own, theirs
     if (B?.held) s.barrow = { ...B, held: false, busy: true }; else if (B && B.by === C.slot) B.held = true;
+    const HC = s.hcart; if (HC?.held) s.hcart = { ...HC, held: false, busy: true }; else if (HC && HC.by === C.slot) HC.held = true;   // Build 805
     const cel = CZ.ensureCellar(s), cel0 = {}; for (const k of CZ.OWN_TABLES) { cel0[k] = cel[k]; if (C.own.cellar?.[k] != null) cel[k] = C.own.cellar[k]; else delete cel[k]; }   // Build 291: their own games at the tables
     Object.assign(mk, C.place || { at: false, room: 'square', farmPos: null });   // Build 289: where they are, on the real market (its shoppers and stall are everyone's)
     const ui = this.ui, snd = this.sound, guest0 = this.guest; if (!this.guest && !snd?.guestProxy) { this.coop.realUI = ui; this.coop.realSound = snd; } this.ui = C.ui; this.sound = C.sound; this.guest = C; s.actor = C.name || 'a friend'; s.actorSlot = C.slot;   // Build 470: who is doing it, for whose parcel is whose
@@ -1606,6 +1619,7 @@ export class Game {
       this.ui = ui; this.sound = snd; this.guest = guest0 || null; if (!this.guest) { delete s.actor; delete s.actorSlot; } else { s.actor = this.guest.name || 'a friend'; s.actorSlot = this.guest.slot; }   /* Build 738: one inside another gives the outer back */
       if (s.forklift !== F) s.forklift = F; else if (F) { if (F.mounted) { F.by = C.slot; F.mounted = false; } else if (F.by === C.slot) F.by = null; }   // got on, or got off
       if (s.barrow !== B) s.barrow = B; else if (B) { if (B.held) { B.by = C.slot; B.held = false; } else if (B.by === C.slot) B.by = null; }
+      if (s.hcart !== HC && HC) s.hcart = HC; else if (HC) { if (HC.held) { HC.by = C.slot; HC.held = false; } else if (HC.by === C.slot) HC.by = null; }   // Build 805
       C.place = { at: mk.at, room: mk.room, farmPos: mk.farmPos }; Object.assign(mk, place0);
       C.own.cellar = {}; for (const k of CZ.OWN_TABLES) { if (cel[k] != null) C.own.cellar[k] = cel[k]; if (cel0[k] != null) cel[k] = cel0[k]; else delete cel[k]; }
       C.player = s.player; s.player = keepS.player; unwear();
@@ -1673,7 +1687,7 @@ export class Game {
       if ((dx || dy)) { const w = this.tipsyA * (0.35 + 0.3 * Math.min(6, tp)), ox = dx; dx += -dy * w; dy += ox * w; }
       if (tp >= D.stumbleAt && (dx || dy) && Math.random() < dt * D.stumble * (tp - D.stumbleAt + 1) && !(this.hicStop > performance.now())) { const Q = CONFIG.food.quirks; this.hicStop = performance.now() + Q.hicStop * 1000; this.hicKick = (Math.random() < 0.5 ? -1 : 1) * Q.hicKick; } } else this.tipsyA = 0; }
     this.jolt = Math.max(0, (this.jolt || 0) - dt);
-    const V = this.coop?.visiting, F0 = this.state.forklift, B0 = this.state.barrow, fork = V ? !!F0 && F0.by === this.coop.slot : !!F0?.mounted, barrowOn = V ? !!B0 && B0.by === this.coop.slot : !!B0?.held, wheels = fork || barrowOn;   // Build 281/287: a guest drives only what they drive, never the host's wheels
+    const V = this.coop?.visiting, F0 = this.state.forklift, B0 = this.state.barrow, fork = V ? !!F0 && F0.by === this.coop.slot : !!F0?.mounted, barrowOn = V ? !!B0 && B0.by === this.coop.slot : !!B0?.held, H0 = this.state.hcart, cartOn = !!H0 && (V ? H0.by === this.coop.slot : !!H0.held) && !!this.state.riding, wheels = fork || barrowOn || cartOn;   // Build 281/287: a guest drives only what they drive, never the host's wheels
     if (p.sit === 'bed') { if (!dx && !dy) return; p.sit = null; p.y += 0.8; this.coop?.wakeVote(); }   // Build 286: a guest gets up off the porch step
     if (CR.isSeated(p)) { if (!dx && !dy) return; CR.standUp(this.state); if (this.ui.openPanel?.key === 'stand') this.ui.closePanel(); }   // Build 484: any move gets you up out of the stand
     if (!dx && !dy && !hic) { this.walkT = 0; this.rollV = 0; return; }
@@ -1681,12 +1695,13 @@ export class Game {
     if (dx || dy) p.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
     if (fork) this.state.forklift.face = p.dir;   // Build 94: the forklift faces the way you drive, up and down too
     // Build 87: wheels take a moment to get going, the forklift longer than the barrow; feet don't
-    this.rollV = wheels ? Math.min(1, (this.rollV || 0) + dt / (fork ? 0.5 : 0.3)) : 1;
-    const wf = this.state.riding ? 1 : S.walkFactor(this.state), sp = (0.3 + 0.7 * this.rollV) * CONFIG.player.speed * dt * S.carryFactor(this.state) * (barrowOn ? CONFIG.barrow.speed : 1) * (fork ? CONFIG.forklift.speed * this.forkLoad() : this.state.riding ? CONFIG.horses.rideSpeed : 1) * wf * (this.action?.type === 'eat' ? CONFIG.actions.eatWalk : 1);   // Build 287: a guest's own energy and pockets   // Build 638: a mouthful slows you. Cillian
+    this.rollV = wheels ? Math.min(1, (this.rollV || 0) + dt / (fork || cartOn ? 0.5 : 0.3)) : 1;
+    const wf = this.state.riding ? 1 : S.walkFactor(this.state), sp = (0.3 + 0.7 * this.rollV) * CONFIG.player.speed * dt * S.carryFactor(this.state) * (barrowOn ? CONFIG.barrow.speed : 1) * (fork ? CONFIG.forklift.speed * this.forkLoad() : this.state.riding ? CONFIG.horses.rideSpeed * (cartOn ? CONFIG.hcart.speed : 1) : 1) * wf * (this.action?.type === 'eat' ? CONFIG.actions.eatWalk : 1);   // Build 287: a guest's own energy and pockets   // Build 638: a mouthful slows you. Cillian
     const w = this.state.world, rad = 0.3;
     const body = f => (x, y) => f(x - 0.32, y - 0.12) && f(x + 0.32, y - 0.12) && f(x - 0.32, y + 0.1) && f(x + 0.32, y + 0.1);   // Build 142: a body's width, so you can't half-walk into a stall
     const blk = (px, py) => isBlockedAt(w, px, py) || ['fence', 'rack', 'whdesk', 'cshelf'].includes(tileAt(w, Math.floor(px), Math.floor(py))?.obj?.kind);   // Build 336: a fence stops you, a gate lets you by (Build 397: and the warehouse's racks and desk)
-    const free = CR.inCourse(this.state) ? body(CR.courseWalkable) : CR.inConcourse(this.state) ? body(CR.concWalkable) : BU.inButcher(this.state) ? body(BU.butcherWalkable) : FMK.inFishMarket(this.state) ? body(FMK.fishMarketWalkable) : HL.inHall(this.state) ? body(HL.hallWalkable) : CZ.inCellar(this.state) ? body(CZ.walkableHere(this.state)) : this.state.market?.at ? body(M.walkable) : (x, y) => !blk(x - rad, y - rad) && !blk(x + rad, y - rad) && !blk(x - rad, y + rad) && !blk(x + rad, y + rad);
+    const wide = cartOn && !this.state.market?.at && S.hcartFits(w, p.x, p.y, p.dir);   // Build 805: the cart wants room; begun where it has none (a tight turn), she walks out as she would alone
+    const free = wide ? (x, y) => S.hcartFits(w, x, y, p.dir) : CR.inCourse(this.state) ? body(CR.courseWalkable) : CR.inConcourse(this.state) ? body(CR.concWalkable) : BU.inButcher(this.state) ? body(BU.butcherWalkable) : FMK.inFishMarket(this.state) ? body(FMK.fishMarketWalkable) : HL.inHall(this.state) ? body(HL.hallWalkable) : CZ.inCellar(this.state) ? body(CZ.walkableHere(this.state)) : this.state.market?.at ? body(M.walkable) : (x, y) => !blk(x - rad, y - rad) && !blk(x + rad, y - rad) && !blk(x - rad, y + rad) && !blk(x + rad, y + rad);
     if (hic) { const kx = this.hicKick * dt / CONFIG.food.quirks.hicStop; if (free(p.x + kx, p.y)) p.x += kx; this.walkT = 0; this.rollV = 0; return; }   // Build 507: the jolt, as far as the ground allows
     const x0 = p.x, y0 = p.y;
     const stuck = !free(p.x, p.y);   // Build 150: somewhere you shouldn't be (an old save, a squeeze): you can always walk out of it
@@ -1717,6 +1732,7 @@ export class Game {
     if (wheels && this.rollV > 0.5 && Math.hypot(p.x - x0, p.y - y0) < sp * 0.15) {   // ran into something: a thud, a jolt, start again
       this.rollV = 0; if (!this.jolt) { this.jolt = 0.18; this.sound.play('drop'); }
     }
+    if (cartOn) { S.placeHcart(H0, p); this.cartDist = (this.cartDist || 0) + Math.hypot(p.x - x0, p.y - y0); if (this.cartDist >= 0.22) { this.cartDist = 0; const f = H0.face, end = f === 'up' || f === 'down'; for (const k of [-1, 1]) this.prints.push({ x: H0.x + (end ? k * 12 / 16 : 0), y: H0.y - (end ? 0 : k === 1 ? 0 : 5 / 16), t: 0, wheel: end ? 'v' : 'h' }); if (this.prints.length > 128) this.prints.splice(0, 2); } }   // Build 805
     if (fork) { this.state.forklift.x = p.x - 0.5; this.state.forklift.y = p.y - 0.5; }   // the forklift is under you
     if (barrowOn) {   // Build 92: in your hands, the way you face; Build 93: its wheel leaves a track
       const b = this.state.barrow; placeBarrow(b, p); this.trackDist = (this.trackDist || 0) + Math.hypot(p.x - x0, p.y - y0);
@@ -1911,7 +1927,7 @@ export class Game {
     if (this.trip?.moved && this.trip.t >= 2.95) this.trip.settle = (this.realDt || 0) < 0.05 ? (this.trip.settle || 0) + 1 : 0;   // Build 187: smooth frames under the dark, counted
     if (this.trip?.moved && !this.trip.warm && this.state.market?.at && this.trip.t < 2.95) { this.trip.warm = true; try { this.renderMarket(now); } catch {} }   // Build 174: the square drawn once under the road, so its sprites are made before it fades in
     if (this.trip?.walk && !this.inWatch) { const T0 = this.trip, mid = T0.t >= 0.35 && T0.t < T0.walk - 0.45; if (mid && this.spectate != null) return this.renderWatch(now); if (mid) return this.drawWalk(now); }   // Build 289: the co-op walk, or a look at the farm
-    if (this.trip && !this.trip.walk && this.trip.t >= 0.35 && this.trip.t < 2.95) {   /* 788: the walk alone; it covered the first seconds of a look at the farm */ const wx = S.weatherToday(this.state); drawIntro(this.ctx, this.vw, this.vh, 0, this.state.player.name, { key: 'walk', d: 2.6, lt: this.trip.t - 0.35, home: this.trip.dest === 'farm', barrow: this.myBarrowLook(), rain: !!this.state.rainToday || !!wx?.storm, storm: !!wx?.storm, snow: !!wx?.snow, winter: S.seasonIndex(this.state) === 3, hour: S.hourOf(this.state), season: S.lookSeason(S.seasonLook(this.state)), heat: !!wx?.heat, frost: !!wx?.frost, blizzard: wx?.closed === 'blizzard', horse: this.state.riding?.h ? { look: this.state.riding.h.look || 0 } : null }); return; }   // Build 126: on the road (694: on horseback)
+    if (this.trip && !this.trip.walk && this.trip.t >= 0.35 && this.trip.t < 2.95) {   /* 788: the walk alone; it covered the first seconds of a look at the farm */ const wx = S.weatherToday(this.state); drawIntro(this.ctx, this.vw, this.vh, 0, this.state.player.name, { key: 'walk', d: 2.6, lt: this.trip.t - 0.35, home: this.trip.dest === 'farm', barrow: this.myBarrowLook(), cart: this.myCartLook(), rain: !!this.state.rainToday || !!wx?.storm, storm: !!wx?.storm, snow: !!wx?.snow, winter: S.seasonIndex(this.state) === 3, hour: S.hourOf(this.state), season: S.lookSeason(S.seasonLook(this.state)), heat: !!wx?.heat, frost: !!wx?.frost, blizzard: wx?.closed === 'blizzard', horse: this.state.riding?.h ? { look: this.state.riding.h.look || 0 } : null }); return; }   // Build 126: on the road (694: on horseback)
     if (this.intro) { const cap = drawIntro(this.ctx, this.vw, this.vh, this.intro.t, this.state.player.name, null, this.coop?.visiting ? this.coop.look : null, this.crewLooks(), this.intro.seed); if (cap !== this.intro.cap) { this.intro.cap = cap; this.ui.caption(cap); } return; }   // Build 123
     if (this.title) { drawTitleScene(this.ctx, this.vw, this.vh, now, this.title.hasSave ? S.seasonIndex(this.state) : 0, this.state.species); return; }   // Build 119: the title's own scene
     if (this.state.market?.at) return this.renderMarket(now);
@@ -2211,7 +2227,7 @@ export class Game {
     } });
     for (const { x, y, bench: b, main } of S.allBenches(s)) if (!main || s.carrying !== 'bench') drawables.push({ y: y + 1, draw: () => { const u = CONFIG.scale, st = b.running ? 2 : b.a || b.b ? 1 : 0, r = b.result || b.result2, sp = r && s.species[r.species]; ctx.drawImage(benchSprite(st, Math.floor(now / 350) % 2), x * T - cx, (y + 1) * T - cy - 28 * u, T, 28 * u); if (sp) ctx.drawImage(plantIcon(sp.genome), x * T - cx + 3 * u, (y + 1) * T - cy - 24 * u, 10 * u, 8 * u); } });   // Build 762
     for (const CP of bins) { const lv = S.compostLevel(s, CP.cp); drawables.push({ y: CP.y + 1, draw: () => ctx.drawImage(compostSprite(lv), CP.x * T - cx, (CP.y + 1) * T - cy - 20 * CONFIG.scale, T, 20 * CONFIG.scale) }); }
-    this.pushBarrow(ctx, s, cx, cy, drawables);
+    this.pushBarrow(ctx, s, cx, cy, drawables); this.pushHcart(ctx, s, cx, cy, drawables);
     this.pushForklift(ctx, s, cx, cy, drawables);   // Build 474: the parked forklift, here or at the market
     { const Ch = BUILDINGS.chest, u = CONFIG.scale, open = this.ui.openPanel?.key === 'chest' && this.ui.chestOpen === s.chest; drawables.push({ y: Ch.y + 1, draw: () => { ctx.drawImage(chestSprite(open), Ch.x * T - cx - u, (Ch.y + 1) * T - cy - 15 * u, 18 * u, 16 * u); if (!open) this.drawSign(s.chest, Ch.x * T - cx, (Ch.y + 1) * T - cy - 15 * u); } }); }
     const Cr = BUILDINGS.crate, crateLevel = S.crateCount(s) >= s.crate.capacity ? 2 : S.crateCount(s) > 0 ? 1 : 0;
@@ -2572,6 +2588,7 @@ export class Game {
   // the bar over what a farmer is working on (Build 318: anyone's, from their pose): over the tile for work on one, over the
   // farmer for filling the can, a drink or a bite
   drawActBar(ctx, a, fx, fy, cx, cy) {
+    if (a.type === 'tip') return;   // Build 805: the barrow going over shows how far along it is
     const u = CONFIG.scale, tile = !['fill', 'drink', 'eat', 'sip', 'ale'].includes(a.type) && a.x != null, f = Math.max(0, Math.min(1, a.t / (a.dur || 1)));   /* Build 638: the bottle and the ale over you, not two tiles down. Cillian */
     const bw = tile ? T - 16 : 48, bx = tile ? a.x * T - cx + 8 : Math.round(fx * T) - cx - 24, by = tile ? a.y * T - cy - 10 : Math.round(fy * T) - cy - PLAYER_H * u + 3 * u - 14;
     ctx.fillStyle = '#3b2314'; ctx.fillRect(bx - 2, by - 2, bw + 4, 10); ctx.fillStyle = '#f5e6c3'; ctx.fillRect(bx, by, bw, 6);
@@ -2642,7 +2659,7 @@ export class Game {
   drawAs(ctx, s, P, cx, cy, now) {
     const keep = { action: this.action, forkAnim: this.forkAnim, jolt: this.jolt, moving: this.moving, selected: this.selected, state: this.state }, look0 = playerLook();
     const F = s.forklift, B = s.barrow, hs = { ...s, inventory: { slots: [P.held || null] }, carrying: P.carrying || null, carriedCrate: P.cc || null, riding: P.ride ? { h: P.ride } : null, carriedThing: P.ct || null, carriedChest: P.ch || null, effects: P.fx || {}, player: P,
-      forklift: P.fork ? { ...F, mounted: true } : F?.mounted ? { ...F, mounted: false } : F, barrow: P.bar ? { ...B, held: true } : B?.held ? { ...B, held: false } : B };
+      forklift: P.fork ? { ...F, mounted: true } : F?.mounted ? { ...F, mounted: false } : F, barrow: P.bar ? { ...B, held: true } : B?.held ? { ...B, held: false } : B, hcart: s.hcart && !!s.hcart.held !== !!P.crt ? { ...s.hcart, held: !!P.crt } : s.hcart };
     const u = CONFIG.scale, frame = P.moving ? Math.floor((P.walkT || 0) * 7) % 4 : 0, px = Math.round(P.x * T - T / 2) - cx, py = Math.round(P.y * T) - cy - PLAYER_H * u + 3 * u;
     const E = P.emoLocal ? this.emoteOf(null, now) : this.emoteOf(P, now);   // Build 310: their emote, or yours as a guest
     try { setPlayerLook(P.look || 0); this.action = P.act ? { ...liveAct(P.act), slot: 0 } : null; this.forkAnim = null; this.jolt = 0; this.moving = !!P.moving; this.selected = 0; this.state = hs; this.drawPlayerBody(ctx, hs, P, px, py, cx, cy, now, frame, E); }
@@ -2670,11 +2687,12 @@ export class Game {
     {
       const bodyE = E && EMOTE_BY[E.id]?.body && E.id !== 'wave' && !s.forklift?.mounted && !s.carrying && !s.barrow?.held && !p.sit ? E : null;   // Build 310: an emote that moves the whole figure
       if (bodyE) { this.drawEmoteBody(ctx, p, px, py, cx, cy, now, bodyE); return; }
-      if (!p.sit) footShadow(ctx, Math.round(p.x * T) - cx, Math.round(p.y * T) - cy + 3 * CONFIG.scale, CONFIG.scale);
+      const tilt = this.action?.type === 'tip' ? tipTilt(Math.min(1, this.action.t / this.action.dur)) : 0, stepIn = (p.dir === 'left' ? -1 : 1) * TIP_STEP[tilt] * CONFIG.scale; px += stepIn;   // Build 805: stepping in as the barrow goes over
+      if (!p.sit) footShadow(ctx, Math.round(p.x * T) - cx + stepIn, Math.round(p.y * T) - cy + 3 * CONFIG.scale, CONFIG.scale);
       const heldNow = this.action ? this.actionItem() : this.hotbarItem(), act = this.action?.type;
       const sipF = act === 'sip' || act === 'ale' ? this.action.t / this.action.dur : 0;   // Build 153: a sip: lift, tip back and gulp, lower
       const hoeAct = act === 'hoe' || act === 'clear' || act === 'drain' || act === 'wither' || act === 'pull' || act === 'flatten', toolPhase = hoeAct ? Math.floor(this.action.t / (this.action.dur / 3) * 2) % 2 : Math.floor(now / 120) % 2;   // Build 572: the body goes with the tool
-      const pose0 = s.barrow?.held ? 'push' : s.carrying ? 'carry' : act === 'sip' || act === 'ale' ? (sipF > 0.2 && sipF < 0.82 ? 'drink' : 'hold') : act === 'drink' || act === 'eat' ? 'drink' : act === 'plant' || act === 'tend' ? 'plant' : hoeAct ? `hoe${toolPhase}` : act === 'water' ? `water${toolPhase}` : (!this.action && heldNow && heldNow.kind !== 'tool' ? 'hold' : 'idle');
+      const pose0 = tilt ? (tilt > 1 ? 'tip2' : 'tip1') : s.barrow?.held ? 'push' : s.carrying ? 'carry' : act === 'sip' || act === 'ale' ? (sipF > 0.2 && sipF < 0.82 ? 'drink' : 'hold') : act === 'drink' || act === 'eat' ? 'drink' : act === 'plant' || act === 'tend' ? 'plant' : hoeAct ? `hoe${toolPhase}` : act === 'water' ? `water${toolPhase}` : (!this.action && heldNow && heldNow.kind !== 'tool' ? 'hold' : 'idle');
       const doze = E?.id === 'sleepy' && !s.forklift?.mounted, pose = E?.id === 'wave' && pose0 === 'idle' ? (Math.floor((now - E.at) / 200) % 2 ? 'wave2' : 'wave') : doze && pose0 === 'idle' ? 'doze' : pose0;   // Build 310: a wave, the hand rocking; Build 338: sleepy shuts the eyes
       const spr0 = playerSprite(s.forklift?.mounted ? s.forklift.face || p.dir : p.dir, frame, pose), u0 = CONFIG.scale, sick = S.fx(s, 'queasy') > 0, spr = sick ? queasySprite(spr0) : spr0;   // Build 270: queasy, a green tinge
       if (sick && this.moving) px += Math.round(Math.sin(now / 140)) * u0;   // and a wobble as you walk
@@ -2682,6 +2700,7 @@ export class Game {
         const h = s.riding.h, endOn = p.dir === 'up' ? 'back' : p.dir === 'down' ? 'front' : null, img = horseSprite(h.look || 0, endOn ? (this.moving ? Math.floor(now / 160) % 2 : 0) : this.moving ? S.HORSE_WALK_FRAMES[Math.floor(now / 160) % 4] : 0, endOn || 'mare'), hx = px + T / 2, hy = py + PLAYER_H * u0 + 1 * u0, iw = img.width, ih = img.height;   // Build 528: end-on going up or down
         ctx.save(); if (p.dir === 'left') { ctx.translate(Math.round(hx), 0); ctx.scale(-1, 1); ctx.drawImage(img, -(iw / 2) * u0, hy - (ih - 1) * u0, iw * u0, ih * u0); } else ctx.drawImage(img, Math.round(hx - (iw / 2) * u0), hy - (ih - 1) * u0, iw * u0, ih * u0); ctx.restore();   // Build 503: her own size
         this.rideOver = endOn ? () => ctx.drawImage(img, 0, 0, iw, 10, Math.round(hx - (iw / 2) * u0), hy - (ih - 1) * u0, iw * u0, 10 * u0) : null;   // Build 528: end-on, her head and neck are in front of the rider's lap: drawn again over the farmer
+        if (s.hcart?.held) { const tk = cartTack(endOn === 'back' ? 'up' : endOn ? 'down' : 'side'), x0 = Math.round(hx), draw = () => drawFacing(ctx, tk.c, x0 - (p.dir === 'left' ? tk.c.width - tk.ax : tk.ax) * u0, hy - tk.feet * u0, tk.c.width * u0, tk.c.height * u0, p.dir === 'left'), over = this.rideOver; if (endOn === 'front') this.rideOver = () => { over?.(); draw(); }; else draw(); }   // Build 805: the shafts and straps on her
         py -= (endOn ? 10 : 12) * u0;   /* Build 510: the back a row higher (527: a pixel lower in the saddle, Cillian; 528: end-on, on her back) */
       }
       if (s.forklift?.mounted) {   // on the forklift: the truck under you, the crates stacked on the forks, you sat up on it
@@ -2948,7 +2967,8 @@ export class Game {
   // Build 289: the co-op walk to or from the market: the road for the whole hour (the grocer's van goes by, birds lift off),
   // with what you can do on the way along the bottom: the map, the plan, the settings, and a look at the farm
   myBarrowLook() { const B = this.state.barrow, mine = this.coop?.visiting ? !!B && B.by === this.coop.slot : !!B?.held; return mine ? { full: B.slots.slots.some(Boolean) } : null; }   // Build 331: pushed along the road
-  walkLook(lt, d, home) { const wx = S.weatherToday(this.state); return { key: 'walk', d, lt, home, barrow: this.myBarrowLook(), rain: !!this.state.rainToday || !!wx?.storm, storm: !!wx?.storm, snow: !!wx?.snow, winter: S.seasonIndex(this.state) === 3, hour: S.hourOf(this.state), season: S.lookSeason(S.seasonLook(this.state)), heat: !!wx?.heat, frost: !!wx?.frost, blizzard: wx?.closed === 'blizzard', long: true, horse: this.state.riding?.h ? { look: this.state.riding.h.look || 0 } : null }; }   /* Build 694: on horseback on the road too */
+  myCartLook() { const H = this.state.hcart; return H && (this.coop?.visiting ? H.by === this.coop.slot : H.held) ? { level: S.hcartLevel(H) } : null; }   // Build 805
+  walkLook(lt, d, home) { const wx = S.weatherToday(this.state); return { key: 'walk', d, lt, home, barrow: this.myBarrowLook(), cart: this.myCartLook(), rain: !!this.state.rainToday || !!wx?.storm, storm: !!wx?.storm, snow: !!wx?.snow, winter: S.seasonIndex(this.state) === 3, hour: S.hourOf(this.state), season: S.lookSeason(S.seasonLook(this.state)), heat: !!wx?.heat, frost: !!wx?.frost, blizzard: wx?.closed === 'blizzard', long: true, horse: this.state.riding?.h ? { look: this.state.riding.h.look || 0 } : null }; }   /* Build 694: on horseback on the road too */
   // Build 690: the day's wind, 0 still to 1 a gale: a storm blows hard; otherwise each day has its own breeze (rain adds to it),
   // swelling and easing in slow gusts
   wind(now) { const s = this.state, wx = S.weatherToday(s), d = S.dayOf(s), h = ((d * 2654435761) >>> 0) % 100, base = wx?.storm ? 0.95 : 0.12 + h / 100 * 0.42 + (s.rainToday ? 0.15 : 0); return Math.max(0, Math.min(1, base * (0.78 + 0.22 * Math.sin(now / 1900) + 0.08 * Math.sin(now / 530)))); }
@@ -2956,7 +2976,7 @@ export class Game {
     const T0 = this.trip, ctx = this.ctx, k = T0.t / (T0.walk || 1), home = T0.dest === 'farm';
     // Build 338: friends on the road too: one going your way walks beside you, ahead or behind by how far apart you set off; one
     // coming the other way meets you and passes when your two walks add up to the whole road
-    const others = (this.coop?.others() || []).filter(P => P.road).map(P => ({ look: P.look, ride: P.ride ? (P.ride.look || 0) : null, home: P.road.home, barrow: P.bar ? { full: !!this.state.barrow?.slots?.slots.some(Boolean) } : null, dx: P.road.home === home ? (P.road.k - k) * 900 : (1 - k - P.road.k) * 1400 })).filter(o => Math.abs(o.dx) < 400);
+    const others = (this.coop?.others() || []).filter(P => P.road).map(P => ({ look: P.look, ride: P.ride ? (P.ride.look || 0) : null, home: P.road.home, barrow: P.bar ? { full: !!this.state.barrow?.slots?.slots.some(Boolean) } : null, cart: P.crt && this.state.hcart ? { level: S.hcartLevel(this.state.hcart) } : null, dx: P.road.home === home ? (P.road.k - k) * 900 : (1 - k - P.road.k) * 1400 })).filter(o => Math.abs(o.dx) < 400);
     drawIntro(ctx, this.vw, this.vh, 0, this.state.player.name, { ...this.walkLook(T0.t - 0.35, T0.walk - 0.8, home), others }, this.coop?.visiting ? this.coop.look : null);
     const left = Math.max(0, Math.ceil(T0.walk - T0.t)), canWatch = this.coop?.watchList().length, txt = `${left}s to ${T0.dest === 'farm' ? 'the farm' : 'the market'} · M map · P plan${canWatch ? ' · Tab: look at the farm' : ''}`;
     const sc = 2, tw = textWidth(txt, sc), x = Math.round((this.vw - tw) / 2), y = this.vh - 7 * sc - 18; ctx.fillStyle = 'rgba(28,20,14,0.72)'; ctx.fillRect(x - 8, y - 6, tw + 16, 5 * sc + 12); drawText(ctx, txt, x, y, '#f5e6c3', sc, null);
@@ -3301,6 +3321,7 @@ export class Game {
     if (this.coop?.visiting) { const no = this.doorNo(dir); if (no) { const now = performance.now(); if (!(this.shutToast > now - 2500)) { this.shutToast = now; this.ui.toast(no, 'warn'); } return; } }   /* Build 750: a guest is turned away before the walk, not after it in the dark (Cillian: the cellar and the fish market) */
     if (this.coop?.visiting) { const p = this.state.player; this.ui.hideHover(); this.ui.closePanel(); p.sit = null; this.keys.clear(); this.stairs = { t: 0, dir, phase: 'in', from: { x: p.x, y: p.y }, start: { x: p.x, y: p.y }, to: this.stairsDoor(dir), done: false, remote: true }; this.sound.play('move'); return; }   // Build 289: the host takes a guest through the door   // Build 343: the guest walks into it on their own screen first; the host is asked in the dark
     if (this.state.carrying && !(this.state.carrying === 'birds' && /^butcher/.test(dir)) && !(this.state.carrying === 'thing' && S.isCask(this.state.carriedThing) && /^cave/.test(dir)) && !(this.state.carrying === 'thing' && this.state.carriedThing?.kind === 'tub' && /^fish/.test(dir))) { this.ui.toast(/^fish/.test(dir) ? 'Only a tub of fish comes in: put that down first' : 'Put down what you carry first'); return; }   /* 729: a tub of fish into the fish market */   /* 657: a cask goes up and down the cave's steps in your arms */
+    if (this.state.hcart?.held && !this.state.market?.at) S.unhitchHcart(this.state, this.state.riding?.h);   // Build 805: no cart down the steps
     if (this.state.barrow?.held && this.state.market?.at) { this.state.barrow.held = false; this.state.barrow.doorDrop = true; }   // Build 331: the barrow waits in the square (708: the door took it, so it still comes home with you)
     if (this.state.forklift?.mounted && this.state.market?.at) { const F = this.state.forklift, p = this.state.player; F.mounted = false; F.x = p.x - 0.5; F.y = p.y - 0.5; }   // Build 474: so does the forklift
     if (this.state.riding && this.state.market?.at) { const s0 = this.state, r = S.dismountHorse(s0); if (r.ok) this.addFloat(r.float, s0.player.x, s0.player.y - 1.2, '#f6c453'); }   // Build 666: and a horse: she waits by the door
@@ -3380,6 +3401,8 @@ export class Game {
   }
   // Build 664: the forklift's click target, at the farm and at the market square (the square had none: no way on or off there, and it stayed behind)
   forkHit(s) { const F = s.forklift; if (F.mounted) return { kind: 'forklift', x: Math.round(F.x), y: Math.round(F.y), near: { x: s.player.x - 0.5, y: s.player.y - 0.5, w: 1, h: 1 }, rect: [Math.round(F.x * 16), Math.round(F.y * 16) - 4, 16, 20], label: s.market?.at ? 'Get off' : 'Get off  (E)' }; return { kind: 'forklift', x: Math.round(F.x), y: Math.round(F.y), near: { x: F.x, y: F.y, w: 1, h: 1 }, rect: [Math.round(F.x * 16), Math.round(F.y * 16) - 4, 16, 20], label: F.crates.length ? `Forklift · ${F.crates.length} on the forks. Get on` : F.thing?.kind === 'cattle' ? `Forklift · ${F.thing.bs?.length || 0} cattle on the forks. Get on` : 'Get on the forklift' }; }
+  // Build 805: the horse cart: its box and wheel, as it stands
+  hcartHit(s, it) { const H = s.hcart, side = H.face !== 'up' && H.face !== 'down'; return { kind: 'hcart', x: Math.floor(H.x), y: Math.floor(H.y - 0.1), near: { x: H.x - 0.9, y: H.y - 0.8, w: 1.8, h: 0.8 }, rect: [Math.round(H.x * 16) - (side ? 14 : 13), Math.round(H.y * 16) - 28, side ? 29 : 27, 29], label: H.held ? 'Let go of the cart' : s.barrow?.held ? 'Tip the barrow in' : s.riding ? 'Hitch the cart' : it && it.kind !== 'tool' ? 'Put it in the cart' : 'Horse cart  (E: open)' }; }
   barrowHit(s, it) { const b = s.barrow, bx = Math.round(b.x), by = Math.round(b.y); return { kind: 'barrow', x: bx, y: by, near: { x: b.x, y: b.y, w: 1, h: 1 }, rect: [Math.round((b.dx ?? b.x) * 16), Math.round((b.dy ?? b.y + 1 - 14 / 16) * 16), b.face === 'up' || b.face === 'down' ? 16 : 20, b.face === 'up' ? 26 : 14], label: b.held ? (it && it.kind !== 'tool' ? 'Put it in the barrow' : 'Let go of the barrow  (E: open)') : it && it.kind !== 'tool' ? 'Put it in the barrow' : 'Take the handles  (E: open)' }; }
   marketInteractables() {
     const s = this.state, it = this.hotbarItem(), out = [];
@@ -3393,6 +3416,7 @@ export class Game {
     { const Cd = MARKET.course.door; out.push({ kind: 'courseGate', near: { x: Cd.x - 0.6, y: Cd.y - 0.5, w: 1.2, h: 1.5 }, rect: [Math.round((Cd.x - 1.1) * 16), Math.round(Cd.y * 16) - 30, 36, 30], label: 'The racecourse: walk in  (the stand, the tote, the entries)' }); }   // Build 479 (509: says what is inside)
     { const Fd = MARKET.fishmkt; out.push({ kind: 'fishDoor', near: { x: Fd.door.x - 0.7, y: Fd.door.y - 0.5, w: 1.4, h: 1.5 }, rect: [Math.round((Fd.door.x - 0.95) * 16), Math.round((Fd.y + Fd.h) * 16 - 36), 30, 34], label: 'The fish market  (walk in)' }); }   // Build 729
     { const Bd = MARKET.butcher; out.push({ kind: 'butcherDoor', near: { x: Bd.door.x - 0.5, y: Bd.door.y - 0.5, w: 1, h: 1.5 }, rect: [Math.round((Bd.door.x - 0.6) * 16), Math.round((Bd.y + Bd.h) * 16 - 40), 20, 38], label: "The butcher's  (walk in)" }); }
+    if (S.hcartHere(s)) out.push(this.hcartHit(s, it));   // Build 805
     if (barrowHere(s)) out.push(this.barrowHit(s, it));   // Build 331
     if (forkHere(s)) out.push(this.forkHit(s));   // Build 664
     for (const [k, p] of (s.market.parked || []).entries()) out.push({ kind: 'phorse', k, x: Math.round(p.x), y: Math.round(p.y), near: { x: p.x - 0.5, y: p.y - 0.5, w: 1, h: 1 }, rect: [Math.round((p.x - 1) * 16), Math.round(p.y * 16) - 28, 32, 30], label: `${S.horseRef(s, p.h)} waits here. Get on` });   // Build 666
@@ -3505,9 +3529,28 @@ export class Game {
     if (F.thing.kind !== 'cattle') { const im = itemSprite({ kind: F.thing.kind, level: F.thing.level || 0, qty: 1 }, s.species); if (im) ctx.drawImage(im, x, y, w, h); return; }   // Build 619: a thing with no picture draws nothing, never a crash
     const bs = F.thing.bs || [], kind = 'cattle'; for (let k = bs.length - 1; k >= 0; k--) ctx.drawImage(itemSprite({ kind, level: bs[k].look || 0, qty: 1 }, s.species), x + k * 2 * u, y - k * 3 * u, w, h);   // Build 477: horses too
   }
+  // Build 805: the horse cart where it stands, or behind the horse pulling it (a friend's where their figure is this frame);
+  // while a barrow is tipped into it, the crops go across in an arc and its heap comes up under them
+  pushHcart(ctx, s, cx, cy, drawables) {
+    const P = s.hcart && !this.title && this.coop?.others().find(q => q.crt && q.place !== 'road'), me = !P && s.hcart && (this.coop?.visiting ? s.hcart.by === this.coop.slot : s.hcart.held); if (!P && !S.hcartHere(s)) return;
+    const H = P ? { ...s.hcart } : s.hcart, who = P || (me ? s.player : null); if (who) S.placeHcart(H, who);
+    const u = CONFIG.scale, view = H.face === 'up' || H.face === 'down' ? H.face : 'side', flip = H.face === 'left', X = Math.round(H.x * T) - cx, Y = Math.round(H.y * T) - cy, tip = this.tipNow(s);
+    let level = S.hcartLevel(H); if (tip && tip.f > 0.5) level = Math.max(level, Math.min(3, 1 + Math.floor((S.hcartUsed(H) + s.barrow.slots.slots.filter(Boolean).length - 1) / 4)));
+    const turn = view === 'side' ? ((Math.floor(H.x * 16 / 3) * (flip ? -1 : 1)) % 4 + 4) % 4 : 0, C = hcartSprite(view, level, turn, !!who);
+    drawables.push({ y: who ? who.y + (H.face === 'up' ? 0.002 : -0.002) : H.y, draw: () => drawFacing(ctx, C.c, X - (flip ? C.c.width - C.ax : C.ax) * u, Y - C.gy * u, C.c.width * u, C.c.height * u, flip) });
+    if (tip && s.barrow) { const [a, b] = TIP.pour, B = tip.b, left = B.face === 'left', items = B.slots.slots.filter(Boolean), sx = (B.dx * 16 + (left ? 1 : 19)) * u - cx, sy = (B.dy * 16 + 4) * u - cy, ex = X, ey = Y - 24 * u, N = 14;
+      drawables.push({ y: 1e6, draw: () => { for (let i = 0; i < N; i++) { const t0 = a + (b - a) * 0.62 * i / (N - 1), k = (tip.f - t0) / ((b - a) * 0.38); if (k <= 0 || k >= 1) continue; const src = itemSprite(items[i % items.length], s.species); if (!src) continue; const im = cropBit(midColour(src)); const x = sx + (ex + ((i * 5) % 11 - 5) * u - sx) * k, y = sy + (ey - sy) * k - Math.sin(Math.PI * k) * 15 * u; ctx.drawImage(im, Math.round((x + cx) / u) * u - cx - 3 * u, Math.round((y + cy) / u) * u - cy - 3 * u, im.width * u, im.height * u); } } }); }
+  }
+  // the barrow being tipped, if one is: how far along (0 to 1) and the barrow as it is drawn
+  tipNow(s) {
+    if (!s.barrow || this.title) return null; const B = s.barrow, V = this.coop?.visiting, P = this.coop?.others().find(q => q.bar && q.place !== 'road'), mine = V ? B.by === this.coop.slot : B.held;
+    const a = P ? liveAct(P.act) : mine ? (V ? liveAct(this.coop.selfNow?.act) : this.action) : null; if (a?.type !== 'tip') return null;
+    const b = { ...B }; placeBarrow(b, P ? { x: P.x, y: P.y, dir: P.dir === 'left' ? 'left' : 'right' } : { x: s.player.x, y: s.player.y, dir: a.x + 0.5 < s.player.x ? 'left' : 'right' }); return { f: Math.min(1, a.t / a.dur), b };
+  }
   pushBarrow(ctx, s, cx, cy, drawables) {
     // Build 789 (Cillian: a friend's barrow lagged behind them): theirs goes where their figure is this frame, not where the last copy of the farm had it
     const P = s.barrow && !this.title && this.coop?.others().find(q => q.bar && q.place !== 'road'); if (!P && !barrowHere(s)) return;
+    { const tp = this.tipNow(s); if (tp) { const u = CONFIG.scale, B = tp.b, left = B.face === 'left', C = barrowTip(tipTilt(tp.f), tp.f < 0.6 && B.slots.slots.some(Boolean)), wx = Math.round((B.dx * 16 + (left ? 4 : 16)) * u) - cx, wy = Math.round((B.dy * 16 + 13) * u) - cy; drawables.push({ y: (P || s.player).y + 0.001, draw: () => drawFacing(ctx, C.c, wx - (left ? C.c.width - C.ax : C.ax) * u, wy - C.gy * u, C.c.width * u, C.c.height * u, left) }); return; } }   // Build 805: going over on its wheel
     if (!P && s.barrow.held && s.barrow.dx == null) placeBarrow(s.barrow, s.player);   // just arrived with it: in your hands, the way you face
       const b = P && !this.coop.visiting ? { ...s.barrow } : s.barrow; if (P) placeBarrow(b, P);
       const u = CONFIG.scale, full = b.slots.slots.some(Boolean), face = b.face || 'right', side = face === 'left' || face === 'right', view = side ? 'side' : face;
@@ -3770,7 +3813,7 @@ export class Game {
       } });
     }
     this.pushPrints(ctx, cx, cy, drawables);
-    this.pushBarrow(ctx, s, cx, cy, drawables);   // Build 331: brought along
+    this.pushHcart(ctx, s, cx, cy, drawables); this.pushBarrow(ctx, s, cx, cy, drawables);   // Build 331: brought along
     this.pushForklift(ctx, s, cx, cy, drawables);   // Build 474: and the forklift
     this.pushParkedHorses(ctx, s, cx, cy, drawables);   // Build 666: a horse left in the square
     const { p, px, py } = this.pushPlayer(ctx, s, cx, cy, now, drawables);

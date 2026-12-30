@@ -32,6 +32,7 @@ import { newBarn, cowNight, barnTiles, milkIn, cowsOut, cowPos, grazeOf, cowWord
 export * from './cows.js';   // Build 360
 import { newStable, horseNight, looseHome, stableTiles, STABLE_TILES, stableAnchor, stableFits, setStableParts, clearStableParts, isStablePart, horseWord, horsesOut, horsePos, paddockOf } from './horses.js';
 export * from './horses.js';   // Build 477
+export * from './hcart.js';   // Build 805
 export * from './races.js';   // Build 480: the races, so a guest's bet goes through as a move
 import { raceNight, meetingOn, meeting, standings, makeOffer, refreshStables } from './races.js';   // Build 486: the meeting runs itself at nightfall (495: and the paper reports on racing)
 export { buyAle, sellCask } from './course.js';   // Build 485: the snack stall, as a move (499: a mug of ale, as an item; 652: the bar buys casks)
@@ -284,6 +285,7 @@ export function fitPockets(state, inv = state.inventory) {
 export const carriedCount = state => state.inventory.slots.reduce((n, it) => n + (it && it.kind !== 'tool' ? it.qty : 0), 0);
 export const isHeavy = state => carriedCount(state) >= CONFIG.player.heavyAt;
 // Build 751: the road's pace on foot with a load: heavy pockets, something in your arms, the barrow; never under 0.6 (a horse is its own pace)
+export const roadMinutes = state => state.riding ? Math.round(CONFIG.horses.rideMinutes / (state.hcart?.held ? CONFIG.hcart.speed : 1)) : CONFIG.market.travelMinutes / roadPace(state);   // Build 805: the road in minutes, as you go
 export const roadPace = state => state.riding ? 1 : Math.max(0.6, (isHeavy(state) ? CONFIG.player.heavySpeed : 1) * carryFactor(state) * (state.barrow?.held ? CONFIG.barrow.speed : 1));
 export const walkFactor = state => { const N = CONFIG.needs; const weak = (state.hunger ?? 100) < N.weakBelow || (state.thirst ?? 100) < N.weakBelow; return (weak ? N.weakSpeed : 1) * (isTired(state) ? N.tiredSpeed : 1) * (isHeavy(state) ? CONFIG.player.heavySpeed : 1) * walkMul(state); };
 export const actionFactor = state => (isTired(state) ? CONFIG.needs.tiredActionSlow : 1) * ((state.thirst ?? 100) < CONFIG.needs.weakBelow ? CONFIG.needs.thirstySlow : 1) * actMul(state);   // Build 371: thirsty, slower hands too
@@ -307,7 +309,7 @@ function dropContracts(state) {
   for (const t of T) { if (t.obj?.kind === 'pallet') { home(t.obj.items); t.obj = null; state.beltRev = (state.beltRev || 0) + 1; }
     for (const o of [t.obj, ...(t.stack || [])]) if (o?.ways) for (const w of Object.values(o.ways)) if (w?.types?.includes('contract')) w.types = w.types.filter(k => k !== 'contract'); }
   if (state.carriedThing?.kind === 'pallet') { home(state.carriedThing.items); state.carriedThing = null; if (state.carrying === 'thing') state.carrying = null; }
-  for (const inv of [state.inventory, state.chest, state.barrow?.slots, ...T.map(t => t.obj)]) if (Array.isArray(inv?.slots)) inv.slots.forEach((it, i) => { if (it?.kind === 'pallet') inv.slots[i] = null; });
+  for (const inv of [state.inventory, state.chest, state.barrow?.slots, state.hcart?.slots, ...T.map(t => t.obj)]) if (Array.isArray(inv?.slots)) inv.slots.forEach((it, i) => { if (it?.kind === 'pallet') inv.slots[i] = null; });
   if (state.market?.farms) delete state.market.farms.jobs;
   delete state.contracts; if (back) state.money = r2((state.money || 0) + back); return r2(back);
 }
@@ -344,7 +346,7 @@ export function migrate(state) {
   if ((state.build || 0) < 440) { const H = {}; for (const g of Object.values(WILD_BASES)) if (g.habit) H[makeSpecies(g).id] = g.habit; for (const sp of Object.values(state.species || {})) if (H[sp.id] && !(sp.genome?.habit > 0)) sp.genome.habit = H[sp.id]; }   // Build 440: the wild barley, oats, rice and spinach a farm already has get their look
   if ((state.build || 0) < 427 && (state.lifetime || 0) >= CONFIG.kitchen.oldGate) state.kitchenEarly = true;   // Build 427: the kitchen opens at $30K now; a farm it had already shown itself to keeps it
   if (state.shop?.open) retireBins(state);   // Build 426: no bulk bins with the online shop
-  if (state.forklift) delete state.forklift.by; if (state.barrow) delete state.barrow.by;
+  if (state.forklift) delete state.forklift.by; if (state.barrow) delete state.barrow.by; { const H = state.hcart; if (H) { delete H.by; delete H.busy; delete H.going; if (H.held && !state.riding) H.held = false; } }   /* 805 */
   for (const v of [state.barrow, state.forklift]) if (v) delete v.going;   // Build 787: a farm saved on the road opens where it set off, so nothing is on the road (Cillian: the barrow was never seen again)
     // Build 287: a co-op friend's turn on the wheels ends with the game they were in
   { let back = 0, cans = 0;   // Build 383: the fuel tank is gone: each one bought back, its fuel poured into cans in the porch chest
@@ -562,7 +564,7 @@ export function endDrive(state, result = {}, together = false) {
 }
 export function travel(state, dest) {
   const chk = M.depart(state, dest); if (!chk.ok) return chk;
-  const events = advance(state, (state.riding ? CONFIG.horses.rideMinutes : CONFIG.market.travelMinutes / roadPace(state)) / gameMinutesPerRealSecond());   // Build 666: a trot is quicker than the walk (751: a load slower)
+  const events = advance(state, roadMinutes(state) / gameMinutesPerRealSecond());   // Build 666: a trot is quicker than the walk (751: a load slower)
   if (!events.some(e => e.type === 'sleep')) M.arrive(state, dest);
   return { ok: true, msg: '', events };
 }
@@ -935,6 +937,7 @@ export function parkTruck(state, b = 0) {
   const inSpot = (x, y) => x >= T.x - 0.3 && x < T.x + T.w + 0.3 && y >= T.y - 0.3 && y < T.y + T.h + 0.3;   // nobody left standing where it parks
   if (state.player && inSpot(state.player.x, state.player.y)) state.player.y = T.y + T.h + 0.6;
   for (const v of [state.forklift, state.barrow]) if (v && !v.mounted && !v.held && inSpot(v.x + 0.5, v.y + 0.5)) { v.y = T.y + T.h + 0.1; v.dx = v.dy = undefined; }
+  { const H = state.hcart; if (H && !H.held && inSpot(H.x, H.y)) H.y = T.y + T.h + 0.9; }   // Build 805
   const bd = tileAt(state.world, BUILDINGS.board.x, BUILDINGS.board.y); if (bd && bd.t === 'grass') { bd.t = 'board'; bd.tilled = false; bd.crop = null; bd.obj = null; }   // and the board goes up
   const cr = tileAt(state.world, BUILDINGS.crate.x, BUILDINGS.crate.y); if (cr && cr.t === 'crate') { cr.t = 'grass'; state.crate.items = []; }   // the porch crate is gone: the truck takes crates from the bay
 }

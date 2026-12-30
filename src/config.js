@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 804,
+  build: 805,
   emoteMs: 2200,   // Build 310: how long an emote's bubble stays over the head                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 56, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks. Build 613 (Cillian: more land, not cheaper land): 8 rows more to the south, two rows of plots (CHUNK_RANGE in world.js); an older save gets the rows put in above the cave's (migrate)
@@ -501,7 +501,7 @@ export const CONFIG = {
     heavyAt: 40, heavySpeed: 0.75 },                                           // this many crops in your pockets and you walk slower
   inventory: { slots: 5, hotbar: 5, stack: 99, cropStack: [24], fertStack: 10 },   // pockets hold few crops (Build 85): a basket raises the stack; seeds are light and stack to 99; chests and counters stack to 99
   basket: { prices: [60], slots: [0, 3] },    // Build 742 (Cillian: too good, five feels better): no longer sold; `prices` is what a bought one is paid back. Build 605 (Cillian): one basket, 5 pockets to 8. Build 212: more pocket slots (kinds of thing at once), not bigger stacks
-  barrow: { price: 120, slots: 6, stack: 48, speed: 0.75 },
+  barrow: { price: 120, slots: 6, stack: 48, speed: 0.75 }, hcart: { price: 4000, slots: 12, stack: 48, speed: 0.75 },   /* Build 805: the horse cart, its speed a share of the horse's alone */
   // Build 644: Christmas things, a look and a laugh: the presents stand on your grass; snowballs come twenty to a pack and fly `range` tiles
   // Build 650: brewing (the plan of 21 Dec). The tun takes `holds` malt and `water` pours from the can and mashes `per` or more into wort
   // over `mins` with power; the copper boils the wort with up to `hops` hops: under `pale` minutes pale, under `amber` amber, past it
