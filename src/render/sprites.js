@@ -1120,9 +1120,30 @@ export function xmasOverlay(kind, w = 16, h = 16) {
     else if (kind.startsWith('truck')) { const A = truckArt(+kind.slice(5) || 0), [cx, , ct] = A.cab, { bot } = truckLines(A); xmasWreath(P, cx + 7, ct + Math.round((bot - ct) * 0.42) + 8, 3); }   // Build 627: a wreath on the cab door of every truck, as on the van
   });
 }
+// Build 806 (Cillian: a leg that never moved, the head jerking): the horse going along, eight pictures to the stride. Her body is
+// the standing one's; each leg is drawn from its own beat: a share of the stride on the ground going back under her, then
+// lifted, bent and swung forward. A walk is four even beats, a trot the two diagonal pairs, a gallop the hind legs then the
+// fore. nh nf fh ff: when the near and far, hind and fore legs come down; bob: she rises a pixel, all four in the air
+const GAITS = { walk: { ground: 0.62, reach: 3, lift: 2, nh: 0, nf: 0.25, fh: 0.5, ff: 0.75, bob: [0, 0, 0, 0, 0, 0, 0, 0] },
+  trot: { ground: 0.45, reach: 4, lift: 4, nh: 0, ff: 0, fh: 0.5, nf: 0.5, bob: [0, 0, 0, 1, 0, 0, 0, 1] },
+  gallop: { ground: 0.32, reach: 6, lift: 4, nh: 0, fh: 0.14, nf: 0.42, ff: 0.56, bob: [0, 0, 0, 0, 0, 1, 1, 1] } };
+export const horseBob = (gait, f) => GAITS[gait]?.bob[f % 8] || 0;
+export function horseGait(gait, f) {
+  const G = GAITS[gait], up = G.bob[f], W = 36, H = 26, M = HORSE_MAP[0], g = Array.from({ length: H }, () => Array(W).fill('.')), put = (x, y, c) => { if (x >= 0 && y >= 0 && x < W && y < H) g[y][x] = c; };
+  const leg = (key, hip, near) => {
+    const fore = key[1] === 'f', p = (f / 8 + 1 - G[key]) % 1, down = p < G.ground, k = down ? p / G.ground : (p - G.ground) / (1 - G.ground), fx = hip + (down ? G.reach - 2 * G.reach * k : -G.reach + 2 * G.reach * k), lift = down ? 0 : Math.sin(Math.PI * k) * G.lift;
+    const fy = 23 - Math.round(lift), top = 13 - up, ky = 18 - up * 0.5 - lift * 0.35, bend = lift * 0.7, kx = (hip + fx) / 2 + (fore ? bend + 0.3 : -bend * 0.8 - 0.6), cells = new Map();   // the knee bends forward, the hock back
+    for (let y = top; y <= fy; y++) { const x = Math.round(y <= ky ? hip + (kx - hip) * (y - top) / (ky - top) : kx + (fx - kx) * (y - ky) / (fy - ky)), w = near && y < top + 4 ? 3 : 2; for (let j = 0; j < w; j++) cells.set(`${x + j - (w === 3 && !fore ? 1 : 0)},${y}`, y >= fy - 1 ? 'k' : near && j < w - 1 ? 'w' : 's'); }
+    for (const q of cells.keys()) { const [x, y] = q.split(',').map(Number); for (const [a, b] of [[1, 0], [-1, 0], [0, 1]]) if (!cells.has(`${x + a},${y + b}`) && y + b > 15 - up) put(x + a, y + b, 'o'); }
+    for (const [q, c] of cells) { const [x, y] = q.split(',').map(Number); put(x, y, c); }
+  };
+  leg('fh', 10, false); leg('ff', 19, false);
+  for (let y = 0; y < 22; y++) for (let x = 0; x < W; x++) { const c = y === 15 && x >= 4 ? (x < 25 ? 'o' : '.') : y > 15 && x > 4 ? '.' : M[y][x]; if (c !== '.') put(x, y - up, c); }
+  leg('nh', 7, true); leg('nf', 21, true); return g.map(r => r.join(''));
+}
 const horseSwish = m => m.map((row, y) => y >= 15 && y <= 21 ? '.' + row.slice(0, 4) + row.slice(5) : row);   // Build 691: the tail's lower half swung in a pixel
 export function horseSprite(look = 0, frame = 0, kind = 'mare') {
-  const foal = kind === 'foal', endOn = kind === 'back' || kind === 'front', map = foal ? FOAL_MAP[frame % 2] : kind === 'back' ? HORSE_BACK_MAP[frame % 2] : kind === 'front' ? HORSE_FRONT_MAP[frame % 2] : frame === 4 ? horseSwish(HORSE_MAP[0]) : HORSE_MAP[frame % 4], [w, h] = HORSE_SIZE[foal ? 'foal' : endOn ? kind : 'mare'];
+  const foal = kind === 'foal', endOn = kind === 'back' || kind === 'front', map = foal ? FOAL_MAP[frame % 2] : kind === 'back' ? HORSE_BACK_MAP[frame % 2] : kind === 'front' ? HORSE_FRONT_MAP[frame % 2] : GAITS[kind] ? horseGait(kind, frame % 8) : frame === 4 ? horseSwish(HORSE_MAP[0]) : HORSE_MAP[frame % 4], [w, h] = HORSE_SIZE[foal ? 'foal' : endOn ? kind : 'mare'];
   return sprite(`horse${kind}${look}:${frame}`, w, h, P => { if (foal) P.rect(2, 17, 15, 2, 'rgba(30,20,10,0.22)'); else if (endOn) P.rect(1, 24, 12, 2, 'rgba(30,20,10,0.22)'); else P.rect(3, 24, 28, 2, 'rgba(30,20,10,0.22)'); grid(P, map, { ...HORSE_PAL[look % HORSE_LOOKS], e: '#151012', n: '#6a4a40' }); });   // Build 503: redrawn, two tiles wide
 }
 // Build 490: the horse from above (32×14, facing right), for the race's top-down track: the long body, the neck and head

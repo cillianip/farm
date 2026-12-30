@@ -6097,7 +6097,7 @@ await test('Build 695: ageing by kind, the stages, the stage on the card and the
 await test('Build 694: on horseback on the road cut, friends riding too, the crew in the cab', async () => {
   const fs = await import('node:fs'), gm = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8'), it = fs.readFileSync(new URL('../src/render/intro.js', import.meta.url), 'utf8'), co = fs.readFileSync(new URL('../src/coop.js', import.meta.url), 'utf8'), rd = fs.readFileSync(new URL('../src/render/road.js', import.meta.url), 'utf8');
   assert.equal((gm.match(/horse: this\.state\.riding\?\.h \? \{ look: this\.state\.riding\.h\.look \|\| 0 \} : null/g) || []).length, 2, 'both walks know the horse');
-  for (const k of ["const mount = (look, x, feet, left, f) =>", "S.horse ? (S.home ? 'RIDING HOME...' : 'RIDING TO THE MARKET...')", 'horseSprite } from \'./sprites.js\';']) assert.ok(it.includes(k), k);
+  for (const k of ["const mount = (look, x, feet, left, f) =>", "S.horse ? (S.home ? 'RIDING HOME...' : 'RIDING TO THE MARKET...')", 'horseSprite, horseBob } from \'./sprites.js\';']) assert.ok(it.includes(k), k);
   assert.ok(gm.includes('ride: P.ride ? (P.ride.look || 0) : null') && gm.includes('crew: D.crew || 1') && gm.includes("crew: m.crew || 1 }"), 'friends ride, crew carried');
   assert.equal((co.match(/crew: this\.runSlots\(\)\.length/g) || []).length, 2, 'crew sent both ways');
   assert.ok(rd.includes('export function mineTop(kind, load, slots, crew = 1) {') && rd.includes('opts.slots || 6, opts.crew || 1)'), 'hats in the cab');
@@ -6907,7 +6907,7 @@ await test('Build 600: the animals pulled from the opening, maps and all', async
   const fs = await import('node:fs'), it = fs.readFileSync(new URL('../src/render/intro.js', import.meta.url), 'utf8'), sp = fs.readFileSync(new URL('../src/render/sprites.js', import.meta.url), 'utf8');
   for (const k of ['deerSprite', 'hareSprite', 'foxSprite', 'const rush =', 'rush(0, false)', 'rush(1, true)', 'chance(9) < 0.5']) assert.ok(!it.includes(k), `${k} gone from the opening`);
   for (const k of ['const DEER', 'const HARE', 'const FOX', 'export function deerSprite', 'export function hareSprite', 'export function foxSprite']) assert.ok(!sp.includes(k), `${k} gone from the sprites`);
-  assert.ok(it.includes("birdSprite, horseSprite } from './sprites.js';") && it.includes('the deer and the rushing hare and fox are pulled'), 'the import trimmed, the note left');
+  assert.ok(it.includes("birdSprite, horseSprite, horseBob } from './sprites.js';") && it.includes('the deer and the rushing hare and fox are pulled'), 'the import trimmed, the note left');
 });
 await test('Build 596: the forest in depth; the deer a deer', async () => {
   const fs = await import('node:fs'), it = fs.readFileSync(new URL('../src/render/intro.js', import.meta.url), 'utf8');
@@ -6960,7 +6960,7 @@ await test('Build 587: small chances in the opening, seeded once per new farm', 
 });
 await test('Build 586: real birds, no face at the window', async () => {
   const fs = await import('node:fs'), it = fs.readFileSync(new URL('../src/render/intro.js', import.meta.url), 'utf8');
-  assert.ok(it.includes("birdSprite, horseSprite } from './sprites.js';") /* 600, 694 */ && it.includes('Build 586: real birds') && !it.includes('wx = bxx + winX(1) + 12'), 'birds from sprites.js, the window empty');
+  assert.ok(it.includes("birdSprite, horseSprite, horseBob } from './sprites.js';") /* 600, 694 */ && it.includes('Build 586: real birds') && !it.includes('wx = bxx + winX(1) + 12'), 'birds from sprites.js, the window empty');
 });
 await test('Build 585: the bus\'s wheel arches; the figures in the windows down to the sill', async () => {
   const fs = await import('node:fs'), it = fs.readFileSync(new URL('../src/render/intro.js', import.meta.url), 'utf8');
@@ -7156,7 +7156,7 @@ await test('Build 555: the curd is stirred round the vat, each full turn a stir;
   const s = arm(newFarm(7)), W = s.world, tile = (x, y) => W.tiles[y * W.w + x], vx = X + 2, vy = Y + 2; tile(vx, vy).obj = { kind: 'cheesevat', milk: [{ species: Object.keys(s.species)[0], q: 0, qty: 6 }], salt: 1, phase: 'set', until: 0, grade: 4, cuts: 0 }; s.player.x = vx + 0.5; s.player.y = vy + 1.5;
   assert.ok(/Stir/.test(CH.vatDrain(s, vx, vy).msg), 'stir first'); const r = CH.vatCut(s, vx, vy); assert.ok(r.ok && r.float === 'Stir 1');
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), kt = fs.readFileSync(new URL('../src/render/kitchen.js', import.meta.url), 'utf8'), cv = fs.readFileSync(new URL('../src/render/cave.js', import.meta.url), 'utf8');
-  assert.ok(ui.includes('S.turnDelta(stir.a, a)') && ui.includes('Stir the curd') && !ui.includes('sweepDone'), 'stirred by turning'); assert.ok(kt.includes('paddle') && !kt.includes('TX = 154') && kt.includes('the dial on the vat'), 'a dial, no bar, a paddle');
+  assert.ok(ui.includes('S.turnDelta(q.a, a)') && ui.includes('Stir the curd') && !ui.includes('sweepDone'), 'stirred by turning'); assert.ok(kt.includes('paddle') && !kt.includes('TX = 154') && kt.includes('the dial on the vat'), 'a dial, no bar, a paddle');
   assert.ok(!cv.includes('drum(') && cv.includes("{ soft: { w: 19, h: 6 }, medium: { w: 18, h: 9 }, hard: { w: 17, h: 12 } }") /* 601: at 24 */, 'the icon is the side view');
 });
 await test('Build 553: on a shelf a wheel is its side view, not the drum', async () => {
@@ -7954,6 +7954,14 @@ await test('Build 805: the horse cart: bought, hitched, let go, hitched again; t
   B.slots.slots[1] = crop(48); B.slots.slots[2] = crop(20, 1); assert.ok(S.canTip(s).ok); let r = S.tipBarrow(s); assert.ok(r.ok); assert.equal(r.moved, 68); assert.ok(B.slots.slots[0] && !B.slots.slots[1] && !B.slots.slots[2], 'the birds stay'); assert.equal(S.hcartUsed(H), 2);
   H.slots.slots = H.slots.slots.map((_, i) => crop(i ? 48 : 40)); B.slots.slots[1] = crop(30); r = S.tipBarrow(s); assert.equal(r.moved, 8); assert.equal(B.slots.slots[1].qty, 22); assert.match(r.msg, /22 stay/); assert.match(S.canTip(s).msg, /full/); p.x += 9; assert.match(S.canTip(s).msg, /closer/); p.x -= 9;
   const w = s.world, T = (x, y) => w.tiles[y * w.w + x], X = Math.floor(at[0]), Y = Math.floor(at[1] - 0.4); assert.ok(S.hcartFits(w, X + 0.5, Y + 0.5, 'right')); T(X, Y).tilled = true; assert.ok(!S.hcartFits(w, X + 0.5, Y + 0.5, 'right'), 'no beds'); T(X, Y).tilled = false; T(X - 1, Y).obj = { kind: 'fence' }; T(X + 1, Y).obj = { kind: 'fence' }; assert.ok(!S.hcartFits(w, X + 0.5, Y + 0.5, 'up'), 'no gap one tile across');
+});
+await test('Build 806: the horse walks, trots and gallops: every leg moves, her head stays level; the road trots; the forks load the van first', async () => {
+  const fs = await import('node:fs'), src = fs.readFileSync(new URL('../src/render/sprites.js', import.meta.url), 'utf8'), a = src.indexOf('const HORSE_MAP = ['), b = src.indexOf('const GAITS = {'), e = src.indexOf('const horseSwish'), { horseGait, horseBob } = new Function(src.slice(a, src.indexOf('];', a) + 2) + src.slice(b, e).replace(/export /g, '') + 'return { horseGait, horseBob };')();
+  for (const g of ['walk', 'trot', 'gallop']) { const F = [0, 1, 2, 3, 4, 5, 6, 7].map(f => horseGait(g, f)); assert.equal(new Set(F.map(m => m.slice(17).join())).size, 8, `${g}: eight different pictures`);
+    for (const m of F) { assert.equal(m.length, 26); assert.ok(m.every(r => r.length === 36)); } const eye = F.map(m => m.findIndex(r => r.includes('e'))); assert.ok(Math.max(...eye) - Math.min(...eye) <= 1, `${g}: her head level`); F.forEach((m, f) => assert.equal(eye[f], 5 - horseBob(g, f), 'the rider goes up with her')); }
+  const intro = fs.readFileSync(new URL('../src/render/intro.js', import.meta.url), 'utf8'), game = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'); assert.ok(intro.includes("horseSprite(look, gf, 'trot')"), 'the road');
+  const van = game.slice(game.indexOf("      case 'van': {"), game.indexOf("      case 'freight': {")); assert.ok(van.indexOf('forkLoadVan') > 0 && van.indexOf('forkLoadVan') < van.indexOf('not loose food'), 'the forks before what is in your hand');
+  assert.ok(!/label\(\); requestAnimationFrame\(paint\)/.test(ui), 'a panel paints as it is made: a friend is sent it at once');
 });
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);

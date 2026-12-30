@@ -4,7 +4,6 @@
 import { CONFIG } from '../config.js';
 import { playerSprite, farmerSprite, villagerSprite, horseSprite, cupSprite, PLAYER_H } from './sprites.js';
 import { drawText } from './font.js';
-import { HORSE_WALK_FRAMES } from '../horses.js';
 export const PODIUM_LEN = 15;
 export function drawPodium(ctx, vw, vh, t, c, name = 'farmer', look = null) {
   const u = CONFIG.scale * 1.25, W = Math.ceil(vw / u), H = Math.ceil(vh / u);   // Build 543: a touch closer
@@ -22,10 +21,10 @@ export function drawPodium(ctx, vw, vh, t, c, name = 'farmer', look = null) {
   const px0 = Math.round(W / 2), py = gy + 30, steps = [{ k: 2, x: px0 - 52, h: 10 }, { k: 1, x: px0, h: 16 }, { k: 3, x: px0 + 52, h: 7 }];
   for (const st of steps) { R(st.x - 14, py - st.h, 28, st.h, '#c8c0b0'); R(st.x - 14, py - st.h, 28, 1, '#ece6d8'); R(st.x - 14, py - 1, 28, 1, '#9a9284'); drawText(ctx, String(st.k), (st.x - 2) * u, (py - st.h + 3) * u, '#5a5248', u); }
   const parties = [{ st: steps[1], horse: c.look || 0, you: true, arrive: 1.0 }, c.second ? { st: steps[0], horse: c.second.look || 0, vil: 2, arrive: 2.8, silks: c.second.silks } : null, c.third ? { st: steps[2], horse: c.third.look || 0, vil: 4, arrive: 4.4, silks: c.third.silks } : null].filter(Boolean);
-  const walkF = Math.floor(t * 7) % 4, HF = HORSE_WALK_FRAMES[Math.floor(t * 6) % 4], drawn = [];
+  const walkF = Math.floor(t * 7) % 4, HF = Math.floor(t * 9) % 8, drawn = [];
   for (const P of parties) {
     const k = (t - P.arrive) / 3.2, x = ease(-70, P.st.x - 4, k), walking = k > 0 && k < 1, onStep = k >= 1, holding = P.you && t >= 8.4;
-    const hx = x - 24, hy = py - 32, fy = (onStep ? py - P.st.h : py) - PLAYER_H + 2, horseImg = horseSprite(P.horse, walking ? HF : 0, 'mare');   // the horse on the lawn behind the step; the handler climbs it
+    const hx = x - 24, hy = py - 32, fy = (onStep ? py - P.st.h : py) - PLAYER_H + 2, horseImg = horseSprite(P.horse, walking ? HF : 0, walking ? 'walk' : 'mare');   // the horse on the lawn behind the step; the handler climbs it
     drawn.push({ y: hy + 26, draw: () => img(horseImg, hx, hy) });
     const f = P.you ? fig('right', walking ? walkF : 0, holding ? 'wave' : 'idle') : villagerSprite(P.vil, 'right', walking ? walkF : 0);
     drawn.push({ y: py + 1, /* 785: always before the horse: on the top step it hid whoever held the Cup */ draw: () => { img(f, x - 8, fy); if (P.silks) R(x - 5, fy + 7, 6, 4, P.silks); if (holding) img(cupSprite(), x - 6, fy - 13 + Math.round(Math.sin(t * 3))); } });

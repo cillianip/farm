@@ -5,7 +5,7 @@
 // Everything is in world pixels (CONFIG.scale screen pixels each). drawIntro returns the line to caption, if any.
 import { CONFIG } from '../config.js';
 import { hcartSprite, cartTack } from './cart.js';   // Build 805
-import { playerSprite, farmerSprite, villagerSprite, treeSprite, barrowViewSprite, lookPalette, playerLook, birdSprite, horseSprite } from './sprites.js';   /* 600: the animals gone */   // Build 583: lookPalette, playerLook for the hands on the letter
+import { playerSprite, farmerSprite, villagerSprite, treeSprite, barrowViewSprite, lookPalette, playerLook, birdSprite, horseSprite, horseBob } from './sprites.js';   /* 600: the animals gone */   // Build 583: lookPalette, playerLook for the hands on the letter
 import { drawText, textWidth } from './font.js';
 
 export const SHOTS = [{ key: 'bus', d: 6.5 }, { key: 'road', d: 5 }, { key: 'stop', d: 8 }, { key: 'forest', d: 8 }];   // Build 588: the stop has the step-off   // Build 581: close on the farmer first, then wider each shot   // Build 125: the deed is read at the farm, not in the forest
@@ -177,7 +177,7 @@ export function drawIntro(ctx, vw, vh, t, name = 'farmer', force = null, look = 
     if (night && !S.barrow) { const g = lanternGlow(); ctx.save(); ctx.globalCompositeOperation = 'lighter'; if (tod === 'dusk') ctx.globalAlpha = 0.45; img(g, hx - g.width / 2, hy + 5 - g.height / 2 - (S.horse ? 12 : 0)); ctx.restore(); }
     // Build 694: on horseback the horse walks under the rider and the rider sits up on her, as the farm draws it
     const cartBehind = (C, x, feet, left, f, tack) => { const S1 = tack ? cartTack('side') : hcartSprite('side', C.level || 0, left ? 3 - f : f, true), cx = x + 8 + (tack ? 0 : left ? 38 : -38), gy = tack ? S1.feet : S1.gy; img(S1.c, cx - (left ? S1.c.width - S1.ax : S1.ax), feet + 1 - gy, S1.c.width, S1.c.height, left); };   // Build 805
-    const mount = (look, x, feet, left, f) => { const h = horseSprite(look, f, 'mare'); img(h, x + 8 - h.width / 2, feet + 1 - (h.height - 1), h.width, h.height, left); return 12; };
+    const mount = (look, x, feet, left, f) => { const gf = (Math.floor(lt * 13) + look * 3) % 8, h = horseSprite(look, gf, 'trot'); img(h, x + 8 - h.width / 2, feet + 1 - (h.height - 1), h.width, h.height, left); return 12 + horseBob('trot', gf); };   /* 806: a trot; one of the four pictures used to be her grazing, head down */
     for (const o of S.others || []) { const ox = fx + Math.round(S.home ? -o.dx : o.dx), of = Math.floor(lt * 7 + 2) % 4; if (ox > -34 && ox < W + 24) { if (o.cart) cartBehind(o.cart, ox, ry - 3, !!o.home, of); const up = o.ride != null ? mount(o.ride, ox, ry - 3, !!o.home, of) : 0; if (o.cart) cartBehind(o.cart, ox, ry - 3, !!o.home, of, true); img(farmerSprite(o.look ?? 0, o.home ? 'left' : 'right', o.ride != null ? 0 : of, o.barrow ? 'push' : 'idle'), ox, ry - PH - 3 - up); if (o.barrow) { const b = barrowViewSprite('side', true, !!o.barrow.full); img(b, o.home ? ox - 20 : ox + 14, ry - 18 - (of % 2 ? 0 : 1), b.width, b.height, !!o.home); } } }   /* Build 788: and the barrow a friend pushes */   // Build 338: friends on the road, a step further off
     if (S.cart && S.horse) cartBehind(S.cart, fx, ry + 2, !!S.home, frame);
     const lift = S.horse ? mount(S.horse.look, fx, ry + 2, !!S.home, frame) : 0; if (S.cart && S.horse) cartBehind(S.cart, fx, ry + 2, !!S.home, frame, true);

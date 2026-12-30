@@ -309,7 +309,7 @@ export class Coop {
     }
     for (const C of this.ctxs) { const a0 = C.g.action, p0 = C.g.press; C.g.mouse = g.guestMouse(C.wx, C.wy); g.asGuest(C, () => g.guestTick(dt)); if (C.later?.length && !C.g.action) { const L = C.later; C.later = []; for (const m of L) this.guestInput(C, m); } this.touched(C, a0 !== C.g.action || p0 !== C.g.press);
       if (C.rui?.openPanel && now - (C.panelAt || 0) > 700) { C.panelAt = now; this.panelRefresh(C); }   // Build 285: an open panel keeps up with the farm
-      else if (C.rui?.openPanel && (C.panelSoon || C.rui.stoveTimer) && now - (C.panelSentAt || 0) > 120) { C.panelSoon = false; this.sendPanel(C); } }   // Build 290: a live panel (the kitchen's) and a board being drawn on, about 8 times a second
+      else if (C.rui?.openPanel && (C.panelSoon || C.rui.stoveTimer || C.rui.openPanel.live) && now - (C.panelSentAt || 0) > 120) { C.panelSoon = false; this.sendPanel(C); } }   // Build 290: a live panel (the kitchen's) and a board being drawn on, about 8 times a second
   }
   // after a guest did something: their pockets and needs back to them if changed, and the farm to everyone soon
   touched(C, changed) {

@@ -1286,7 +1286,7 @@ export class UI {
     { const hp = /^help/.test(m.how || ''); this.guideButton(m.title, m.key); this.headButton('panel-how', m.how ? { text: hp ? '?' : 'How to make it', cls: hp ? (m.how === 'help-on' ? 'on' : '') : 'text', title: hp ? 'How this works' : 'How to make it', go: () => this.game.coop.uiEvent({ type: 'how' }) } : null); }   // Build 290: a kitchen station's how-to, for a guest too (632: in words; 751: the help box's ? as on the host; 775: and this panel's own page of Farm 101)
     const body = $('panel-body'), focus = document.activeElement, typing = focus && body.contains(focus) && /^(INPUT|TEXTAREA)$/.test(focus.tagName) && focus.type !== 'range', held = !fresh && this.slideHeld && body.contains(this.slideHeld) ? this.slideHeld : null;   /* Build 793: a slider keeps the focus once touched, so nothing the host sent showed until you clicked elsewhere */
     if (typing && !fresh) return;   // not while they type: the next copy brings it
-    const sc = body.scrollTop;
+    const sc = body.scrollTop, before = fresh ? [] : [...body.querySelectorAll('canvas[data-pic]')];
     if (fresh) { body.innerHTML = m.html; body.style.minHeight = ''; }
     else { body.querySelectorAll('.sent').forEach(e => { e.classList.remove('sent'); if (!e.classList.length) e.removeAttribute('class'); });   // Build 478: a copy sent again replaces only the rows that changed: the rest keep their pictures, their place and their size (every row rebuilt blinked its icons and made the bench jump about)
       const tmp = document.createElement('div'); tmp.innerHTML = m.html; const was = [...body.children], now = [...tmp.children];
@@ -1298,7 +1298,7 @@ export class UI {
     if (this.minePath && performance.now() - (this.mineAt || 0) < 1500) { const mine = pathFrom(body, this.minePath); if (mine && mine.tagName === 'INPUT' && mine.type === 'range') mine.value = this.mineVal; }   // Build 751: a slider you moved in the last moment and a half keeps your value: copies sent while you dragged arrive after it
     const cache = this.picCache || (this.picCache = new Map()); if (cache.size > 400) cache.clear();   // Build 290: pictures kept, so a panel sent again draws at once (no blink)
     const imgs = (m.pics || []).map(u => { let im = cache.get(u); if (!im) { im = new Image(); im.src = u; cache.set(u, im); } return im; });
-    body.querySelectorAll('canvas[data-pic]').forEach(c => { const im = imgs[+c.dataset.pic]; if (!im) return; const put = () => { if (!c.isConnected) return; const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.clearRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0); }; if (im.complete && im.naturalWidth) put(); else im.addEventListener('load', put, { once: true }); });   // Build 478: a picture still loading draws when it lands, on whichever copy is up
+    body.querySelectorAll('canvas[data-pic]').forEach((c, i) => { const im = imgs[+c.dataset.pic]; if (!im) return; const last = before[i]; if (last && last !== c && last.width === c.width && last.height === c.height && !(im.complete && im.naturalWidth)) c.getContext('2d').drawImage(last, 0, 0);   /* 806: the last picture stays till the new one lands */ const put = () => { if (!c.isConnected) return; const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.clearRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0); }; if (im.complete && im.naturalWidth) put(); else im.addEventListener('load', put, { once: true }); });   // Build 478: a picture still loading draws when it lands, on whichever copy is up
     if (!this.openPanel) this.game.sound.play(m.key === 'chest' ? 'chest' : 'ui');
     const pn = $('panel'); pn.classList.remove('hidden'); requestAnimationFrame(() => pn.classList.add('open'));
     this.openPanel = { title: m.title, key: m.key, remote: true, builder: () => {} }; this.remoteWired();
@@ -1646,7 +1646,7 @@ export class UI {
         drawCutScene(ctx, o, { aim: cut ? null : A, knife: cut ? [cut.A.cx, cut.A.top, k] : mouse ? (o.chop ? [mouse[0], mouse[1] - 14, now - dip < 110 ? 0.5 : null, true] : [A ? A.cx : mouse[0], A ? A.top : 24, null]) : null, crumbs: o.bread || o.chop ? crumbs : [], species: o.chop ? s.species[o.chop.species] : null });
         requestAnimationFrame(paint);
       };
-      label(); requestAnimationFrame(paint); c.addEventListener('mousemove', label); c.addEventListener('mouseleave', label);
+      label(); paint(performance.now()); c.addEventListener('mousemove', label); c.addEventListener('mouseleave', label);
       if (!S.onBoard(o) || (o.chop && o.chop.cuts.length < CONFIG.kitchen.chop.batch)) this.pocketGrid(body, o.chop ? `Add more · a click puts one on, shift-click as many as fit (${CONFIG.kitchen.chop.batch} at most)` : `Your bread, crops and pastry · a click puts one crop on, shift-click as many as fit (${CONFIG.kitchen.chop.batch} at most)`, it => o.chop ? it.kind === 'crop' && it.species === o.chop.species && (it.q || 0) === o.chop.q : S.boardTakes(it), (i, it, e) => move('putOnBoard', [i, e?.shiftKey ? 99 : 1], 'rackPlace'), o.chop ? 'No more of it in your pockets.' : 'No bread or crops in your pockets.');   // Build 326
     }, 'cutboard');
     this.openPanel.watch = () => JSON.stringify([!!o.bread, o.chop?.cuts.length, s.inventory.slots.map(it => it && it.kind + it.qty)]);
@@ -1854,11 +1854,12 @@ export class UI {
       const c = document.createElement('canvas'); c.width = VAT_W; c.height = VAT_H; c.className = 'kt-cut vat-cut'; body.appendChild(c); const ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = false;
       const hint = el('div', 'kt-state'); body.appendChild(hint);
       const spot = e => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) * VAT_W / r.width, (e.clientY - r.top) * VAT_H / r.height]; };
-      let mouse = null, stir = null, flash = 0; const CX = IX + IW / 2, CY = (IT + IB) / 2, angle = m => Math.atan2(m[1] - CY, m[0] - CX);
-      const stirNow = () => { const r = S.vatCut(s, x, y); if (!r.ok) { if (r.msg) this.toastRes(r); return; } g.sound.play('scoop'); flash = performance.now(); g.save(); label(); };
-      c.onmousemove = e => { mouse = spot(e); if (stir && (e.buttons & 1)) { const a = angle(mouse); stir.turn += Math.abs(S.turnDelta(stir.a, a)); stir.a = a; if (stir.turn >= 2 * Math.PI) { stirNow(); stir.turn -= 2 * Math.PI; } } };
-      c.onmouseleave = () => { mouse = null; stir = null; }; c.onmouseup = () => { stir = null; };
-      c.onmousedown = e => { mouse = spot(e); if (ph === 'cut') stir = { a: angle(mouse), turn: 0 }; else if (ph === 'warm') done(S.vatStop(s, x, y), 'switch'); };
+      if (this.vatHand?.o !== o || !this.openPanel) this.vatHand = { o, mouse: null, stir: null, flash: 0 }; const V = this.vatHand;   // Build 806: the paddle stays in your hand when the panel is made again (a friend's is, every moment)
+      const CX = IX + IW / 2, CY = (IT + IB) / 2, angle = m => Math.atan2(m[1] - CY, m[0] - CX);
+      const stirNow = () => { const r = S.vatCut(s, x, y); if (!r.ok) { if (r.msg) this.toastRes(r); return; } g.sound.play('scoop'); V.flash = performance.now(); g.save(); label(); };
+      c.onmousemove = e => { V.mouse = spot(e); const q = V.stir; if (q && (e.buttons & 1)) { const a = angle(V.mouse); q.turn += Math.abs(S.turnDelta(q.a, a)); q.a = a; if (q.turn >= 2 * Math.PI) { stirNow(); q.turn -= 2 * Math.PI; } } };
+      c.onmouseleave = () => { V.mouse = null; V.stir = null; }; c.onmouseup = () => { V.stir = null; };
+      c.onmousedown = e => { V.mouse = spot(e); if (ph === 'cut') V.stir = { a: angle(V.mouse), turn: 0 }; else if (ph === 'warm') done(S.vatStop(s, x, y), 'switch'); };
       const label = () => {
         const n = S.vatMilk(o), adds = (o.adds || []).map(a => `${a.qty} ${esc(s.species[a.species]?.name || 'crop')}`).join(', ');
         if (ph === 'fill') { const wet = (o.adds || []).filter(a => S.wateriness(s.species[a.species]?.genome) >= 0.3).map(a => s.species[a.species]?.name).filter(Boolean); ban.innerHTML = `<b>Fill the vat</b><span>${n} of ${Q.holds} bottles of milk (at least ${Q.minMilk}) · ${o.salt ? 'salted' : 'no salt yet'}${adds ? ` · ${adds} stirred in` : ''}</span>`; hint.textContent = wet.length ? `${wet.join(' and ')} ${wet.length > 1 ? 'are' : 'is'} watery: it makes a poor, wet cheese, worth much less.` : `Milk from the barn, a pinch of salt from the Kitchen supplies sign, and any crops you like stirred in (up to ${Q.adds}): herbs, a chilli, garlic, nuts. A big watery crop like a melon or a cabbage makes a poor cheese. Then warm it.`; }   /* Build 558 */
@@ -1868,11 +1869,12 @@ export class UI {
       };
       const paint = now => {
         if (!c.isConnected) return; const pn = S.vatPhase(s, o);
-        drawVatScene(ctx, { phase: pn, milk: S.vatMilk(o), holds: Q.holds, salt: !!o.salt, adds: (o.adds || []).map(a => s.species[a.species]?.genome).filter(Boolean).map(S.cropTint), temp: S.vatTemp(s, o), green: Q.green, hot: 1, setK: pn === 'set' ? 1 - Math.max(0, o.until - s.minutes) / Q.setMins : 0, stirs: o.cuts || 0, maxStirs: Q.cuts, paddle: pn === 'cut' && mouse ? [Math.round(Math.max(IX + 7, Math.min(IX + IW - 8, mouse[0]))), Math.round(Math.max(IT + 10, Math.min(IB - 2, mouse[1])))] : null, now });
-        if (now - flash < 120) { ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fillRect(IX, IT, IW, IB - IT); }
+        drawVatScene(ctx, { phase: pn, milk: S.vatMilk(o), holds: Q.holds, salt: !!o.salt, adds: (o.adds || []).map(a => s.species[a.species]?.genome).filter(Boolean).map(S.cropTint), temp: S.vatTemp(s, o), green: Q.green, hot: 1, setK: pn === 'set' ? 1 - Math.max(0, o.until - s.minutes) / Q.setMins : 0, stirs: o.cuts || 0, maxStirs: Q.cuts, paddle: pn === 'cut' && V.mouse ? [Math.round(Math.max(IX + 7, Math.min(IX + IW - 8, V.mouse[0]))), Math.round(Math.max(IT + 10, Math.min(IB - 2, V.mouse[1])))] : null, now });
+        if (now - V.flash < 120) { ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fillRect(IX, IT, IW, IB - IT); }
+        if (pn === 'set' && ph === 'set') { const left = Math.ceil((o.until - s.minutes) / S.gameMinutesPerRealSecond()); if (left !== V.left) { V.left = left; label(); } }   // the seconds count down in place
         requestAnimationFrame(paint);
       };
-      label(); requestAnimationFrame(paint);
+      label(); paint(performance.now());   // Build 806 (Cillian: an empty box, blinking): painted now, not at the next frame: a friend's copy is sent at once
       if (ph === 'fill') {
         this.pocketGrid(body, 'Your milk, salt and crops · click to put in', it => it.kind === 'milk' || it.kind === 'salt' || it.kind === 'crop', i => done(S.vatPut(s, x, y, i), 'scoop'), 'Milk from the barn, salt from the Kitchen supplies sign.');
         const b = el('button', 'primary', 'Warm it'); b.disabled = S.vatMilk(o) < Q.minMilk || !o.salt; b.onclick = () => done(S.vatStart(s, x, y), 'switch'); body.appendChild(b);
@@ -1881,7 +1883,8 @@ export class UI {
       if (ph === 'cut') { const r = el('div', 'coop-row'), d = el('button', 'primary', `Drain into a wheel: ${o.cuts ? S.firmWord(S.firmOf(o.cuts)).toLowerCase() : 'stir it first'}`); d.disabled = !o.cuts; d.onclick = () => done(S.vatDrain(s, x, y), 'pickup'); r.append(d); body.appendChild(r); }
       this.help(`Milk from the barn, a pinch of salt from the Kitchen supplies sign, any crops stirred in (up to ${Q.adds}; a big watery one like a melon makes a poor cheese). Warm it and stop it in the green: the middle is best. Let it set, then stir: a few stirs make a soft cheese, many a hard one. Drain it into a wheel. Age the wheel on a shelf in the ageing cave: it grows dearer to its best, a soft one in about ${Q.age.soft} days (${Q.age.softMult}×), a hard one in about ${Q.age.hard} (${Q.age.hardMult}×), then slowly less. Now and then one turns blue.`);   /* Build 560 */
     }, 'cheesevat');
-    this.openPanel.watch = () => { const ph = S.vatPhase(s, o); return `${ph}:${ph === 'set' ? Math.ceil((o.until - s.minutes) / S.gameMinutesPerRealSecond()) : ''}:${ph === 'cut' ? o.cuts || 0 : ''}:${S.vatMilk(o)}:${o.salt ? 1 : 0}:${(o.adds || []).length}`; };
+    this.openPanel.live = true;   // Build 806: a friend's copy follows it, as the stove's does
+    this.openPanel.watch = () => { const ph = S.vatPhase(s, o); return `${ph}:${ph === 'cut' ? o.cuts || 0 : ''}:${S.vatMilk(o)}:${o.salt ? 1 : 0}:${(o.adds || []).length}`; };
   }
   // Build 363: the butter churn: milk in, blocks out, wrapped for selling
   // Build 399: the online shop, on the warehouse desk's computer. The rating and the rate (part by part: it is a share the

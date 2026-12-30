@@ -139,7 +139,7 @@ export function horsePos(state, sx, sy, i, tiles, minutes = state.minutes) {
   if (f < HORSE_WALK && d > 0.05) { prog = f / HORSE_WALK * d; walking = true; let left = prog;
     for (let j = 1; j < pts.length; j++) { const p0 = pts[j - 1], p1 = pts[j], seg = Math.abs(p1.x - p0.x) + Math.abs(p1.y - p0.y); if (left <= seg || j === pts.length - 1) { const u = seg ? Math.min(1, left / seg) : 1; x = p0.x + (p1.x - p0.x) * u; y = p0.y + (p1.y - p0.y) * u; if (Math.abs(p1.x - p0.x) > 0.01) face = p1.x > p0.x ? 1 : -1; break; } left -= seg; } }
   const step = HORSE_WALK_FRAMES[Math.floor(prog * 4) % 4], h = hashString(`hg${sx},${sy},${i},${L}`), k = h % 5, act = walking ? 'walk' : k < 3 ? 'graze' : 'stand';   // Build 503: a four-beat walk
-  return { x, y, face, walking, frame: walking ? step : act === 'graze' ? 2 : 0, act };
+  return { x, y, face, walking, prog, frame: walking ? step : act === 'graze' ? 2 : 0, act };
 }
 // The night: each horse eats from the nearest source with grain (a foal one, a grown one `eats`); hungry, she shows little
 // of herself tomorrow. With a stallion grazing with them, now and then a fed mare is in foal; `foalNights` later a foal is

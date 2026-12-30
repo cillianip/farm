@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 806, lines: ['Horses move properly: every leg swings on its own beat, a walk in the field,', 'a trot with a load or on the road, a gallop when you ride with nothing behind.', 'Her head no longer dives as she goes down the road.', 'The forklift loads the van whatever you have picked in your pockets.', 'Co-op: a friend sees the curd set in the cheese vat, not an empty box.'] },
   { build: 805, lines: ['The horse cart, $4,000 in Livestock, from the same day as horses. Ride up and', 'click it: she pulls it. It holds 12 stacks, twice the wheelbarrow, and the', 'road to market takes 53 minutes. It is too wide for beds and narrow gaps.', 'Push the wheelbarrow up to it and click it: the whole load tips in.', 'Co-op: a friend on horseback reaches the market as fast as the host does.'] },
   { build: 804, lines: ['The hoe and the watering can go in any chest, and in the wheelbarrow.', 'Butter you took out can be wrapped later: click the churn with it in hand,', 'or click it in the churn\'s panel. Full pockets no longer stop it.', 'The info card you opened with I stays open after you use a machine.'] },
   { build: 803, lines: ['Co-op: crops slide along the belts on a friend\'s screen, as on the host\'s.', 'They used to sit still, then jump.', 'Pointing at a picker says how many plants around it have corms. It leaves', 'those for you to pick by hand.'] },
