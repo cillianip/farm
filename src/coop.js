@@ -674,7 +674,7 @@ export class Coop {
   // copy lands on it a round trip later and puts right whatever differs. What they click before then goes across in order
   peek(t) {
     const g = this.game, ui = g.ui, snd = g.sound; if (!this.visiting || !t || !PEEKS.has(t.key) || ui.openPanel || this.peeked || g.stairs || g.trip || g.sleeping || g.state.riding || g.state.carrying || this.self?.act || this.doing) return;
-    if (t.key === 'crate' && g.state.parcels?.length) return; const C = this.peekC || (this.peekC = { link: { send() {} } }); let snap = null;
+    if ((t.key === 'crate' || t.key === 'sign') && g.state.parcels?.length) return; const C = this.peekC || (this.peekC = { link: { send() {} } }); let snap = null;
     try { const R = this.uiFor(C); R.toast = () => {}; g.ui = R; g.sound = QUIET; inRoot(C.skel, t.open); if (R.openPanel) snap = panelSnapshot(C.skel); R.closePanel(); } catch { snap = null; } finally { g.ui = ui; g.sound = snd; }
     if (!snap) return; this.peeked = { until: performance.now() + (this.rtt || 100) + 2500 }; ui.showRemote(snap);
   }

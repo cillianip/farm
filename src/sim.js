@@ -9,7 +9,7 @@ import { asPile, makeInventory, addItem, removeFromSlot, removeByKey, itemKey, g
 import { hasCorm, warmthGrowth, starterSpecies, makeSpecies, genRarity, cross, RARE_TRAITS, GENES, FAMILIES, ARCHETYPES, SURFACES, PATTERNS, COLOUR_NAMES, colourWord, shownSurface, STARTER_KEYS, variantWord, baseName, wildSpecies, blendName, growRealMinutes, WILD_BASES, WILD_NAMES } from './genetics.js';
 import { salePrice, breedCost, seedBookBonus, formatMoney, dryHours, SELLABLE, listPrice, secondHand, earn, tally, tallyStars } from './economy.js';
 import { makeCompost } from './fertiliser.js';
-import { deliverOrders, collectParcels, parcelMine } from './catalog.js';
+import { deliverOrders, collectParcels, parcelMine, parcelPlace } from './catalog.js';
 import * as M from './market.js';
 import { loseName } from './known.js';
 import { ensureArt } from './art.js';   // Build 760
@@ -101,7 +101,7 @@ export const STATIONS = {
   icemachine: { name: 'ice cream machine', line: true, make: () => ({ milk: [], sugar: 0, fruit: [], out: [], phase: 'fill' }) },   // Build 450
 };
 export const SFX = [];   // what machines did this tick, for the game to turn into sound if you are near: {type, x, y}
-export { collectParcels, parcelMine };
+export { collectParcels, parcelMine, parcelPlace };
 
 export const MIN_PER_DAY = 1440;
 export const gameMinutesPerRealSecond = () => MIN_PER_DAY / CONFIG.time.dayRealSeconds;

@@ -373,7 +373,8 @@ export function cancelOrder(state, index) {
 // The cart leaves the orders in the crate overnight as parcels. Returns report lines.
 // Build 641: where a new barrow or forklift stands, and where a fetched one comes back to
 export const barrowSpot = state => { const B = BUILDINGS; return [[B.chest.x + 1, B.chest.y], [B.chest.x - 1, B.chest.y], [B.chest.x, B.chest.y + 1]].find(([x, y]) => { const t = state.world.tiles[y * state.world.w + x]; return t && t.t === 'grass' && !t.obj && !t.tilled; }) || [B.chest.x + 1, B.chest.y + 1]; };
-export const forkSpot = state => { const b = W.bayRect(state.truck2 ? 3 : 2); for (let y = b.y1; y >= b.y0; y--) for (let x = b.x1; x >= b.x0; x--) { const t = state.world.tiles[y * state.world.w + x]; if (t && t.t === 'grass' && !t.track && !t.obj && !W.isTruckTile(x, y)) return [x, y]; } return [b.x1, b.y1]; };
+export const forkSpot = state => { const b = W.bayRect(state.truck2 ? 3 : 2); for (let y = b.y0; y <= b.y1; y++) for (let x = b.x0; x <= b.x1; x++) { const t = state.world.tiles[y * state.world.w + x]; if (t && t.t === 'grass' && !t.track && !t.obj && !W.isTruckTile(x, y)) return [x, y]; } return [b.x0, b.y0]; };   // Build 799: from the bay's top left: its foot is behind the hotbar and the energy bars, so a new forklift looked as if it never came
+export const parcelPlace = state => state.truck ? 'by the delivery sign' : 'in the crate';   // Build 799: the truck takes the porch crate away, and parcels wait at the sign's foot
 export function deliverOrders(state) {
   const lines = [];   // Build 641: the barrow and the forklift come home with the cart, no parcel to open
   state.orders = state.orders.filter(o => {
@@ -384,7 +385,7 @@ export function deliverOrders(state) {
   const n = state.orders.length;
   state.parcels = (state.parcels || []).concat(state.orders.map(o => ({ id: o.id, name: o.name, ...(o.by ? { by: o.by } : {}), day: Math.floor(state.minutes / 1440) })));
   state.orders = [];
-  return { count: n, lines: [...lines, ...(n ? [`The cart left ${n === 1 ? 'a parcel' : n + ' parcels'} in the crate: ${state.parcels.map(p => p.name).join(', ')}.`] : [])] };
+  return { count: n, lines: [...lines, ...(n ? [`The cart left ${n === 1 ? 'a parcel' : n + ' parcels'} ${parcelPlace(state)}: ${state.parcels.map(p => p.name).join(', ')}.`] : [])] };
 }
 export const parcelMine = () => true;   /* Build 737 (Cillian): in co-op anyone opens any parcel, whoever ordered it; the line says whose it was */   // Build 470
 // Open the parcels. Small upgrades apply on the spot; the bench and the compost bin are handed to you to carry and place.
@@ -395,7 +396,7 @@ export function collectParcels(state) {
   // first, so a friend's orders seemed to vanish); one left unopened two days opens for anyone
   const mine = o => parcelMine(state, o), others = (state.parcels || []).filter(o => !mine(o));
   { const theirs = (state.parcels || []).filter(o => (o.by || null) !== (state.actor || null)), who = [...new Set(theirs.map(o => o.by || 'the farmer'))]; if (theirs.length) lines.push(`${theirs.length === 1 ? 'A parcel' : theirs.length + ' parcels'} ordered by ${who.join(' and ')}: you opened ${theirs.length === 1 ? 'it' : 'them'}`); }   /* Build 737: anyone opens them; the line says whose */
-  if (others.length) { keep.push(...others); const who = [...new Set(others.map(o => o.by || 'the farmer'))]; lines.push(`${others.length === 1 ? 'A parcel' : others.length + ' parcels'} for ${who.join(' and ')} stay${others.length === 1 ? 's' : ''} in the crate`); }
+  if (others.length) { keep.push(...others); const who = [...new Set(others.map(o => o.by || 'the farmer'))]; lines.push(`${others.length === 1 ? 'A parcel' : others.length + ' parcels'} for ${who.join(' and ')} stay${others.length === 1 ? 's' : ''} ${parcelPlace(state)}`); }
   // a single machine lands in your pockets, else in the chest by the porch (and the line says so), else it waits in the parcel
   const land = (o, it, line) => { if (!addItem(state.inventory, it)) { lines.push(line); return true; } if (!addItem(state.chest, it)) { lines.push(`${o.name}: no pocket free, so it went in the chest by the porch`); return true; } keep.push(o); lines.push(`${o.name}: no room in your pockets or the chest, it waits here`); return false; };
   for (const o of (state.parcels || []).filter(mine)) {
@@ -485,7 +486,7 @@ export function collectParcels(state) {
     else if (o.id === 'pawn') { state.unlocks = { ...(state.unlocks || {}), pawn: true }; lines.push('Pawnshop: the sign is up over your market stall. Open the stall and people will bring you things'); }   // Build 773
     else if (o.id === 'stall') { state.unlocks = { ...(state.unlocks || {}), stall: true }; lines.push('Market stall licence: your stall on the square is yours to open'); }   // Build 237
     else if (o.id === 'deed') { state.deeds = (state.deeds || 0) + 1; lines.push('Land deed: claim a plot'); }
-    else if (o.id.startsWith('seeds:')) { const sp = seedSpecies(state, o.id.slice(6)); const left = addItem(state.inventory, { kind: 'seed', species: sp.id, qty: 3 }); if (left === 3) { keep.push(o); lines.push(`${sp.name} seeds: hands full, left in the crate`); continue; } lines.push(`${sp.name} seeds ×${3 - left}`); if (!state.discovered.includes(sp.id)) state.discovered.push(sp.id); }
+    else if (o.id.startsWith('seeds:')) { const sp = seedSpecies(state, o.id.slice(6)); const left = addItem(state.inventory, { kind: 'seed', species: sp.id, qty: 3 }); if (left === 3) { keep.push(o); lines.push(`${sp.name} seeds: hands full, left ${parcelPlace(state)}`); continue; } lines.push(`${sp.name} seeds ×${3 - left}`); if (!state.discovered.includes(sp.id)) state.discovered.push(sp.id); }
     else if (o.id === 'bench') { if (state.carrying) { keep.push(o); lines.push('Breeding bench: put down what you carry first'); continue; } state.hasBench = true; state.carrying = 'bench'; bench = true; lines.push('Breeding bench: carry it and put it down'); }
     else if (o.id === 'compost') { if (state.carrying) { keep.push(o); lines.push('Compost bin: put down what you carry first'); continue; } state.hasCompost = true; state.carrying = 'compost'; compost = true; lines.push('Compost bin: carry it and put it down'); }
   }

@@ -2662,7 +2662,7 @@ export class UI {
       if (report.co2Life) farm.push(`Breathing on the farm (you${report.breathers?.people > 1 ? ` and ${plural(report.breathers.people - 1, 'friend', 'friends')}` : ''}${report.breathers?.birds ? `, ${plural(report.breathers.birds, 'bird', 'birds')}` : ''}${report.breathers?.herd ? `, ${plural(report.breathers.herd, 'head of cattle', 'cattle')}` : ''}): ${S.co2Text(report.co2Life)} of CO2.`);   // Build 371
       if (report.fuel?.dry) farm.push(`${report.fuel.dry === 1 ? 'A machine is' : report.fuel.dry + ' machines are'} out of fuel: pour a can in.`);
       if (report.compost) farm.push(`The compost rotted down: ${report.compost} waits in the bin.`);
-      if (report.delivery?.count) { farm.push(`The cart left ${report.delivery.count === 1 ? 'a parcel' : report.delivery.count + ' parcels'} in the crate. Click the crate to open ${report.delivery.count === 1 ? 'it' : 'them'}.`); const list = el('ul', 'mr-list'); for (const p of s.parcels || []) list.appendChild(el('li', null, esc(p.name))); farm.push(list); }
+      if (report.delivery?.count) { farm.push(`The cart left ${report.delivery.count === 1 ? 'a parcel' : report.delivery.count + ' parcels'} ${S.parcelPlace(s)}. Click the ${s.truck ? 'sign' : 'crate'} to open ${report.delivery.count === 1 ? 'it' : 'them'}.`); const list = el('ul', 'mr-list'); for (const p of s.parcels || []) list.appendChild(el('li', null, esc(p.name))); farm.push(list); }
       sec(left, 'sprout', 'On the farm', farm.length ? farm : ['All quiet in the beds.']);
       sec(left, 'flower', 'Around the valley', S.valleyNews(s, report.day, 2));   // Build 339: odds and ends
       // the weather: last night, today's air, tomorrow

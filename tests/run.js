@@ -7895,6 +7895,13 @@ await test('Build 798: a machine clock is a drift, a ripe crop or a pour is not;
   for (const k of ['picker', 'hopper', 'dryer', 'stove', 'fridge', 'freezer', 'kettle', 'packer', 'piefill', 'mill', 'xmastree']) assert.ok(S.isMachine({ obj: { kind: k } }), k); for (const t of [null, undefined, {}, { obj: null }, { obj: { kind: 'chest' } }]) assert.ok(!S.isMachine(t));
   const co = (await import('node:fs')).readFileSync(new URL('../src/coop.js', import.meta.url), 'utf8'); assert.ok(co.includes('if (!l.sentParts || l.needFull) {') && co.includes("t: 'sum'"), 'the whole farm only when it is needed');
 });
+await test('Build 799: with a truck, parcels are said to be by the sign, and a new forklift stands at the top left of the bay', async () => {
+  const { placeOrder, forkSpot } = await import('../src/catalog.js'); const s = arm(newFarm(1)); s.money = 9000; s.crate.extensions = 3;
+  assert.ok(placeOrder(s, 'truck').ok); assert.match(S.sleep(s).delivery.lines.join(' '), /in the crate/, 'the crate still stands'); S.collectParcels(s);
+  assert.ok(placeOrder(s, 'forklift').ok); assert.match(S.sleep(s).delivery.lines.join(' '), /by the delivery sign: Forklift/); assert.ok(!s.forklift, 'not till the parcel is opened');
+  const b = W.bayRect(2); S.collectParcels(s); assert.deepEqual([s.forklift.x, s.forklift.y], [b.x0, b.y0]);
+  s.world.tiles[b.y0 * s.world.w + b.x0].obj = { kind: 'dcrate', items: [] }; assert.deepEqual(forkSpot(s), [b.x0 + 1, b.y0], 'beside a crate, not on it');
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
