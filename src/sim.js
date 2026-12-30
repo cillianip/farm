@@ -3023,7 +3023,6 @@ export function grabBarrow(state) {
 }
 export function putInBarrow(state, slotIndex, n = Infinity) {
   const b = state.barrow, it = state.inventory.slots[slotIndex]; if (!b || !it) return fail('');
-  if (it.kind === 'tool') return fail('Tools hang on the rack');
   if (!b.held && dist(state.player.x, state.player.y, b.x + 0.5, b.y + 0.5) > CONFIG.player.reach + 0.6) return fail('Too far');
   const take = Math.min(n, it.qty), left = addItem(b.slots, { ...it, qty: take }), moved = take - left;
   if (!moved) return fail('The barrow is full');
@@ -3490,7 +3489,7 @@ export function quickMove(state, from, fi, to) { const it = from.slots[fi]; if (
 // Move n of a stack (default one) from one inventory to the other; tools stay where they are.
 export function moveSome(state, from, fi, to, n = 1) {
   const it = from.slots[fi]; if (!it) return fail('');
-  if (it.kind === 'tool') return fail('Tools hang on the rack');
+  /* Build 804 (Cillian): tools go in a chest too; in co-op there are more tools than racks */
   if (it.kind === 'bcrate' && to === state.inventory) { if (state.carrying) return fail('Hands full: put down what you carry first'); if (state.barrow?.held && from === state.barrow.slots) state.barrow.held = false; state.carrying = 'birds'; state.carriedBirds = { birds: it.birds || [] }; from.slots[fi] = null; return { ok: true, msg: 'The crate in your arms: click a coop to let them in, or the barrow to set it back', float: 'Crate in your arms' }; }   /* Build 739 (Cillian: three pockets free and it said they were full): a crate of birds rides in your arms, never a pocket */
   const take = Math.min(n, it.qty), left = addItem(to, { ...it, qty: take });
   const moved = take - left; if (!moved) return fail(to === state.inventory ? 'Your pockets are full' : 'The chest is full');
@@ -3500,7 +3499,7 @@ export function moveSome(state, from, fi, to, n = 1) {
 // Click a chest holding something: the whole stack goes in (the chest by the porch unless another is given).
 export function stash(state, slotIndex, to = state.chest) {
   const it = state.inventory.slots[slotIndex]; if (!it) return fail('');
-  const name = it.kind === 'seed' ? `${state.species[it.species]?.name || '?'} seeds` : it.kind === 'crop' ? state.species[it.species]?.name || 'crop' : it.kind;
+  const name = it.kind === 'seed' ? `${state.species[it.species]?.name || '?'} seeds` : it.kind === 'tool' ? TOOL_WORD[it.tool] || 'tool' : it.kind === 'crop' ? state.species[it.species]?.name || 'crop' : it.kind;
   const r = moveSome(state, state.inventory, slotIndex, to, Infinity);
   if (!r.ok) return r;
   return { ok: true, msg: '', float: `${r.moved} ${name} stored`, moved: r.moved };

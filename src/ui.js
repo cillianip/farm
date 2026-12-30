@@ -478,7 +478,7 @@ export class UI {
     $('panel-title').textContent = title; const body = $('panel-body'); body.innerHTML = ''; if (fresh) body.style.minHeight = '';
     if (!this.openPanel) this.game.sound.play(key === 'chest' ? 'chest' : 'ui');
     $('panel-box').dataset.key = key || '';   // Build 144: some panels (the cellar's tables) are wider
-    this.helpText = null; this.helpCard = null; if (fresh) this.helpOpen = false; builder(body); this.helpBox(body, title, key);   /* Build 560: a panel's long words go to its ? (help) */ const pn = $('panel'); pn.classList.remove('hidden'); this.howButton(title, key);
+    this.helpText = null; this.helpCard = null; if (fresh) this.panelHelp = false; builder(body); this.helpBox(body, title, key);   /* Build 560: a panel's long words go to its ? (help) */ const pn = $('panel'); pn.classList.remove('hidden'); this.howButton(title, key);
     requestAnimationFrame(() => requestAnimationFrame(() => pn.classList.add('open')));
     this.openPanel = { title, builder, key }; this.renderHotbar();
     // Build 210: an open panel never shrinks below the height it opened at, so what it shows on hover can't make it jump
@@ -486,8 +486,9 @@ export class UI {
   }
   // Build 560: the system's pieces. help(text): a panel's long explanation, HTML allowed, shown by the ? in its head (the
   // body keeps at most a line or two of guidance); uiStats: the boxes of numbers at the top ([value, label, cls?]); uiEmpty
+  // Build 804 (Cillian: a click on the churn shut the info card): panelHelp is the ?'s own; the I card's switch (helpOpen) stays as you left it
   help(text, card = null) { this.helpText = text; this.helpCard = card; }   /* Build 563: card [dish, mode] when the panel has a how-to of its own */
-  helpBox(body, title = this.openPanel?.title, key = this.openPanel?.key) { if (!this.helpText || !this.helpOpen) return; const box = el('div', 'ui-help', this.helpText); const card = this.helpCard || this.howCard(title, key); if (card) { const acts = el('div', 'ui-help-acts'), b = el('button', 'small', 'How to make it'); b.onclick = () => this.openHowTo(card[0], card[1]); acts.appendChild(b); box.appendChild(acts); } body.prepend(box); }
+  helpBox(body, title = this.openPanel?.title, key = this.openPanel?.key) { if (!this.helpText || !this.panelHelp) return; const box = el('div', 'ui-help', this.helpText); const card = this.helpCard || this.howCard(title, key); if (card) { const acts = el('div', 'ui-help-acts'), b = el('button', 'small', 'How to make it'); b.onclick = () => this.openHowTo(card[0], card[1]); acts.appendChild(b); box.appendChild(acts); } body.prepend(box); }
   uiStats(parent, list) { const g = el('div', 'ui-stats'); for (const [v, label, cls] of list) g.appendChild(el('div', 'ui-stat' + (cls ? ' ' + cls : ''), `<b>${v}</b><span>${label}</span>`)); parent.appendChild(g); return g; }
   uiEmpty(text) { return el('div', 'ui-empty', text); }
   // the how-to card a panel has, if any (Build 259): [dish, mode]
@@ -495,7 +496,7 @@ export class UI {
   // Build 259: a kitchen station's panel has a button to its how-to card; Build 560: every panel with help or a card has a ?
   howButton(title, key) {
     this.guideButton(title, key); const card = this.howCard(title, key), hasHelp = !!this.helpText;
-    this.headButton('panel-how', !card && !hasHelp ? null : { text: '?', cls: this.helpOpen && hasHelp ? 'on' : '', title: hasHelp ? 'How this works' : 'How to make it', go: () => { if (hasHelp) { this.helpOpen = !this.helpOpen; this.refresh(); } else this.openHowTo(card[0], card[1]); } });
+    this.headButton('panel-how', !card && !hasHelp ? null : { text: '?', cls: this.panelHelp && hasHelp ? 'on' : '', title: hasHelp ? 'How this works' : 'How to make it', go: () => { if (hasHelp) { this.panelHelp = !this.panelHelp; this.refresh(); } else this.openHowTo(card[0], card[1]); } });
   }
   guideButton(title, key) { const L = key === 'guide' ? null : panelLink(key, title); this.headButton('panel-101', L && { text: 'Farm 101', cls: '', title: `Farm 101: ${L[1]}`, go: () => { if (this.openPanel?.remote) { this.game.coop?.uiClose(); this.openPanel = null; } this.openGuide(L[0], L[1]); } }); }   /* Build 649: the book, at this panel's entry (654: named, beside the ?) */
   // Build 775: a button in the panel's head stays the same button while the panel is drawn again (made anew each time, it flickered under the mouse)
@@ -2155,17 +2156,19 @@ export class UI {
     const s = this.state, g = this.game, o = s.world.tiles[y * s.world.w + x].obj; if (o?.kind !== 'churn') return; const C = CONFIG.kitchen.churn;
     const done = (r, snd = 'scoop') => { if (r?.msg) this.toastRes(r); if (r?.ok) { g.sound.play(snd); g.save(); } this.refresh(); };
     this.show('Butter churn', body => {
-      const powered = S.machinePowered(s, x, y), top = el('div', 'kt-top'); top.appendChild(this.stationArt(() => bakeryLook(S, s, o, 0))); this.help(`Milk in, butter out: ${C.per} bottles make a block every ${C.mins / 60 === 1 ? 'hour' : C.mins / 60 + ' hours'} while it has power, worth ${C.mult}× the milk. Butter keeps a few days, far longer in the fridge. It goes in a dough at the mixing bowl, or wrapped in butter paper it sells by the van. A belt leading away takes the blocks to a packer or a mixer.`); { const st = el('div', 'grow'); top.appendChild(st); this.uiStats(st, [[`${S.churnMilk(o)} / ${C.holds}`, 'milk'], [`${S.churnButter(o)}`, 'butter'], [o.off ? 'Off' : powered ? 'On' : 'No power', 'power', !o.off && powered ? 'good' : 'warn']]); }   /* Build 560 */ body.appendChild(top);
+      const powered = S.machinePowered(s, x, y), top = el('div', 'kt-top'); top.appendChild(this.stationArt(() => bakeryLook(S, s, o, 0))); this.help(`Milk in, butter out: ${C.per} bottles make a block every ${C.mins / 60 === 1 ? 'hour' : C.mins / 60 + ' hours'} while it has power, worth ${C.mult}× the milk. Butter keeps a few days, far longer in the fridge. It goes in a dough at the mixing bowl, or wrapped in butter paper it sells by the van. Butter you took out can be wrapped here later; the paper comes from your pockets, the porch chest or a chest on the churn's power line. A belt leading away takes the blocks to a packer or a mixer.`); { const st = el('div', 'grow'); top.appendChild(st); this.uiStats(st, [[`${S.churnMilk(o)} / ${C.holds}`, 'milk'], [`${S.churnButter(o)}`, 'butter'], [o.off ? 'Off' : powered ? 'On' : 'No power', 'power', !o.off && powered ? 'good' : 'warn']]); }   /* Build 560 */ body.appendChild(top);
       body.appendChild(el('div', 'pc-sec', `Milk · ${S.churnMilk(o)} / ${C.holds}`));
       { const sl = el('div', 'pslots'); if (!o.milk?.length) sl.appendChild(this.pslot(null, s.species, { hint: 'empty' })); for (const m of o.milk || []) sl.appendChild(this.pslot({ kind: 'milk', species: m.species, q: m.q, made: m.made, qty: m.qty }, s.species, { hover: true })); body.appendChild(sl); }
       body.appendChild(el('div', powered && !o.off ? 'muted' : 'pc-note warn', o.off ? 'Switched off.' : !powered ? 'No power: lay line under it to a generator.' : S.churnButter(o) >= C.out ? 'Full of butter: take it out.' : S.churnMilk(o) >= C.per ? `Churning: ${Math.max(1, Math.ceil(C.mins - (o.prog || 0)))} minutes to the next block.` : `Idle: ${C.per} bottles make a block.`));
       body.appendChild(el('div', 'pc-sec', `Butter · ${S.churnButter(o)}`));
       { const sl = el('div', 'pslots'); for (const b of o.out || []) sl.appendChild(this.pslot({ kind: 'butter', species: b.species, q: b.q, made: b.made, qty: b.qty }, s.species, { hover: true })); if (!S.churnButter(o)) sl.appendChild(this.pslot(null, s.species, { hint: 'empty' })); body.appendChild(sl);
         const r = el('div', 'coop-row'), b1 = el('button', S.churnButter(o) ? 'primary small' : 'small', 'Take the butter'); b1.disabled = !S.churnButter(o); b1.onclick = () => done(S.takeButter(s, x, y)); r.appendChild(b1);
-        const pockets = s.inventory.slots.some(it => it?.kind === 'butter'), b2 = el('button', 'small', 'Wrap it to sell'); b2.disabled = !S.churnButter(o) && !pockets; b2.title = 'A sheet of butter paper a block, from your pockets or the porch chest: the butter here and in your pockets'; b2.onclick = () => done(S.wrapButter(s, x, y), 'drop'); r.appendChild(b2); body.appendChild(r); }
+        const held = s.inventory.slots.reduce((n, it) => n + (it?.kind === 'butter' ? it.qty : 0), 0), all = S.churnButter(o) + held, paper = S.butterPaper(s, x, y), b2 = el('button', 'small', all ? `Wrap all ${all} to sell` : 'Wrap to sell'); b2.disabled = !all || !paper; b2.title = 'The butter here and in your pockets, a sheet of butter paper each'; b2.onclick = () => done(S.wrapButter(s, x, y), 'drop'); r.appendChild(b2);
+        r.appendChild(el('span', paper ? 'muted' : 'pc-note warn', paper ? `${paper} butter paper` : 'No butter paper: order some at the Kitchen supplies sign')); body.appendChild(r);
+        if (held) this.pocketGrid(body, 'Your butter · click to wrap the stack', it => it.kind === 'butter', i => done(S.wrapButter(s, x, y, i), 'drop'), ''); }
       this.pocketGrid(body, 'Your milk · click to pour the stack in', it => it.kind === 'milk', i => done(S.loadChurn(s, x, y, i)), 'No milk in your pockets. Cows give it at the barn.');
     }, 'churn');
-    this.openPanel.watch = () => JSON.stringify([S.churnMilk(o), S.churnButter(o), Math.floor((o.prog || 0) / 5), s.inventory.slots.map(it => it && it.kind + it.qty)]);
+    this.openPanel.watch = () => JSON.stringify([S.butterPaper(s, x, y), S.churnMilk(o), S.churnButter(o), Math.floor((o.prog || 0) / 5), s.inventory.slots.map(it => it && it.kind + it.qty)]);
   }
   // the crock: four steps down the side, the one you are on lit
   openCrock(x, y) {
@@ -2407,12 +2410,12 @@ export class UI {
     const grid = (inv, other, hintWord, key) => {
       const g = el('div', 'pslots');
       inv.slots.forEach((it, i) => {
-        const sl = this.pslot(it, s.species, { hint: hintWord ? `${hintWord} ${i + 1}` : '', cls: it?.kind === 'tool' ? 'locked' : '', hover: true });
+        const sl = this.pslot(it, s.species, { hint: hintWord ? `${hintWord} ${i + 1}` : '', hover: true });
         sl.dataset.inv = key; sl.dataset.i = i;
         if (it) {
           sl.onclick = () => { if (dragged) { dragged = false; return; } const r = S.moveSome(s, inv, i, other, Infinity); if (r.msg) this.toastRes(r); else this.game.sound.play(barrow && other === chest ? 'drop' : 'move'); this.refresh(); };
           sl.oncontextmenu = e => { e.preventDefault(); const r = S.moveSome(s, inv, i, other, 1); if (r.msg) this.toastRes(r); else this.game.sound.play(barrow && other === chest ? 'drop' : 'move'); this.refresh(); };
-          if (it.kind !== 'tool') sl.onmousedown = e => { if (e.button !== 0) return; e.preventDefault(); drag = { inv, i, sl, x0: e.clientX, y0: e.clientY, ghost: null, live: false }; };
+          sl.onmousedown = e => { if (e.button !== 0) return; e.preventDefault(); drag = { inv, i, sl, x0: e.clientX, y0: e.clientY, ghost: null, live: false }; };
         }
         g.appendChild(sl);
       });
@@ -2431,11 +2434,11 @@ export class UI {
       if (!drag.live) { drag = null; return; }
       const at = document.elementFromPoint(e.clientX, e.clientY), over = at?.closest('.pslot');
       const { inv, i } = drag; endDrag();
-      if (!at?.closest('#panel') && inv === s.inventory) { this.closePanel(); this.game.dropFrom(i, true); return; }   // Build 393: out of the panel, onto the farm: dropped
+      if (!at?.closest('#panel') && inv === s.inventory && inv.slots[i]?.kind !== 'tool') { this.closePanel(); this.game.dropFrom(i, true); return; }   // Build 393: out of the panel, onto the farm: dropped
       if (over && over.dataset.inv && !over.classList.contains('locked')) { const to = invs[over.dataset.inv], ti = +over.dataset.i; if (!(to === inv && ti === i)) { S.moveSlot(s, inv, i, to, ti); this.game.sound.play(barrow && to === chest && inv !== chest ? 'drop' : 'move'); } }
       this.refresh();
     };
-    const dropOn = (a, b) => { if (!a?.dataset.inv || !b?.dataset.inv || b.classList.contains('locked')) return; const inv = invs[a.dataset.inv], i = +a.dataset.i, to = invs[b.dataset.inv], ti = +b.dataset.i; if (!inv?.slots[i] || inv.slots[i].kind === 'tool' || !to || (to === inv && ti === i)) return; S.moveSlot(s, inv, i, to, ti); this.game.sound.play(barrow && to === chest && inv !== chest ? 'drop' : 'move'); };   // Build 290: a co-op guest's drag, done here
+    const dropOn = (a, b) => { if (!a?.dataset.inv || !b?.dataset.inv || b.classList.contains('locked')) return; const inv = invs[a.dataset.inv], i = +a.dataset.i, to = invs[b.dataset.inv], ti = +b.dataset.i; if (!inv?.slots[i] || !to || (to === inv && ti === i)) return; S.moveSlot(s, inv, i, to, ti); this.game.sound.play(barrow && to === chest && inv !== chest ? 'drop' : 'move'); };   // Build 290: a co-op guest's drag, done here
     this.show(barrow ? 'Wheelbarrow' : tent ? 'Tent chest' : field ? 'Field chest' : 'Chest', body => {
       if (field && !barrow && !tent) { const T = S.takersOf(s, chest); if (T.length) body.appendChild(el('div', 'pc-note', `Kitchen machines on its power line take what they need from here. ${T.slice(0, 4).map(q => `${itemName({ kind: q.kind }, s.species)}: ${q.has.join(', ') || 'nothing yet'}`).join('. ')}.`)); }   /* Build 794: jars left the chest and nothing said where to */
       if (!barrow) {   // the label (Build 106), first so a big chest's grid never hides it: a name you type and an item set beside it, both your choice
@@ -2447,7 +2450,7 @@ export class UI {
         const clear = el('button', 'small', 'Clear'); clear.onclick = () => { S.setChestLabel(chest, { text: '', item: null }); this.refresh(); }; row.appendChild(clear);
         body.appendChild(row);
         const irow = el('div', 'pc-sec amt-row'); irow.appendChild(el('span', null, 'Show an item · '));
-        const kinds = new Map(); for (const inv of [chest, s.inventory]) for (const it of inv.slots) if (it) kinds.set(itemKey(it), it);
+        const kinds = new Map(); for (const inv of [chest, s.inventory]) for (const it of inv.slots) if (it && it.kind !== 'tool') kinds.set(itemKey(it), it);
         if (lab.item && !kinds.has(itemKey(lab.item))) kinds.set(itemKey(lab.item), lab.item);
         for (const [k, it] of kinds) { const on = lab.item && itemKey(lab.item) === k, b = el('button', on ? 'primary small sign-pick' : 'small sign-pick'); b.title = itemName(it, s.species); b.appendChild(itemIcon(it, s.species, 24)); b.onclick = () => { S.setChestLabel(chest, { item: on ? null : it }); this.refresh(); }; irow.appendChild(b); }
         if (!kinds.size) irow.appendChild(el('span', 'muted', 'anything in the chest or your pockets'));
@@ -2458,7 +2461,7 @@ export class UI {
       const used = chest.slots.filter(Boolean).length;
       body.appendChild(el('div', 'pc-sec', `${barrow ? 'Wheelbarrow' : tent ? 'Tent chest' : field ? 'Field chest' : 'Chest'} · ${used} / ${chest.slots.length} slots`));   // Build 364: the barrow said field chest
       body.appendChild(grid(chest, s.inventory, '', 'chest'));
-      body.appendChild(el('div', 'pc-note', 'Click a stack to move it across, right-click moves one. Drag a stack onto a slot to put it there. Tools stay on the rack.'));
+      body.appendChild(el('div', 'pc-note', 'Click a stack to move it across, right-click moves one. Drag a stack onto a slot to put it there.'));
     }, 'chest');
     this.openPanel.drop = dropOn;
     window.addEventListener('mousemove', onMove); window.addEventListener('mouseup', onUp);

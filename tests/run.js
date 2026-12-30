@@ -785,7 +785,7 @@ await test('five pockets, a chest by the porch; heavy pockets slow you; old 27-s
   const carrot = byName(s, 'Carrot'), i = s.inventory.slots.findIndex(x => x?.kind === 'seed');
   assert.ok(!S.isHeavy(s)); addItem(s.inventory, { kind: 'crop', species: carrot.id, qty: CONFIG.player.heavyAt }); assert.ok(S.isHeavy(s)); assert.equal(S.walkFactor(s), CONFIG.player.heavySpeed);
   const r = S.stash(s, i); assert.ok(r.ok && r.moved === 5); assert.equal(s.inventory.slots[i], null); assert.equal(s.chest.slots.find(x => x?.kind === 'seed').qty, 5);
-  const hoe = s.inventory.slots.findIndex(x => x?.tool === 'hoe'); assert.equal(S.stash(s, hoe).msg, 'Tools hang on the rack');
+  const hoe = s.inventory.slots.findIndex(x => x?.tool === 'hoe'); assert.ok(S.stash(s, hoe).ok && s.chest.slots.some(x => x?.tool === 'hoe') && !s.inventory.slots.some(x => x?.tool === 'hoe'), 'Build 804: tools go in');
   const ci = s.chest.slots.findIndex(x => x?.kind === 'seed'); assert.ok(S.moveSome(s, s.chest, ci, s.inventory, 1).ok); assert.equal(s.chest.slots[ci].qty, 4);
   // an old save: 27 pockets with things hiding past the fifth, and no chest tile
   const o = newFarm(20); o.inventory.slots = new Array(27).fill(null); o.inventory.slots[9] = { kind: 'crop', species: carrot.id, qty: 7 }; o.world.tiles[W.BUILDINGS.chest.y * o.world.w + W.BUILDINGS.chest.x].t = 'grass';
@@ -1717,7 +1717,6 @@ await test('weight: pockets stack crops to 24 (a basket adds pockets: 8, Build 6
   assert.ok(placeOrder(s, 'barrow').ok); S.sleep(s); S.collectParcels(s); assert.ok(s.barrow && !s.barrow.held); assert.equal(catalog(s).find(i => i.id === 'barrow').blocked, 'You have one');
   s.player.x = s.barrow.x + 0.5; s.player.y = s.barrow.y + 1.5; const ci = s.inventory.slots.findIndex(i => i?.kind === 'crop');
   let r = S.putInBarrow(s, ci); assert.ok(r.ok && r.moved === s.barrow.slots.slots[0].qty, JSON.stringify(r)); assert.equal(stackMax(s.barrow.slots, { kind: 'crop' }), CONFIG.barrow.stack);
-  assert.equal(S.putInBarrow(s, 0).msg, 'Tools hang on the rack');
   r = S.grabBarrow(s); assert.ok(r.ok && s.barrow.held); s.player.x += 5; assert.ok(S.putInBarrow(s, s.inventory.slots.findIndex(i => i?.kind === 'crop')).ok, 'held: it is with you wherever you are');
   r = S.grabBarrow(s); assert.ok(r.ok && !s.barrow.held); s.player.x += 5; assert.equal(S.putInBarrow(s, s.inventory.slots.findIndex(i => i?.kind === 'crop')).msg, 'Too far');
   assert.ok(S.isHeavy({ ...s, inventory: { ...s.inventory, slots: [{ kind: 'crop', species: carrot.id, qty: 36 }, { kind: 'crop', species: carrot.id, qty: 12 }, null, null, null] } }), 'heavy from 40 crops');
@@ -7120,7 +7119,7 @@ await test('Build 561: the market and the cellar in the system', async () => {
 await test('Build 560: the UI system: help behind the ?, stat boxes, one empty state; the kitchen machines use them', async () => {
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), css = fs.readFileSync(new URL('../style.css', import.meta.url), 'utf8');
   assert.ok(ui.includes('help(text, card = null) { this.helpText = text; this.helpCard = card; }') && ui.includes('helpBox(body, title, key)') && ui.includes('uiStats(parent, list)') && ui.includes("grid.appendChild(this.uiEmpty(none))"), 'the helpers');
-  assert.ok(ui.includes("this.helpText = null; this.helpCard = null; if (fresh) this.helpOpen = false; builder(body); this.helpBox(body, title, key);"), 'show resets the help and draws its box'); assert.ok(ui.includes("{ text: '?', cls: this.helpOpen && hasHelp ? 'on' : ''"), 'the ? in the head');
+  assert.ok(ui.includes("this.helpText = null; this.helpCard = null; if (fresh) this.panelHelp = false; builder(body); this.helpBox(body, title, key);"), 'show resets the help and draws its box'); assert.ok(ui.includes("{ text: '?', cls: this.panelHelp && hasHelp ? 'on' : ''"), 'the ? in the head');
   for (const t of ['Root crops in, sugar out:', 'Grain in, flour out, one for one:', 'Milk in, butter out:', 'Each way takes what it names.', 'Milk from the barn, a pinch of salt']) assert.ok(ui.includes('this.help(`' + t) || ui.includes("this.help('" + t), `behind the ?: ${t}`);
   assert.ok((ui.match(/this\.uiStats\(/g) || []).length >= 4, 'stat boxes on the kitchen machines'); assert.ok(!ui.includes("how.innerHTML = `<summary>How it works</summary>"), 'the dryer\'s old details are gone');
   assert.ok(css.includes('.ui-stats {') && css.includes('.ui-empty {') && css.includes('.ui-help {') && css.includes('button:active:not(:disabled) { transform: translate(2px, 2px); box-shadow: none; }'), 'the system css');
@@ -7931,6 +7930,16 @@ await test('Build 803: a friend\'s belts, run on between copies, carry what the 
     wire = wire.filter(v => v[0] > i); B.beltsOn(g, s.minutes); if (g.beltTick < tick) back++; tick = g.beltTick; if (i % 10 === 5 && s.beltTick === g.beltTick) { const a = loads(s), b = loads(g); a.forEach((n, k) => { units += n; off += Math.abs(n - b[k]); }); } }
   assert.equal(back, 0); assert.ok(units > 5000 && off / units < 0.06, `${off} of ${units} crops out of place`);   // what a mill or a dryer makes shows with the next copy
   const pk = S.machineTiles(s, 'picker')[0]; assert.equal(S.cormWords(s, pk.x, pk.y, pk.t.obj), ''); s.species[s.world.tiles.find(t => t.crop).crop.speciesId].genome.corm = 1; assert.ok(S.machineTiles(s, 'picker').some(p => /have corms|has a corm/.test(S.cormWords(s, p.x, p.y, p.t.obj))));
+});
+await test('Build 804: tools go in a chest and out to a rack; butter in a pocket is wrapped at the churn, pockets full or not', async () => {
+  const s = newFarm(80); S.takeTools(s); const hoe = s.inventory.slots.findIndex(i => i?.tool === 'hoe'), can = s.inventory.slots.findIndex(i => i?.tool === 'can'); assert.ok(hoe >= 0 && can >= 0);
+  assert.ok(S.stash(s, hoe).ok && S.stash(s, can).ok); assert.equal(s.chest.slots.filter(i => i?.kind === 'tool').length, 2); const back = deserialize(serialize(s)); assert.equal(back.chest.slots.filter(i => i?.kind === 'tool').length, 2, 'saved');
+  assert.ok(S.moveSome(s, s.chest, s.chest.slots.findIndex(i => i?.tool === 'hoe'), s.inventory, Infinity).ok); assert.ok(S.hangToolOn(s, 'rackCan', s.inventory.slots.findIndex(i => i?.tool === 'hoe')).ok);
+  const w = s.world, x = Math.floor(s.player.x), y = Math.floor(s.player.y), T = w.tiles[y * w.w + x], sp = Object.values(s.species)[0]; T.obj = { kind: 'churn', milk: [], out: [{ species: sp.id, q: 0, qty: 2, made: s.minutes }] }; T.line = true; s.lineRev = (s.lineRev || 0) + 1;
+  const I = s.inventory, butter = qty => ({ kind: 'butter', species: sp.id, q: 0, made: s.minutes, qty }); I.slots = I.slots.map((_, i) => ({ kind: 'crop', species: sp.id, q: i % 3, qty: 1 })); I.slots[0] = butter(5); s.chest.slots = s.chest.slots.map(() => null);
+  assert.match(S.wrapButter(s, x, y, 0).msg, /butter paper/); addItem(s.chest, { kind: 'bpaper', qty: 6 }); const r = S.wrapButter(s, x, y, 0); assert.ok(r.ok, r.msg); assert.equal(I.slots[0].dish, 'butter'); assert.equal(I.slots[0].qty, 5); assert.equal(S.butterPaper(s, x, y), 1); assert.equal(S.churnButter(T.obj), 2, 'only the stack in hand');
+  s.chest.slots = s.chest.slots.map(() => null); const k = w.tiles[y * w.w + x + 1]; k.obj = { kind: 'chest', level: 0, slots: [{ kind: 'bpaper', qty: 1 }, null] }; k.line = true; s.lineRev++; assert.equal(S.butterPaper(s, x, y), 1, 'a chest on its line'); I.slots[1] = null;
+  assert.equal(S.wrapButter(s, x, y).float, '1 wrapped'); assert.equal(S.churnButter(T.obj), 1); assert.equal(S.butterPaper(s, x, y), 0); assert.equal(I.slots[0].qty, 6);
 });
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);

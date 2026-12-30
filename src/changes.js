@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 804, lines: ['The hoe and the watering can go in any chest, and in the wheelbarrow.', 'Butter you took out can be wrapped later: click the churn with it in hand,', 'or click it in the churn\'s panel. Full pockets no longer stop it.', 'The info card you opened with I stays open after you use a machine.'] },
   { build: 803, lines: ['Co-op: crops slide along the belts on a friend\'s screen, as on the host\'s.', 'They used to sit still, then jump.', 'Pointing at a picker says how many plants around it have corms. It leaves', 'those for you to pick by hand.'] },
   { build: 802, lines: ['Co-op: a picker or planter works smoothly on a friend\'s screen. Its arm used', 'to freeze, jump and change its mind, and beds it had picked stayed full.'] },
   { build: 801, lines: ['Belt II and Belt III show their own colours in your pockets, chests and', 'the catalogue: grey, blue and gold.', 'A picker, planter, dryer or crate pusher that is on but has no power', 'has a lightning sign over it. It used to stand still and show nothing.'] },
