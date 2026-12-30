@@ -1286,7 +1286,7 @@ export class UI {
     if (typing && !fresh) return;   // not while they type: the next copy brings it
     const sc = body.scrollTop;
     if (fresh) { body.innerHTML = m.html; body.style.minHeight = ''; }
-    else {   // Build 478: a copy sent again replaces only the rows that changed: the rest keep their pictures, their place and their size (every row rebuilt blinked its icons and made the bench jump about)
+    else { body.querySelectorAll('.sent').forEach(e => { e.classList.remove('sent'); if (!e.classList.length) e.removeAttribute('class'); });   // Build 478: a copy sent again replaces only the rows that changed: the rest keep their pictures, their place and their size (every row rebuilt blinked its icons and made the bench jump about)
       const tmp = document.createElement('div'); tmp.innerHTML = m.html; const was = [...body.children], now = [...tmp.children];
       if (was.length === now.length) { for (let i = 0; i < now.length; i++) if (was[i].outerHTML !== now[i].outerHTML) { if (held && was[i].contains(held)) morph(was[i], now[i], held); else body.replaceChild(now[i], was[i]); } }
       else if (held) return;   // rows come or go: once they let go of it
@@ -1304,7 +1304,7 @@ export class UI {
   remoteWired() {
     if (this.remoteReady) return; this.remoteReady = true; const body = $('panel-body');
     const spot = (c, ev) => { const r = c.getBoundingClientRect(); return r.width && r.height ? { fx: +((ev.clientX - r.left) / r.width).toFixed(4), fy: +((ev.clientY - r.top) / r.height).toFixed(4) } : {}; };   // Build 290: where on a canvas, as a share of it
-    const send = (type, e, value) => { const p = pathTo(body, e); if (p) this.game.coop.uiEvent({ type, path: p, value, ...(e.tagName === 'CANVAS' && window.event ? spot(e, window.event) : {}), shift: !!window.event?.shiftKey, text: e.closest('button') ? (e.textContent || '').trim().slice(0, 40) : '', sig: e.closest('.pslot')?.dataset.k ?? null }); };   // Build 290: words checked on buttons only: a slot's count changes as it is clicked
+    const send = (type, e, value) => { const p = pathTo(body, e); if (p) this.game.coop.uiEvent({ type, path: p, value, ...(e.tagName === 'CANVAS' && window.event ? spot(e, window.event) : {}), shift: !!window.event?.shiftKey, text: e.closest('button') ? (e.textContent || '').trim().slice(0, 40) : '', sig: e.closest('.pslot')?.dataset.k ?? null }); if (p && (type === 'click' || type === 'contextmenu')) { const b = e.closest('button, .pslot:not(.empty)'); if (b) { b.classList.add('sent'); setTimeout(() => b.classList.remove('sent'), 1200); } } };   /* 798: it looks pressed until the host's answer redraws it */   // Build 290: words checked on buttons only: a slot's count changes as it is clicked
     body.addEventListener('click', e => { if (!this.openPanel?.remote) return; e.preventDefault(); e.stopPropagation(); if (dragged) return; if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && e.target.type !== 'checkbox' && e.target.type !== 'radio') return; send('click', e.target); }, true);
     body.addEventListener('contextmenu', e => { if (!this.openPanel?.remote) return; e.preventDefault(); e.stopPropagation(); send('contextmenu', e.target); }, true);   // right-click moves one
     body.addEventListener('change', e => { if (this.openPanel?.remote) send('change', e.target, e.target.type === 'checkbox' || e.target.type === 'radio' ? e.target.checked : e.target.value); }, true);

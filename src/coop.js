@@ -7,7 +7,7 @@
 // and untouched in their browser, and they keep a copy of the shared farm in case the host's computer is lost.
 import { Link, packFarm, unpackFarm } from './net.js';
 import { overlay, applyGuess, guessPress, guessHold, GUESS_KEEP } from './guess.js';   // Build 769
-import { slimPose, fullPose, holdDrift, farmParts, deltaJson, applyDelta } from './farmdelta.js';   // Build 746: what changed, not the whole farm
+import { slimPose, fullPose, holdDrift, farmParts, deltaJson, applyDelta, partsSum } from './farmdelta.js';   // Build 746: what changed, not the whole farm
 import { relay, tidyCode } from './relay.js';   // Build 659: the code server
 import { serialize, deserialize } from './save.js';
 import { CONFIG } from './config.js';
@@ -44,6 +44,10 @@ function pose(base, own, g, extra) {
   const fx = {}; for (const [k, e] of Object.entries(own.effects || {})) if (e) fx[k] = e;
   return { ...base, act: a ? { type: a.type, t: +a.t.toFixed(2), dur: a.dur, x: a.x, y: a.y, src: a.cistern ? 'tank' : a.clean ? 'clean' : null } : null, held: held || null, carrying: own.carrying || null, cc: own.carriedCrate || null, ride: own.riding?.h || null, ct: own.carriedThing || null, ch: own.carriedChest || null, fx, ...extra };
 }
+
+// Build 798: what a guest's own screen may draw before the host's copy comes: plain panels, nothing that acts as it opens
+const PEEKS = new Set(['chest', 'fchest', 'bench', 'seedrack', 'compost', 'crate', 'board', 'truck', 'dryer', 'henhouse', 'barn', 'stable', 'planter', 'stove', 'dispatch', 'sugarworks', 'mill', 'churn', 'mashtun', 'copper', 'cheesevat', 'icemachine', 'crock', 'bowl', 'oven', 'fridge', 'freezer', 'stockboard', 'kettle', 'packer', 'mixer', 'proofer', 'tunnel', 'vat', 'chopper', 'stockpot', 'piefill']);
+const QUIET = new Proxy({}, { get: () => () => {} });
 
 const quick = (l, m) => l.quick ? l.quick(m) : l.behind ? false : l.send(m);
 
@@ -521,7 +525,7 @@ export class Coop {
       if (now - this.lastMe >= (this.poseNow ? 16 : ME_EVERY)) { this.lastMe = now; this.poseNow = false; const ps = this.poses().map(slimPose); for (const l of G) quick(l, { t: 'all', ps }); }   /* Build 764: not onto a pile: it would only come late. 766: at once when a friend starts or ends something */
       if (now - (this.lastMk || 0) >= 200) { this.lastMk = now; const mk = this.game.state.market, away = G.filter(l => l.C && !l.C.trip && l.C.place?.at); if (mk && away.length) { const m = { t: 'mk', npcs: mk.npcs, haggle: mk.haggle, caller: mk.caller || null, artSold: mk.artSold || null, open: mk.open, counter: mk.counter }; for (const l of away) quick(l, m); } }   // Build 289: the shoppers move smoothly for a guest at the market
       if (now - this.lastFarm >= FARM_EVERY || (this.dirty && now - this.lastFarm >= QUICK_EVERY)) { const quick = now - (this.lastSlow || 0) < FARM_EVERY; if (this.packing || G.every(l => l.busy)) this.dirty = true; else { this.dirty = false; if (!quick) this.lastSlow = now; this.sendFarm(false, quick); } }   // Build 284: soon after anyone changes the farm
-    } else if (this.visiting && now - this.lastMe >= ME_EVERY && !this.game.stairs) {   // Build 343: not while walking through a door: the host has them in the new place
+    } else if (this.visiting && this.peekTick(now)) {} else if (this.visiting && now - this.lastMe >= ME_EVERY && !this.game.stairs) {   // Build 343: not while walking through a door: the host has them in the new place
       this.lastMe = now; const g = this.game, p = g.state.player, w = g.worldMouse(); if (this.links[0]) quick(this.links[0], { t: 'me', pn: this.pressN || 0, x: +p.x.toFixed(3), y: +p.y.toFixed(3), dir: p.dir, sit: p.sit || null, emo: g.emote ? { id: g.emote.id, n: g.emote.n } : null, moving: !!g.moving, sel: g.selected, wx: +w.x.toFixed(3), wy: +w.y.toFixed(3), held: !!g.mouseHeld });
     }
   }
@@ -529,11 +533,14 @@ export class Coop {
     if (this.packing || (!now && this.guests.every(l => l.busy))) return; this.packing = true; this.lastFarm = performance.now();
     try { const json = serialize(this.game.state), parts = farmParts(JSON.parse(json)), seq = this.farmSeq = (this.farmSeq || 0) + 1, at = performance.now(), packed = new Map(); let full = null;   /* Build 746: each guest gets what changed since what it last got */
       for (const l of this.guests) { if (l.busy && !now) { this.dirty = true; continue; }
-        if (!l.sentParts || l.needFull || at - (l.fullAt || 0) > FULL_EVERY) { full = full || await packFarm(json); l.send({ t: 'farm', p: full, seq }); l.sentParts = parts; l.sentSeq = seq; l.needFull = false; l.fullAt = at; this.sentBytes = (this.sentBytes || 0) + full.d.length; continue; }
-        const mine = quick ? holdDrift(l.sentParts, parts) : parts, dj = deltaJson(l.sentParts, mine); if (dj == null) continue;
-        let p = packed.get(l.sentSeq); if (!p) { p = await packFarm(dj); packed.set(l.sentSeq, p); } l.send({ t: 'fdelta', p, seq, base: l.sentSeq }); l.sentParts = mine; l.sentSeq = seq; this.sentBytes = (this.sentBytes || 0) + p.d.length; }
+        if (!l.sentParts || l.needFull) { full = full || await packFarm(json); l.send({ t: 'farm', p: full, seq }); l.sentParts = parts; l.sentSeq = seq; l.needFull = false; l.fullAt = at; this.sentBytes = (this.sentBytes || 0) + full.d.length; continue; }
+        const mine = quick ? holdDrift(l.sentParts, parts) : parts, dj = deltaJson(l.sentParts, mine); if (dj == null) { this.checkSum(l, at); continue; }
+        let p = packed.get(l.sentSeq); if (!p) { p = await packFarm(dj); packed.set(l.sentSeq, p); } l.send({ t: 'fdelta', p, seq, base: l.sentSeq }); l.sentParts = mine; l.sentSeq = seq; this.sentBytes = (this.sentBytes || 0) + p.d.length; this.checkSum(l, at); }
     } catch {} finally { this.packing = false; }
   }
+  // Build 798: now and then a guest's copy is checked by one short number; only a copy that has gone wrong gets the whole farm again
+  // (every guest got it every 30 seconds: a hiccup each time on a thin line)
+  checkSum(l, at) { if (at - (l.fullAt || 0) < FULL_EVERY) return; l.fullAt = at; l.send({ t: 'sum', seq: l.sentSeq, h: partsSum(l.sentParts) }); }
   // the others ease towards where they were last said to be, and their feet move while they do
   glide(dt) {
     for (const P of this.peers.values()) {
@@ -597,7 +604,7 @@ export class Coop {
     if (m.t === 'lobby') { this.lobby = m; { const mine = (m.players || []).find(q => q.slot === this.slot); if (mine) this.look = normLook(mine.look); } if (m.phase === 'lobby' && this.own) this.backToLobby(); this.redraw(); return; }
     if (m.t === 'start') { this.fresh = !!m.fresh; this.at = m.at || null; this.farmBase = null; this.farmSeq = null; return; }   /* Build 746: a new game: no copy to build on */   // Build 318: at: where they stood before a drop
     if (m.t === 'own') { this.mine = m.own; const g = this.game; if (this.own) { const was = JSON.stringify(g.state.inventory?.slots); dress(g.state, this.mine); this.ownTables(g.state); if (this.ui.openPanel?.key === 'cutboard' && JSON.stringify(g.state.inventory?.slots) !== was) this.ui.refresh(); } return; }   // Build 292: the board's pocket row follows your pockets   // Build 284: your pockets and needs, as the host has them
-    if (m.t === 'toast') { if (this.visiting) this.ui.toastRes(m); return; }
+    if (m.t === 'toast') { if (m.ok === false && this.peeked) this.peeked.until = 0;   /* 798: refused */ if (this.visiting) this.ui.toastRes(m); return; }
     if (m.t === 'ground') { if (this.visiting && Number.isInteger(m.x) && Number.isInteger(m.y)) this.game.coopShow = { x: m.x, y: m.y, until: performance.now() + 9000 }; return; }   // Build 471: a coop's or barn's ground, shown on the guest's screen
     if (m.t === 'sat') { if (this.visiting) { const p = this.game.state.player; p.x = m.x; p.y = m.y; p.sit = m.sit; p.dir = 'up'; this.ui.closePanel(); this.game.sound.play('drop'); } return; }   // Build 484: sat down, by the host (488: the seat is the view, no panel)
     if (m.t === 'rpos') { if (this.visiting && !m.R) this.view = null; if (this.visiting && m.R && !(this.game.race && !this.game.race.result)) this.view = { R: m.R, at: performance.now() }; return; }   // Build 484: a race being run, for the stand
@@ -626,7 +633,7 @@ export class Coop {
       if (m.cel && s.market) { const c = CZ.ensureCellar(s); for (const k of Object.keys(c)) if (!(k in m.cel)) delete c[k]; Object.assign(c, m.cel); if (this.mine) { this.mine.cellar = {}; for (const k of CZ.OWN_TABLES) if (m.cel[k] != null) this.mine.cellar[k] = m.cel[k]; } }
       if (m.tile && s.world?.tiles[m.tile.i]) s.world.tiles[m.tile.i].obj = m.tile.obj;   // Build 292: the board as the move left it
       if (m.money != null) s.money = m.money; then?.(m.r || { ok: false, msg: '' }); return; }
-    if (m.t === 'panel') { if (!this.visiting) return; if (m.close) { if (this.ui.openPanel?.remote) { this.ui.openPanel.remote = false; this.ui.closePanel(); } else if (LOCAL_KEYS.has(this.ui.openPanel?.key)) this.ui.closePanel(); } else if (!this.ui.openPanel || this.ui.openPanel.remote) this.ui.showRemote(m); return; }
+    if (m.t === 'panel') { if (!this.visiting) return; { const K = this.peeked; this.peeked = null; if (K?.shut) { if (!m.close) this.peeked = K; return; } }   /* Build 798: shut again before the host's copy came: that copy is let go by */ if (m.close) { if (this.ui.openPanel?.remote) { this.ui.openPanel.remote = false; this.ui.closePanel(); } else if (LOCAL_KEYS.has(this.ui.openPanel?.key)) this.ui.closePanel(); } else if (!this.ui.openPanel || this.ui.openPanel.remote) this.ui.showRemote(m); return; }
     if (m.t === 'snow') { if (this.visiting && this.myGuestPlace() === 'farm' && Array.isArray(m.a)) this.game.snowAt(...m.a.map(Number)); return; }   // Build 644
     if (m.t === 'fx') { if (this.visiting && this.echoed(m.k === 'plant' ? 'plant!' : m.k) && Math.hypot((m.o?.x ?? 0) - this.game.state.player.x, (m.o?.y ?? 0) - this.game.state.player.y) < 4) return; if (this.visiting && (m.place || 'farm') === this.myGuestPlace() && m.o) this.game.applyFx(m.k, m.o); return; }   // Build 701
     if (m.t === 'float') { if (this.visiting && (m.place || 'farm') === this.myGuestPlace()) this.game.floats.push({ text: m.a[0], x: m.a[1], y: m.a[2], color: m.a[3], t: 0 }); return; }
@@ -635,6 +642,7 @@ export class Coop {
  if (q.slot === this.slot) { this.self = q; continue; } seen.add(q.slot); let P = this.peers.get(q.slot); if (!P) this.peers.set(q.slot, P = { slot: q.slot, x: q.x, y: q.y, walkT: 0, seen: true }); const was = P.place; Object.assign(P, q, { look: typeof q.look === 'string' ? q.look : q.look | 0, tx: q.x, ty: q.y, x: P.x, y: P.y, moving: !!q.moving });
         if (this.visiting && was !== undefined && was !== P.place) { const mine = this.myGuestPlace(); if (P.place === 'road') { if (!q.run) this.ui.toast(`${q.name} set off down the track`); } else if (P.place === mine) this.ui.toast(`${q.name} is here`); } }
       for (const k of [...this.peers.keys()]) if (!seen.has(k)) this.peers.delete(k); return; }
+    if (m.t === 'sum') { this.farmQ = (this.farmQ || Promise.resolve()).then(() => { if (this.farmBase && this.farmSeq === m.seq && partsSum(farmParts(this.farmBase)) !== m.h) { this.sumBad = (this.sumBad || 0) + 1; this.links[0]?.send({ t: 'needfull' }); } }).catch(() => {}); return; }   // Build 798
     if ((m.t !== 'farm' && m.t !== 'fdelta') || this.role !== 'guest') return;
     this.farmIn = (this.farmIn || 0) + 1; const job = async () => { this.farmStart = (this.farmStart || 0) + 1; try {   /* Build 746: the whole farm, or the changes laid on the copy they were made against; one at a time, in order */
       if (m.t === 'farm') { const j = await unpackFarm(m.p); this.farmBase = JSON.parse(j); this.farmSeq = m.seq ?? null; return j; }
@@ -661,8 +669,19 @@ export class Coop {
   }
   myGuestPlace() { const g = this.game; return (g.trip && !g.inWatch) || g.drive || g.station || g.jail ? 'road' : this.placeOf(g.state); }
   // Build 285: a guest's panel: what they did in it, and closing it
+  // Build 798 (Cillian: the wait after E). A guest's own screen draws the panel the moment they ask, from the farm it already has,
+  // with the same code and into a hidden copy, as the host does for them; it shows as if it had come from the host, whose own
+  // copy lands on it a round trip later and puts right whatever differs. What they click before then goes across in order
+  peek(t) {
+    const g = this.game, ui = g.ui, snd = g.sound; if (!this.visiting || !t || !PEEKS.has(t.key) || ui.openPanel || this.peeked || g.stairs || g.trip || g.sleeping || g.state.riding || g.state.carrying || this.self?.act || this.doing) return;
+    if (t.key === 'crate' && g.state.parcels?.length) return; const C = this.peekC || (this.peekC = { link: { send() {} } }); let snap = null;
+    try { const R = this.uiFor(C); R.toast = () => {}; g.ui = R; g.sound = QUIET; inRoot(C.skel, t.open); if (R.openPanel) snap = panelSnapshot(C.skel); R.closePanel(); } catch { snap = null; } finally { g.ui = ui; g.sound = snd; }
+    if (!snap) return; this.peeked = { until: performance.now() + (this.rtt || 100) + 2500 }; ui.showRemote(snap);
+  }
+  // the host never opened it (somebody got there first, or it is gone): put it away
+  peekTick(now) { const K = this.peeked; if (!K || now < K.until) return; this.peeked = null; if (!K.shut && this.ui.openPanel?.remote) { this.ui.closePanel(); this.peeked = null; } }
   uiEvent(m) { if (this.visiting) this.links[0]?.send({ t: 'uiev', ...m }); }
-  uiClose(local = false) { if (this.visiting) this.links[0]?.send({ t: 'uiclose', local }); }
+  uiClose(local = false) { if (this.peeked) this.peeked.shut = true; if (this.visiting) this.links[0]?.send({ t: 'uiclose', local }); }
   // Build 291: a move at a table, asked of the host; then() runs with the answer
   czAsk(name, args, then, mod = 'CZ') { if (!this.visiting) return; const id = this.czN = (this.czN || 0) + 1; (this.czWait || (this.czWait = new Map())).set(id, then); this.links[0]?.send({ t: 'in', k: 'cz', name, args, id, mod }); }
   // your own games at the tables over the cellar the host sent (the farm comes with the host's)

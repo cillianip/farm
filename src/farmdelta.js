@@ -26,10 +26,23 @@ export function deltaJson(prev, cur) {
 }
 // Build 764: a quick send, right after somebody does something: a tile where only a drift changed (a crop a hair taller, a bed a
 // hair drier) keeps the text the guest has, and goes with the next two-second send. Every growing crop went with every action before
-const whole = t => t.replace(/(\d)\.\d+(e-?\d+)?/g, '$1');
+// Build 798: a drift is told by its name: what only ever creeps (growth, moisture, a machine's clock) and has crept less than
+// DRIFT_STEP. A crop that has just ripened, a pour, or anything else at all goes at once
+const DRIFT = /"(growth|moisture|ch|cs|cw|health|wAt|runMins|run|done|allMins|slowMins|heatMins|bakeMins|riseMins|baked|proof|cold|rest|at|prog)":(-?\d+(?:\.\d+)?(?:e-?\d+)?)/g, DRIFT_STEP = 3;
+const drifted = (a, b) => {
+  const A = [], B = []; if (a.replace(DRIFT, (m, k, v) => (A.push(k, +v), k)) !== b.replace(DRIFT, (m, k, v) => (B.push(k, +v), k))) return false;
+  for (let i = 1; i < A.length; i += 2) if (Math.abs(A[i] - B[i]) >= DRIFT_STEP || (A[i] >= 100) !== (B[i] >= 100) && A[i - 1] === 'growth') return false;
+  return true;
+};
 export function holdDrift(prev, cur) {
   if (prev.tiles.length !== cur.tiles.length) return cur;
-  return { ...cur, tiles: cur.tiles.map((t, i) => { const p = prev.tiles[i]; return t === p || t === undefined || p === undefined || whole(t) !== whole(p) ? t : p; }) };
+  return { ...cur, tiles: cur.tiles.map((t, i) => { const p = prev.tiles[i]; return t === p || t === undefined || p === undefined || !drifted(p, t) ? t : p; }) };
+}
+// Build 798: a farm's parts in one short number, so a guest's copy can be checked without sending the farm again
+export function partsSum(P) {
+  let h = 2166136261; const add = s => { for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); h = Math.imul(h ^ 31, 16777619); };
+  for (const part of [P.top, P.world]) for (const k of Object.keys(part).sort()) if (part[k] !== undefined) { add(k); add(part[k]); }
+  for (const t of P.tiles) add(t ?? 'null'); return h >>> 0;
 }
 // a delta (parsed) laid onto the farm object it was made against
 export function applyDelta(obj, d) {

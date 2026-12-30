@@ -7884,6 +7884,17 @@ await test('Build 797: nothing goes overripe asleep; Excellent on three stars in
   // counted
   s.stats.made = {}; delete s.stats.bestDish; S.noteBatch(s, { name: 'Cherry Jam', dish: 'jam', grade: 3, each: 9 }, 8, null, {}); S.noteBatch(s, { name: 'Loaf', dish: 'loaf', grade: 2, each: 4 }, 3, null, {}); assert.deepEqual(s.stats.made, { jam: [0, 0, 0, 8, 0], bread: [0, 0, 3, 0, 0] }); assert.equal(s.stats.bestDish.name, 'Cherry Jam');
 });
+await test('Build 798: a machine clock is a drift, a ripe crop or a pour is not; one short number tells a good copy from a bad one; machines found as before', async () => {
+  const F = await import('../src/farmdelta.js'), copy = o => JSON.parse(JSON.stringify(o)), farm = (...t) => ({ money: 5, world: { w: 2, tiles: t } });
+  const held = (a, b) => { const pa = F.farmParts(farm(a)), h = F.holdDrift(pa, F.farmParts(farm(b))); return h.tiles[0] === pa.tiles[0]; };
+  assert.ok(held({ t: 'floor', obj: { kind: 'generator', runMins: 4.2 } }, { t: 'floor', obj: { kind: 'generator', runMins: 5.1 } }), 'a clock waits'); assert.ok(!held({ t: 'floor', obj: { kind: 'generator', runMins: 4.2 } }, { t: 'floor', obj: { kind: 'generator', runMins: 9 } }), 'not for long');
+  assert.ok(held({ t: 'grass', crop: { growth: 10 } }, { t: 'grass', crop: { growth: 11 } })); assert.ok(!held({ t: 'grass', crop: { growth: 99.9 } }, { t: 'grass', crop: { growth: 100 } }), 'ripe goes at once');
+  assert.ok(!held({ t: 'floor', obj: { kind: 'chest', slots: [{ kind: 'sugar', qty: 4 }] } }, { t: 'floor', obj: { kind: 'chest', slots: [{ kind: 'sugar', qty: 5 }] } }), 'one sugar more goes at once'); assert.ok(!held({ t: 'grass', moisture: 1 }, { t: 'grass', moisture: 1, crop: { growth: 0 } }));
+  const s = newFarm(5), a = JSON.parse(serialize(s)); s.money += 3; s.world.tiles[7].moisture = 0.5; const b = JSON.parse(serialize(s)), pb = F.farmParts(b), g = F.applyDelta(copy(a), JSON.parse(F.deltaJson(F.farmParts(a), pb)));
+  assert.equal(F.partsSum(F.farmParts(g)), F.partsSum(pb), 'a good copy'); assert.notEqual(F.partsSum(F.farmParts(a)), F.partsSum(pb)); g.world.tiles[9].moisture = 0.123; assert.notEqual(F.partsSum(F.farmParts(g)), F.partsSum(pb), 'one bed wrong shows');
+  for (const k of ['picker', 'hopper', 'dryer', 'stove', 'fridge', 'freezer', 'kettle', 'packer', 'piefill', 'mill', 'xmastree']) assert.ok(S.isMachine({ obj: { kind: k } }), k); for (const t of [null, undefined, {}, { obj: null }, { obj: { kind: 'chest' } }]) assert.ok(!S.isMachine(t));
+  const co = (await import('node:fs')).readFileSync(new URL('../src/coop.js', import.meta.url), 'utf8'); assert.ok(co.includes('if (!l.sentParts || l.needFull) {') && co.includes("t: 'sum'"), 'the whole farm only when it is needed');
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
