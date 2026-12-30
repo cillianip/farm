@@ -129,7 +129,7 @@ CARDS.cheese = { hand: { nodes: [
   { x: 274, y: 88, label: 'Stir it', art: () => cheeseVatSprite('cut', 9, 0), tip: 'Once it sets: a few stirs for a soft cheese, many for a hard one. Drain it into a wheel.' },
   { x: 274, y: 166, label: 'A wheel', big: true, art: () => wheelIcon('hard'), tip: 'Soft or hard, named for its milk and what went in.' },
   { x: 176, y: 166, label: 'The cave', wide: true, art: () => cshelfSprite(['hard', 'soft', 'blue']), tip: 'It ages on a shelf: soft at its best in days, hard in two weeks and far dearer. Now and then one turns blue.' },
-  { x: 72, y: 166, label: 'Sell', art: van, wide: true, tip: 'The van and the online shop take it. A hard cheese keeps for weeks.' }],
+  { x: 72, y: 166, label: 'Sell', art: van, wide: true, tip: 'The van and the online shop take it. Cheese never goes mouldy: sell it when you like.' }],
   edges: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6]] } };
 // Build 653: ale, brewing's card (the plan of 21 Dec, build four): grain to malt, the mash, the boil with hops, a cask with yeast, the cave, the bottles, the van and the bar
 const AMBER = [30, 0.85, 0.45];

@@ -4927,7 +4927,7 @@ await test('Build 436: cheese: the vat on power takes milk and salt (and crops s
   s.minutes = at0 + S.peakDays(wS) * 1440; const sBest = S.wheelWorth(s, wS); s.minutes = at0 + S.peakDays(wH) * 1440; const hBest = S.wheelWorth(s, wH);
   assert.ok(Math.abs(sBest / soft.base - S.peakMult(wS)) < 0.02 && Math.abs(hBest / hard.base - Q.age.hardMult) < 0.02, 'their best'); assert.ok(S.peakMult(wS) < S.peakMult(wH)); assert.ok(S.peakDays(wH) > 2.5 * S.peakDays(wS));
   s.minutes = at0 + (S.peakDays(wH) + 10) * 1440; assert.ok(S.wheelWorth(s, wH) < hBest, 'past its best, less'); const off = S.wheelOff(s, wH); assert.equal(off.each, S.wheelWorth(s, wH)); assert.ok(!('shelvedAt' in off));
-  assert.ok(S.freshness(off, s.minutes) === 1 && S.freshness(off, s.minutes + 1440 * (Q.keep.hard.spoil + 1)) === 0, 'it keeps weeks, then not');
+  assert.ok(S.freshness(off, s.minutes) === 1 && S.freshness(off, s.minutes + 1440 * 60) === 1, 'off the shelf it keeps for good (Build 808)');
 });
 await test('Build 437: cheese pays: a hard wheel at its best is worth several times its milk raw and more than butter; a shelf has its holds; the cheese how-to card is there, opened by the vat and the cave', async () => {
   const { salePrice } = await import('../src/economy.js'), { CARDS, HOW_DISHES } = await import('../src/render/howto.js').catch(() => ({})), { HOWTO } = await import('../src/ladder.js');
@@ -7978,6 +7978,15 @@ await test('Build 807: races in card order; no two horses alike; the course is o
   assert.ok(at0.some((x, i) => Math.abs(V.curds.P[i].x - x) > 5), 'the paddle moves the curd'); const big = V.curds.P[0].s; K.vatCurds(V, 12, 12, null, t += 16); assert.ok(V.curds.P.length > n0 * 5 && V.curds.P[0].s < big, 'stirred, it breaks smaller');
   for (let f = 0; f < 600; f++) K.vatCurds(V, 12, 12, null, t += 16.7); assert.ok(Math.abs(V.curds.turn) < 0.01, 'it comes to rest'); assert.ok(V.curds.P.every(p => p.x > IX && p.x < IX + IW && p.y > IT && p.y < IB), 'and stays in the vat');
   const L = G.entries().find(x => x.title === 'Shelf life').lines.join(' '); assert.ok(L.includes('milk <b>12 days</b>') && L.includes('meat <b>10 days</b>') && !L.includes('several times'), 'the fridge in days'); assert.ok(G.entries().find(x => x.title === 'Cheese and the cave').lines.some(l => l.includes('Masterpiece') && l.includes('×1.3')), 'what a Masterpiece is');
+});
+await test('Build 808: every door has a name and an answer; the cave for a guest; cheese on one clock; a bar full at her own best', async () => {
+  const fs = await import('node:fs'), rd = f => fs.readFileSync(new URL('../src/' + f, import.meta.url), 'utf8'), g = rd('game.js'), co = rd('coop.js'), ui = rd('ui.js'), C = await import('../src/cold.js'), CH = await import('../src/cheese.js');
+  const names = new Function(`return ${g.match(/export const DOOR_NAMES = (\{[\s\S]*?\});/)[1]}`)(), dirs = new Set([...(g + ui).matchAll(/useStairs\(([^)]*)\)/g)].flatMap(m => [...m[1].matchAll(/'([a-zA-Z]+)'/g)].map(q => q[1])).filter(d => /(In|Out|Up|Down)$|^(up|down)$/.test(d)));
+  assert.ok(dirs.size >= 16, `${dirs.size} doors found`); for (const d of dirs) assert.ok(names[d]?.[0], `the door ${d} has no name in DOOR_NAMES`); assert.equal(names.caveDown[0], 'THE AGEING CAVE'); assert.notEqual(names.caveUp[0], 'THE MARKET');
+  assert.ok(co.includes("m.k === 'stairs' ? Math.hypot("), 'the host answers any door taken'); assert.ok(/guestStairs\(dir\) \{\n    const no = this\.doorNo\(dir\); if \(no\) \{ this\.guest\?\.link\?\.send\(\{ t: 'stairsNo' \}\)/.test(g), 'and any door refused');
+  const rooms = new Set([...['market', 'cellar', 'hall', 'butcher', 'fishmarket', 'icestore', 'course'].map(f => { try { return rd(f + '.js'); } catch { return ''; } }).join('').matchAll(/room = '([a-z]+)'/g)].map(m => m[1])), PL = ui.match(/const PLACE = (\{[^}]*\})/)[1]; for (const r of [...rooms, 'cave', 'farm', 'road']) assert.ok(PL.includes(`${r}: `), `Settings has no word for the place ${r}`);
+  const s = newFarm(9), w = { kind: 'dish', dish: 'cheese', firm: 0.2, grade: 4, base: 100, each: 100, aged: 0, made: s.minutes, shelvedAt: s.minutes, name: 'x', qty: 1 }; s.minutes += 1440 * 3; const off = CH.wheelOff(s, w), v = off.each; assert.ok(v > 130, 'aged, dearer'); s.minutes += 1440 * 60; assert.ok(!C.isSpoiled(off, s.minutes) && C.eachNow(off, s.minutes) === v && C.freshNote(off, s.minutes) === '', 'and sixty days in a pocket change nothing');
+  assert.ok(ui.includes('Math.min(1, sv / gv)') && !ui.includes('gene-pot'), 'the bar is full at her own best');
 });
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);

@@ -286,7 +286,7 @@ export class Coop {
       else if (m.k === 'swap') { const inv = g.state.inventory.slots, a = m.a | 0, b = m.b | 0; if (a !== b && a < inv.length && b < inv.length) { S.moveSlot(g.state, g.state.inventory, a, g.state.inventory, b); g.selected = b; g.sound.play('move'); } }
     });
     if (C.trip) {}   // set off: their walk has begun
-    else if (`${!!C.place.at}|${C.place.room}` !== pl0) { C.link.send({ t: 'place', place: C.place, x: C.player.x, y: C.player.y, dir: C.player.dir }); C.placeSent = performance.now(); }   // Build 289: somewhere else now
+    else if (m.k === 'stairs' ? Math.hypot(C.player.x - x0, C.player.y - y0) > 0.05 : `${!!C.place.at}|${C.place.room}` !== pl0) {   /* Build 808 (Cillian: the cave doesn't work in multiplayer): any door taken is answered, not only one between two rooms of the market: the cave is on the farm, so a guest waited in the dark and was put back */ C.link.send({ t: 'place', place: C.place, x: C.player.x, y: C.player.y, dir: C.player.dir }); C.placeSent = performance.now(); }   // Build 289: somewhere else now
     else if (Math.hypot(C.player.x - x0, C.player.y - y0) > 0.05) { C.link.send({ t: 'pos', x: C.player.x, y: C.player.y, dir: C.player.dir }); this.carryWheels(C); }   // Build 287: moved by what they did (onto the forklift's seat)
     this.touched(C, true);
   }
@@ -324,7 +324,7 @@ export class Coop {
   // Build 338: everyone in the game now and where they are, for Settings
   who() {
     if (this.role !== 'host' && !this.visiting) return [];
-    return this.roster().map(P => { const mine = P.slot === (this.role === 'host' ? 0 : this.slot), l = this.guests.find(q => q.slot === P.slot), place = mine ? this.myPlace() : this.role === 'host' ? (l?.C ? this.placeOfC(l.C) : 'farm') : this.peers.get(P.slot)?.place || 'farm'; return { ...P, mine, place }; });
+    return this.roster().map(P => { const mine = P.slot === (this.role === 'host' ? 0 : this.slot), l = this.guests.find(q => q.slot === P.slot), at = mine ? this.myPlace() : this.role === 'host' ? (l?.C ? this.placeOfC(l.C) : 'farm') : this.peers.get(P.slot)?.place || 'farm', body = mine ? this.game.state.player : this.role === 'host' ? l?.C?.player : this.peers.get(P.slot), place = at === 'farm' && body && S.inCave({ player: body }) ? 'cave' : at; return { ...P, mine, place }; });
   }
   placeOfC(C) { return C.trip || this.inRun(C.slot) ? 'road' : C.place?.at ? C.place.room || 'square' : 'farm'; }   // Build 381: out on the freight run
   atMarket() { const g = this.game, L = this.ctxs.filter(C => !C.trip && C.place?.at).map(C => C.slot); if (g.state.market?.at && !g.trip) L.unshift(0); return L; }   // Build 789

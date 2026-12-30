@@ -100,6 +100,10 @@ const caskAt = (ctx, c, x, y) => { const u = CONFIG.scale; ctx.drawImage(caskIco
 const crateAt = (ctx, img, x, y, w, h) => { const W = w * img.width / 20, H = h * img.height / 16;   /* Build 513: the small crate is 20×16 */ ctx.drawImage(img, Math.round(x - (W - w) / 2), Math.round(y + h - H), Math.round(W), Math.round(H)); };
 const QUEASY = new WeakMap(), SICK = [[[241, 199, 161], [204, 214, 150]], [[217, 167, 132], [168, 180, 116]]], queasySprite = img => { let c = QUEASY.get(img); if (c) return c; c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const g = c.getContext('2d'); g.drawImage(img, 0, 0); const d = g.getImageData(0, 0, c.width, c.height), a = d.data; for (let i = 0; i < a.length; i += 4) for (const [f, t] of SICK) if (a[i] === f[0] && a[i + 1] === f[1] && a[i + 2] === f[2]) { a[i] = t[0]; a[i + 1] = t[1]; a[i + 2] = t[2]; } g.putImageData(d, 0, 0); QUEASY.set(img, c); return c; };
 const STOCK_ARROW = ['ooooooooooo', 'ohhhhhhhyso', '.oyyyyyyso.', '..oyyyyso..', '...oyyso...', '....oyo....', '.....o.....'];   /* Build 735 */
+// Build 808 (Cillian: the cave underground says the market): the name held in the dark behind every door, and the line under
+// it. A door with no name here shows none; a test looks for one for every door in the game
+export const DOOR_NAMES = { caveDown: ['THE AGEING CAVE', 'COOL AND STILL'], caveUp: ['THE FARM'], courseIn: ['THE RACES'], courseOut: ['THE MARKET'], terraceUp: ['THE STAND', 'SIT BY A ROW: E'], terraceDown: ['THE CONCOURSE'], paddockOut: ['THE START', 'THE WALK TO THE GATE'], paddockIn: ['THE CONCOURSE'],
+  butcherIn: ["THE BUTCHER'S"], butcherOut: ['THE MARKET'], fishIn: ['THE FISH MARKET'], fishOut: ['THE MARKET'], storeIn: ['ICE CREAM'], storeOut: ['THE MARKET'], hallIn: ['THE EXCHANGE', 'SHARES · THE BANK · THE TREASURY'], hallOut: ['THE MARKET'], down: ['THE ROOT CELLAR', 'OPEN ALL HOURS'], up: ['THE MARKET'], vaultIn: ['THE VAULT', 'HIGH STAKES'], vaultOut: ['THE ROOT CELLAR'] };
 export class Game {
   constructor(canvas) {
     this.canvas = canvas;
@@ -2893,7 +2897,7 @@ export class Game {
       const t0 = this.stairs.t - 0.9, D = 1.9, a = t0 < 0 ? 0 : t0 < 0.4 ? t0 / 0.4 : t0 < D - 0.4 ? 1 : Math.max(0, 1 - (t0 - (D - 0.4)) / 0.5);
       if (a > 0) { ctx.fillStyle = `rgba(8,6,14,${a.toFixed(3)})`; ctx.fillRect(0, 0, this.vw, this.vh); }
       const ca = t0 < 0.25 ? 0 : t0 < 0.55 ? (t0 - 0.25) / 0.3 : t0 < D - 0.5 ? 1 : Math.max(0, 1 - (t0 - (D - 0.5)) / 0.3);
-      if (ca > 0) { const sc = Math.max(3, Math.round(CONFIG.scale)), dir = this.stairs.dir, txt = dir === 'courseIn' ? 'THE RACES' : dir === 'courseOut' ? 'THE MARKET' : dir === 'butcherIn' ? "THE BUTCHER'S" : dir === 'butcherOut' ? 'THE MARKET' : dir === 'fishIn' ? 'THE FISH MARKET' : dir === 'fishOut' ? 'THE MARKET' : dir === 'storeIn' ? 'ICE CREAM' : dir === 'storeOut' ? 'THE MARKET' : dir === 'hallIn' ? 'THE EXCHANGE' : dir === 'hallOut' ? 'THE MARKET' : dir === 'vaultIn' ? 'THE VAULT' : dir === 'down' || dir === 'vaultOut' ? 'THE ROOT CELLAR' : dir === 'terraceUp' ? 'THE STAND' : dir === 'paddockOut' ? 'THE START' : dir === 'terraceDown' || dir === 'paddockIn' ? 'THE CONCOURSE' : 'THE MARKET', sub = dir === 'hallIn' ? 'SHARES · THE BANK · THE TREASURY' : dir === 'down' ? 'OPEN ALL HOURS' : dir === 'vaultIn' ? 'HIGH STAKES' : dir === 'terraceUp' ? 'SIT BY A ROW: E' : dir === 'paddockOut' ? 'THE WALK TO THE GATE' : '';   /* Build 530: words for the racecourse's doors (they said THE MARKET) */
+      if (ca > 0) { const sc = Math.max(3, Math.round(CONFIG.scale)), dir = this.stairs.dir, [txt, sub = ''] = DOOR_NAMES[dir] || [''];   /* Build 530: words for the racecourse's doors (they said THE MARKET) */
         drawText(ctx, txt, (this.vw - textWidth(txt, sc)) / 2, this.vh / 2 - 6 * sc, `rgba(246,196,83,${ca.toFixed(2)})`, sc, null);
         if (sub) drawText(ctx, sub, (this.vw - textWidth(sub, 2)) / 2, this.vh / 2 + 4 * sc, `rgba(245,230,195,${(ca * 0.8).toFixed(2)})`, 2, null); } }
     if (this.trip) { const t0 = this.trip.t, W = this.trip.walk, a = W ? (t0 < 0.35 ? t0 / 0.35 : t0 >= W - 0.45 ? Math.max(0, 1 - (t0 - (W - 0.45)) / 0.45) : this.inWatch ? 0 : 1) : t0 < 0.35 ? t0 / 0.35 : t0 >= 2.95 ? Math.max(0, 1 - (t0 - 2.95) / 0.45) : 1; ctx.fillStyle = `rgba(8,6,14,${a.toFixed(3)})`; ctx.fillRect(0, 0, this.vw, this.vh); }   // to black, and back from it
@@ -3354,6 +3358,8 @@ export class Game {
     if (dir === 'down' && CZ.repBarred(s, 'cellar')) return CZ.barredWords('cellar');
     if (dir === 'down' && !S.cellarOpen(s)) return S.lockWords('The Root Cellar', CONFIG.unlocks.cellar, s);
     if (dir === 'hallIn' && !S.exchangeOpen(s)) return S.lockWords('The Exchange', CONFIG.unlocks.exchange, s);
+    if (dir === 'vaultIn' && CZ.repBarred(s, 'vault')) return CZ.barredWords('vault');
+    if (dir === 'vaultIn' && !CZ.vaultOpen(s)) return S.lockWords('The Vault', CONFIG.casino.vault.unlock, s);   /* Build 808 */
     if (dir === 'fishIn' && !S.fishOpen(s)) return 'The fish market is for fish farmers: it opens to you with the Fish group';
     return null;
   }
@@ -3377,10 +3383,9 @@ export class Game {
   }
   // a guest at a door, on the host, as them: shut or not, then in (no walk: their screen fades on its own)
   guestStairs(dir) {
-    if (this.state.carrying && !(this.state.carrying === 'birds' && /^butcher/.test(dir))) return this.ui.toast('Put down what you carry first');
-    if (this.state.barrow?.held) { this.state.barrow.held = false; this.state.barrow.doorDrop = true; }   // Build 331: the barrow waits in the square (708: and comes home with you)
-    const shut = dir === 'down' && CZ.repBarred(this.state, 'cellar') ? CZ.barredWords('cellar') : dir === 'down' && !S.cellarOpen(this.state) ? S.lockWords('The Root Cellar', CONFIG.unlocks.cellar, this.state) : dir === 'hallIn' && !S.exchangeOpen(this.state) ? S.lockWords('The Exchange', CONFIG.unlocks.exchange, this.state) : null;
-    if (shut) { this.guest?.link?.send({ t: 'stairsNo' }); return this.ui.toast(shut, 'warn'); }
+    const no = this.doorNo(dir); if (no) { this.guest?.link?.send({ t: 'stairsNo' }); return this.ui.toast(no, 'warn'); }   /* Build 808: one list of refusals for everyone (a guest could not take a cask down to the cave), and never a silent one */
+    if (this.state.hcart?.held && !this.state.market?.at) S.unhitchHcart(this.state, this.state.riding?.h);
+    if (this.state.barrow?.held && this.state.market?.at) { this.state.barrow.held = false; this.state.barrow.doorDrop = true; }   // Build 331: the barrow waits in the square (708: and comes home with you)
     const { r, to } = this.stairsChange(dir), p = this.state.player; if (r && r.ok === false) { this.guest?.link?.send({ t: 'stairsNo' }); if (r.msg) this.ui.toastRes(r); return; }   /* Build 750: and the guest's screen comes back out at once */   /* Build 701: a door that said no moves nobody (a guest on horseback was put down in the middle of the square) */ p.dir = this.faceWay(p, to, p.dir); p.x = to.x; p.y = to.y; p.sit = null; if (r?.msg) this.ui.toastRes(r); this.sound.play('move');
   }
   // Build 792 (Cillian, more than once: walking backwards through a door): you face the way you are moving, at every door, both ways

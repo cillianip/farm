@@ -4,7 +4,7 @@
 // a soft cheese, many a hard one (its firmness, 0 to 1). Drained
 // into the mould it is a wheel. On a shelf in the cave a wheel ages and grows dearer, up to its best (a soft cheese in a few
 // days, a hard one in a couple of weeks), slowly less after; now and then one turns blue. Off the shelf it is food: the van
-// and the shop take it, worth what it had aged to, and it keeps (a soft one a few days, a hard one weeks).
+// and the shop take it, worth what it had aged to, and it keeps for good (Build 808: only the shelf changes it).
 import { masteryMult, masteryTier } from './ladder.js';   /* Build 612: mastery */
 import { CONFIG } from './config.js';
 import { tileAt } from './world.js';
@@ -100,7 +100,7 @@ export const wheelDays = (state, w) => (w.aged || 0) + (w.shelvedAt != null ? (s
 export function ageMult(w, days) { const P = peakDays(w), M = peakMult(w); if (days <= P) return 1 + (M - 1) * (days / P); return Math.max(M * Q().age.floor, M * (1 - Q().age.fall * (days - P))); }
 export const wheelWorth = (state, w) => r2((w.base ?? w.each ?? 0) * ageMult(w, wheelDays(state, w)) * (w.blue ? Q().blue.mult : 1));
 export function wheelAgeWords(state, w) { const d = wheelDays(state, w), P = peakDays(w); return `${Math.floor(d)} ${Math.floor(d) === 1 ? 'day' : 'days'}${d >= P - 0.05 ? d > P + 1 ? ' · past its best' : ' · at its best' : ` · best in ${Math.ceil(P - d)}`}`; }
-// off the shelf: what it had aged to becomes its price, and its keeping clock starts
+// off the shelf: what it had aged to becomes its price
 export function wheelOff(state, w) { const d = wheelDays(state, w), out = { ...w, aged: r2(d), each: wheelWorth(state, w), made: state.minutes }; delete out.shelvedAt; out.name = `${(w.name || 'Cheese').replace(/ \((young|mature|at its best|vintage|ripe)\)$/, '')}${d >= 1 ? ` (${d >= peakDays(w) * 1.25 ? 'vintage' : d >= peakDays(w) * 0.8 ? 'at its best' : 'young'})` : ''}`; if (w.blue && !/^Blue /.test(out.name)) out.name = 'Blue ' + out.name; out.stamp = (String(state.player?.name || '').trim()[0] || 'F').toUpperCase(); return out; }   /* Build 552: off the shelf it carries the farm's stamp */
 // each morning, a wheel on a shelf may turn blue: more likely the longer it has aged (never a fresh soft one)
 export function cheeseMorning(state) {
