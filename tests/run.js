@@ -7909,6 +7909,12 @@ await test('Build 800: a pile dragged onto the same thing joins it, up to the ca
   assert.deepEqual(go({ kind: 'bottle', sips: 2, qty: 1 }, { kind: 'bottle', sips: 2, qty: 1 }), [1, 1]);
   assert.deepEqual(go(crop(0, 5), null), [null, 5]); const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'); assert.ok(ui.includes('road = !!this.game.trip, h = !road &&') && ui.includes('c = !h && !road &&'), 'no card on the road');
 });
+await test('Build 801: a machine that is on without power says so; off, it does not; a hopper keeps quiet; belts have an icon each', async () => {
+  const s = S.makeModelFarm(), pk = S.machineTiles(s, 'picker')[0], [x, y] = [pk.x, pk.y]; assert.notEqual(S.machineStatus(s, x, y), 'dead'); const gens = S.generatorTiles(s);
+  for (const { t } of gens) t.obj.off = true; s.lineRev = (s.lineRev || 0) + 1; assert.equal(S.machineStatus(s, x, y), 'dead'); for (const { x, y } of S.machineTiles(s, 'hopper')) assert.notEqual(S.machineStatus(s, x, y), 'dead');
+  const T = s.world.tiles[y * s.world.w + x]; for (const o of T.stack || [T.obj]) o.off = true; s.lineRev++; assert.equal(S.machineStatus(s, x, y), null);
+  const fs = await import('node:fs'), rd = f => fs.readFileSync(new URL('../src/' + f, import.meta.url), 'utf8'); for (const f of ['ui.js', 'render/hud.js']) assert.ok(rd(f).includes("'planter', 'dryer', 'belt'].includes("), f);
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -2896,7 +2896,8 @@ export function machineStatus(state, x, y) {
 function statusOf(state, x, y, o) {
   const w = state.world; if (!o) return null;
   if (o.kind === 'chest') return beltNet(state).sinks.has(y * w.w + x) && o.slots.every(Boolean) ? 'stop' : null;
-  if (o.off || !['picker', 'hopper', 'planter', 'dryer', 'pusher'].includes(o.kind) || !machinePowered(state, x, y)) return null;
+  if (o.off || !['picker', 'hopper', 'planter', 'dryer', 'pusher'].includes(o.kind)) return null;
+  if (!machinePowered(state, x, y)) return o.kind === 'hopper' ? null : 'dead';   // Build 801 (Cillian: the picker sometimes picks nothing): switched on with no power showed nothing at all. A hopper can sit on a belt another machine drives
   if (o.kind === 'pusher') return pusherCrates(state, x, y).some(c => dcrateCount(c.t.obj) >= crateHolds(state, c.t.obj)) ? 'stop' : null;   // a full crate it can't ship: the truck is full
   if (o.kind === 'picker') return heldCount(o.held) >= machineTier(o).holds ? 'stop' : null;
   if (o.kind === 'hopper') return heldCount(o.held) >= CONFIG.power.hopper.holds ? 'stop' : null;

@@ -1939,7 +1939,7 @@ export class Game {
     const net = S.lineNet(s), lineOrGen = (x, y) => { const t = tileAt(w, x, y); return !!t?.line || S.isGenerator(t) || !!(S.isBigPart(t?.obj) && S.stationAt(s, x, y)); };
     const buriedMask = (x, y, has) => { let m = 0, sf = 0; for (const [b, nx, ny] of [[1, x, y - 1], [2, x + 1, y], [4, x, y + 1], [8, x - 1, y]]) if (has(nx, ny)) { m |= b; if (!tileAt(w, nx, ny)?.tilled) sf |= b; } return [m, sf]; };
     // A machine's lamp (Build 87): amber steady while it waits for something to work on, red blinking while it is blocked
-    const lamp = (sx, sy, st, top = 19) => { if (!st || (st === 'stop' && Math.floor(now / 450) % 2)) return; const u = CONFIG.scale; ctx.fillStyle = '#3b2314'; ctx.fillRect(sx + T - 5 * u, sy + T - top * u, 4 * u, 4 * u); ctx.fillStyle = st === 'stop' ? '#ff5a4a' : '#f2b33d'; ctx.fillRect(sx + T - 4 * u, sy + T - (top - 1) * u, 2 * u, 2 * u); };
+    const lamp = (sx, sy, st, top = 19) => { if (st === 'dead') return this.boltSign(ctx, sx + T / 2, sy + T - (top + 2 + Math.floor(now / 500) % 2) * CONFIG.scale, CONFIG.scale); if (!st || (st === 'stop' && Math.floor(now / 450) % 2)) return; const u = CONFIG.scale; ctx.fillStyle = '#3b2314'; ctx.fillRect(sx + T - 5 * u, sy + T - top * u, 4 * u, 4 * u); ctx.fillStyle = st === 'stop' ? '#ff5a4a' : '#f2b33d'; ctx.fillRect(sx + T - 4 * u, sy + T - (top - 1) * u, 2 * u, 2 * u); };
     const offDot = (sx, sy) => { const u = CONFIG.scale; ctx.fillStyle = '#3b2314'; ctx.fillRect(sx + T - 5 * u, sy + T - 19 * u, 4 * u, 4 * u); ctx.fillStyle = '#d9453d'; ctx.fillRect(sx + T - 4 * u, sy + T - 18 * u, 2 * u, 2 * u); };   // a red dot on a machine that is switched off
     const beltOrMachine = (x, y) => { const t = tileAt(w, x, y); return !!t?.belt || S.hasMachine(t) || S.isChest(t) || t?.t === 'compost' || t?.t === 'seedrack' || t?.obj?.kind === 'compostbin' || t?.obj?.kind === 'seedrack'; }, beltFrame = Math.floor(now / 150) % 4;
     S.beltNet(s);   // Build 183: reads old belts' ways before they are drawn
@@ -2906,6 +2906,8 @@ export class Game {
   }
   // Build 254: the sign over a machine that is missing something
   needSign(ctx, cx, by, u) { const R = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(cx + x * u), Math.round(by + y * u), w * u, h * u); }; R(-4, -11, 9, 10, '#3b2314'); R(-1, -1, 3, 1, '#3b2314'); R(0, 0, 1, 1, '#3b2314'); R(-3, -10, 7, 8, '#ffd84a'); R(-3, -10, 7, 1, '#fff1b0'); R(0, -9, 1, 4, '#a02818'); R(0, -4, 1, 1, '#a02818'); R(-1, -9, 3, 1, '#a02818'); R(-1, -8, 3, 1, '#a02818'); }
+  // Build 801: and over one that is switched on with no power: the same sign with a bolt on it
+  boltSign(ctx, cx, by, u) { const R = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(cx + x * u), Math.round(by + y * u), w * u, h * u); }; R(-4, -11, 9, 10, '#3b2314'); R(-1, -1, 3, 1, '#3b2314'); R(0, 0, 1, 1, '#3b2314'); R(-3, -10, 7, 8, '#ffd84a'); R(-3, -10, 7, 1, '#fff1b0'); for (const [x, y, w] of [[1, -9, 1], [0, -8, 2], [-1, -7, 2], [-1, -6, 3], [0, -5, 2], [0, -4, 1], [-1, -3, 1]]) R(x, y, w, 1, '#a02818'); }
   beltPut(x, y) {
     const s = this.state, r = S.putOnBelt(s, this.selected, x, y); if (r.msg) this.ui.toastRes(r);
     if (r.ok) { this.addFloat(r.float, x + 0.5, y, '#f6c453'); this.sound.play('rackPlace'); this.save(); }
