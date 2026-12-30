@@ -1786,7 +1786,7 @@ export class Game {
     const [ex, ey] = pts[pts.length - 1]; R(ex - 1, ey - 1, 3, 3, '#5a4214'); R(ex - 1, ey - 1, 2, 2, '#c9a24a'); R(ex - 1, ey - 1, 1, 1, '#f0d27a');
   }
   drawBoom(sx, sy, j, lv, now, cx, cy, oy0 = null, plant = false) {   // oy0: where the boom turns, when it is not a lone picker's (a tower's collar); plant: the planter's drill
-    const ctx = this.ctx, T = CONFIG.tile * CONFIG.scale, u = CONFIG.scale, s = this.state, dur = j.done - j.start || 1, f = Math.max(0, Math.min(1, (s.minutes - j.start) / dur));
+    const ctx = this.ctx, T = CONFIG.tile * CONFIG.scale, u = CONFIG.scale, s = this.state, dur = j.done - j.start || 1, f = Math.max(0, Math.min(1, ((this.coop?.visiting ? this.coop.farmNow() : s.minutes) - j.start) / dur));   // Build 802: a friend's clock runs on between copies
     const ease = k => k * k * (3 - 2 * k), OUT = 0.4, CUT = plant ? S.PLANT_DROP : S.PICK_CUT;
     const e = f < OUT ? ease(f / OUT) : f < CUT ? 1 : ease(1 - (f - CUT) / (1 - CUT)), cutting = f >= OUT && f < CUT;
     const ox = sx + 8 * u, oy = oy0 ?? sy + T - 20 * u + (lv ? 4 : 6) * u, tx = (j.x + 0.5) * T - cx, ty = (j.y + 0.5) * T - cy - (plant ? 7 : 3) * u;

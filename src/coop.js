@@ -6,6 +6,7 @@
 // guest walks and looks. Someone can join a game already going: they come in by the house. Their own farm stays saved
 // and untouched in their browser, and they keep a copy of the shared farm in case the host's computer is lost.
 import { Link, packFarm, unpackFarm } from './net.js';
+import { boomNews, boomLay, boomHear } from './booms.js';   // Build 802
 import { overlay, applyGuess, guessPress, guessHold, GUESS_KEEP } from './guess.js';   // Build 769
 import { slimPose, fullPose, holdDrift, farmParts, deltaJson, applyDelta, partsSum } from './farmdelta.js';   // Build 746: what changed, not the whole farm
 import { relay, tidyCode } from './relay.js';   // Build 659: the code server
@@ -141,6 +142,9 @@ export class Coop {
   // a sound or a puff the host will send back for what this screen has already shown
   echo(n, until) { (this.echoes || (this.echoes = new Map())).set(n, until); }
   echoed(n) { return (this.echoes?.get(n) || 0) > performance.now(); }
+  // Build 802: the farm's clock on a friend's screen, running on between what the host sends (never a small step back: a copy of the farm is a second old by the time it is read)
+  farmNow() { const F = this.clockF, s = this.game.state; return F ? F.m + Math.min(6, (performance.now() - F.at) / 1000 * S.gameMinutesPerRealSecond()) : s.minutes; }
+  setClock(m) { if (this.clockF) { const n = this.farmNow(); if (m < n && n - m < 4) m = n; } this.clockF = { m, at: performance.now() }; }
   guessTick(dt) {
     const g = this.game, now = performance.now(), D = this.doing; if (!this.visiting) { this.doing = null; this.guesses = []; return; }
     if (D) { D.t += dt; const p = g.actPeriod(D.type); if (D.t >= D.next && (D.next === 0 || (p && D.next < D.dur - 0.08))) { g.sound.play(g.actSound(D.type)); D.next += p || 1e9; }
@@ -523,6 +527,7 @@ export class Coop {
       { const s = this.game.state, F = s.forklift, sig = `${!!F?.mounted}|${F?.crates?.length || 0}|${!!F?.thing}|${!!s.barrow?.held}|${s.carrying || ''}`;   // Build 282: the host gets on the forklift, takes the barrow, lifts something: guests see it now, not at the next copy
         if (sig !== this.poseSig && now - (this.lastPose || 0) > 250) { this.poseSig = sig; this.lastPose = now; this.dirty = true; } }   /* 764: with the next send, not past a full queue */
       if (now - this.lastMe >= (this.poseNow ? 16 : ME_EVERY)) { this.lastMe = now; this.poseNow = false; const ps = this.poses().map(slimPose); for (const l of G) quick(l, { t: 'all', ps }); }   /* Build 764: not onto a pile: it would only come late. 766: at once when a friend starts or ends something */
+      if (now - (this.lastBoom || 0) >= 100) { this.lastBoom = now; const l0 = boomNews(this.game.state, this.boomSeen || (this.boomSeen = new Map())); if (l0.length) for (const l of G) quick(l, { t: 'boom', m: this.game.state.minutes, l: l0 }); }   // Build 802: the machines' arms
       if (now - (this.lastMk || 0) >= 200) { this.lastMk = now; const mk = this.game.state.market, away = G.filter(l => l.C && !l.C.trip && l.C.place?.at); if (mk && away.length) { const m = { t: 'mk', npcs: mk.npcs, haggle: mk.haggle, caller: mk.caller || null, artSold: mk.artSold || null, open: mk.open, counter: mk.counter }; for (const l of away) quick(l, m); } }   // Build 289: the shoppers move smoothly for a guest at the market
       if (now - this.lastFarm >= FARM_EVERY || (this.dirty && now - this.lastFarm >= QUICK_EVERY)) { const quick = now - (this.lastSlow || 0) < FARM_EVERY; if (this.packing || G.every(l => l.busy)) this.dirty = true; else { this.dirty = false; if (!quick) this.lastSlow = now; this.sendFarm(false, quick); } }   // Build 284: soon after anyone changes the farm
     } else if (this.visiting && this.peekTick(now)) {} else if (this.visiting && now - this.lastMe >= ME_EVERY && !this.game.stairs) {   // Build 343: not while walking through a door: the host has them in the new place
@@ -642,6 +647,7 @@ export class Coop {
  if (q.slot === this.slot) { this.self = q; continue; } seen.add(q.slot); let P = this.peers.get(q.slot); if (!P) this.peers.set(q.slot, P = { slot: q.slot, x: q.x, y: q.y, walkT: 0, seen: true }); const was = P.place; Object.assign(P, q, { look: typeof q.look === 'string' ? q.look : q.look | 0, tx: q.x, ty: q.y, x: P.x, y: P.y, moving: !!q.moving });
         if (this.visiting && was !== undefined && was !== P.place) { const mine = this.myGuestPlace(); if (P.place === 'road') { if (!q.run) this.ui.toast(`${q.name} set off down the track`); } else if (P.place === mine) this.ui.toast(`${q.name} is here`); } }
       for (const k of [...this.peers.keys()]) if (!seen.has(k)) this.peers.delete(k); return; }
+    if (m.t === 'boom') { if (this.visiting && this.own) { this.setClock(m.m); boomHear(this.game.state, this.boomKeep || (this.boomKeep = new Map()), m); } return; }   // Build 802
     if (m.t === 'sum') { this.farmQ = (this.farmQ || Promise.resolve()).then(() => { if (this.farmBase && this.farmSeq === m.seq && partsSum(farmParts(this.farmBase)) !== m.h) { this.sumBad = (this.sumBad || 0) + 1; this.links[0]?.send({ t: 'needfull' }); } }).catch(() => {}); return; }   // Build 798
     if ((m.t !== 'farm' && m.t !== 'fdelta') || this.role !== 'guest') return;
     this.farmIn = (this.farmIn || 0) + 1; const job = async () => { this.farmStart = (this.farmStart || 0) + 1; try {   /* Build 746: the whole farm, or the changes laid on the copy they were made against; one at a time, in order */
@@ -659,6 +665,7 @@ export class Coop {
     dress(st, this.mine); this.ownTables(st);   // Build 282: your own pockets and needs, not a copy of the host's
     st.player = this.me; if (st.market) Object.assign(st.market, this.place || { at: false, room: 'square', farmPos: null });   // Build 289: where this guest is (the host keeps it)
     this.guesses = first ? [] : overlay(st, this.guesses || [], performance.now());   // Build 769
+    this.setClock(st.minutes); if (first) this.boomKeep = new Map(); else if (this.boomKeep) boomLay(st, this.boomKeep);   // Build 802
     if (first) g.state = st; else { const cur = g.state; for (const k of Object.keys(cur)) if (!(k in st)) delete cur[k]; Object.assign(cur, st); }   // Build 291: the same farm object, filled afresh: an open table holds on to it
     if (first) {   // Build 318: the whole arrival, as in solo, on a new farm or the first time on a farm still on its first day; otherwise straight in
       const seen = this.arrived || (this.arrived = new Set()), firstDay = S.dayOf(st) === 1 && !this.at && !seen.has(this.host);

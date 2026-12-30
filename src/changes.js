@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 802, lines: ['Co-op: a picker or planter works smoothly on a friend\'s screen. Its arm used', 'to freeze, jump and change its mind, and beds it had picked stayed full.'] },
   { build: 801, lines: ['Belt II and Belt III show their own colours in your pockets, chests and', 'the catalogue: grey, blue and gold.', 'A picker, planter, dryer or crate pusher that is on but has no power', 'has a lightning sign over it. It used to stand still and show nothing.'] },
   { build: 800, lines: ['Drag a pile onto the same thing in your pockets and they become one pile.', 'They used to swap places.', 'No offers or haggling pop up while you are on the road.'] },
   { build: 799, lines: ['Once you have a truck, the morning report says where your parcels are: by the', 'delivery sign. It used to send you to a crate that was no longer there.', 'E at the sign opens them too, not only a click.', 'A new forklift parks at the top of the bay, not behind your bars.'] },

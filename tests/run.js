@@ -7915,6 +7915,14 @@ await test('Build 801: a machine that is on without power says so; off, it does 
   const T = s.world.tiles[y * s.world.w + x]; for (const o of T.stack || [T.obj]) o.off = true; s.lineRev++; assert.equal(S.machineStatus(s, x, y), null);
   const fs = await import('node:fs'), rd = f => fs.readFileSync(new URL('../src/' + f, import.meta.url), 'utf8'); for (const f of ['ui.js', 'render/hud.js']) assert.ok(rd(f).includes("'planter', 'dryer', 'belt'].includes("), f);
 });
+await test('Build 802: each arm\'s trip and the bed it did reach a friend, once each, and an older copy of the farm does not undo them', async () => {
+  const B = await import('../src/booms.js'), copy = o => JSON.parse(JSON.stringify(o)), s = S.makeModelFarm(); s.minutes = 1440 + 600; const view = () => deserialize(serialize(s)), g = view(), keep = new Map(), seen = new Map(); let msgs = 0, beds = 0, late = 0;
+  B.boomHear(g, keep, copy({ m: s.minutes, l: B.boomNews(s, seen) })); assert.equal(B.boomNews(s, seen).length, 0, 'nothing new, nothing sent');
+  let old = view(); for (let i = 0; i < 2000; i++) { S.advance(s, 0.25); s.hunger = s.thirst = s.energy = 100; const l = B.boomNews(s, seen); if (l.length) { msgs++; B.boomHear(g, keep, copy({ m: s.minutes, l })); }
+    if (i % 48 === 47) { B.boomLay(old, keep); g.world = old.world; g.minutes = old.minutes; old = view(); }
+    for (const [k, , j, bed] of l) { const o = S.stackedOf(g.world.tiles[k], l.find(q => q[0] === k)[1]); if (l.filter(q => q[0] === k).length === 1 && JSON.stringify(o.job) !== JSON.stringify(j)) late++; if (bed) { beds++; if (JSON.stringify(g.world.tiles[bed[0]].crop || null) !== JSON.stringify(bed[1])) late++; } } }
+  assert.ok(msgs > 20 && beds > 10, `${msgs} ${beds}`); assert.equal(late, 0);
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
