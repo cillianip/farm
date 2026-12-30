@@ -7923,6 +7923,15 @@ await test('Build 802: each arm\'s trip and the bed it did reach a friend, once 
     for (const [k, , j, bed] of l) { const o = S.stackedOf(g.world.tiles[k], l.find(q => q[0] === k)[1]); if (l.filter(q => q[0] === k).length === 1 && JSON.stringify(o.job) !== JSON.stringify(j)) late++; if (bed) { beds++; if (JSON.stringify(g.world.tiles[bed[0]].crop || null) !== JSON.stringify(bed[1])) late++; } } }
   assert.ok(msgs > 20 && beds > 10, `${msgs} ${beds}`); assert.equal(late, 0);
 });
+await test('Build 803: a friend\'s belts, run on between copies, carry what the host\'s carry; a picker says what it leaves', async () => {
+  const B = await import('../src/booms.js'), copy = o => JSON.parse(JSON.stringify(o)), s = S.makeModelFarm(); s.minutes = 1440 + 600; const view = () => deserialize(serialize(s)), keep = new Map(), seen = new Map(), loads = q => q.world.tiles.map(t => t.belt ? S.heldCount(t.load) : 0);
+  let g = view(), wire = [], units = 0, off = 0, back = 0, tick = 0; g.beltAt = g.minutes; B.boomNews(s, seen);
+  for (let i = 1; i <= 6000; i++) { S.advance(s, 0.05); s.hunger = s.thirst = s.energy = 100; const l = B.boomNews(s, seen); if (l.length) wire.push([i + 4, 'boom', copy({ m: s.minutes, l })]); if (i % 100 === 0) wire.push([i + 8, 'copy', view()]);
+    for (const [, k, q] of wire.filter(v => v[0] === i)) if (k === 'boom') B.boomHear(g, keep, q); else { B.boomLay(q, keep); q.beltAt = q.minutes; g = q; }
+    wire = wire.filter(v => v[0] > i); B.beltsOn(g, s.minutes); if (g.beltTick < tick) back++; tick = g.beltTick; if (i % 10 === 5 && s.beltTick === g.beltTick) { const a = loads(s), b = loads(g); a.forEach((n, k) => { units += n; off += Math.abs(n - b[k]); }); } }
+  assert.equal(back, 0); assert.ok(units > 5000 && off / units < 0.06, `${off} of ${units} crops out of place`);   // what a mill or a dryer makes shows with the next copy
+  const pk = S.machineTiles(s, 'picker')[0]; assert.equal(S.cormWords(s, pk.x, pk.y, pk.t.obj), ''); s.species[s.world.tiles.find(t => t.crop).crop.speciesId].genome.corm = 1; assert.ok(S.machineTiles(s, 'picker').some(p => /have corms|has a corm/.test(S.cormWords(s, p.x, p.y, p.t.obj))));
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

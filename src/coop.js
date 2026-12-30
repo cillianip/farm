@@ -6,7 +6,7 @@
 // guest walks and looks. Someone can join a game already going: they come in by the house. Their own farm stays saved
 // and untouched in their browser, and they keep a copy of the shared farm in case the host's computer is lost.
 import { Link, packFarm, unpackFarm } from './net.js';
-import { boomNews, boomLay, boomHear } from './booms.js';   // Build 802
+import { boomNews, boomLay, boomHear, beltsOn } from './booms.js';   // Build 802
 import { overlay, applyGuess, guessPress, guessHold, GUESS_KEEP } from './guess.js';   // Build 769
 import { slimPose, fullPose, holdDrift, farmParts, deltaJson, applyDelta, partsSum } from './farmdelta.js';   // Build 746: what changed, not the whole farm
 import { relay, tidyCode } from './relay.js';   // Build 659: the code server
@@ -144,6 +144,7 @@ export class Coop {
   echoed(n) { return (this.echoes?.get(n) || 0) > performance.now(); }
   // Build 802: the farm's clock on a friend's screen, running on between what the host sends (never a small step back: a copy of the farm is a second old by the time it is read)
   farmNow() { const F = this.clockF, s = this.game.state; return F ? F.m + Math.min(6, (performance.now() - F.at) / 1000 * S.gameMinutesPerRealSecond()) : s.minutes; }
+  beltsRun() { if (this.clockF && this.myGuestPlace() === 'farm') beltsOn(this.game.state, this.farmNow()); }   // Build 803
   setClock(m) { if (this.clockF) { const n = this.farmNow(); if (m < n && n - m < 4) m = n; } this.clockF = { m, at: performance.now() }; }
   guessTick(dt) {
     const g = this.game, now = performance.now(), D = this.doing; if (!this.visiting) { this.doing = null; this.guesses = []; return; }
@@ -665,7 +666,7 @@ export class Coop {
     dress(st, this.mine); this.ownTables(st);   // Build 282: your own pockets and needs, not a copy of the host's
     st.player = this.me; if (st.market) Object.assign(st.market, this.place || { at: false, room: 'square', farmPos: null });   // Build 289: where this guest is (the host keeps it)
     this.guesses = first ? [] : overlay(st, this.guesses || [], performance.now());   // Build 769
-    this.setClock(st.minutes); if (first) this.boomKeep = new Map(); else if (this.boomKeep) boomLay(st, this.boomKeep);   // Build 802
+    this.setClock(st.minutes); if (first) this.boomKeep = new Map(); else if (this.boomKeep) boomLay(st, this.boomKeep); st.beltAt = st.minutes;   // Build 802
     if (first) g.state = st; else { const cur = g.state; for (const k of Object.keys(cur)) if (!(k in st)) delete cur[k]; Object.assign(cur, st); }   // Build 291: the same farm object, filled afresh: an open table holds on to it
     if (first) {   // Build 318: the whole arrival, as in solo, on a new farm or the first time on a farm still on its first day; otherwise straight in
       const seen = this.arrived || (this.arrived = new Set()), firstDay = S.dayOf(st) === 1 && !this.at && !seen.has(this.host);

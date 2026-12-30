@@ -2207,7 +2207,7 @@ export function bringsFlour(state, x, y, j) {
 export const heldCount = held => (held || []).reduce((n, it) => n + it.qty, 0);
 const pileKey = it => `${it.species}:${it.q || 0}${it.u ? ':u' : ''}${it.made != null ? ':d' + Math.floor(it.made / 1440) : ''}${it.product ? ':' + it.product : ''}${it.g ? ':' + (it.g.kind === 'tray' ? it.g.id || Math.random() : itemKey(it.g)) : ''}${it.pass ? ':pass' : ''}`;
 const pileCopy = (it, qty) => ({ species: it.species, q: it.q || 0, qty, ...(it.u ? { u: 1 } : {}), ...(it.made != null ? { made: it.made } : {}), ...(it.product ? { product: it.product } : {}), ...(it.g ? { g: it.g } : {}) });   // Build 254: `g`, the item itself, for what isn't a crop
-function addHeld(held, it) { const key = pileKey(it); const have = held.find(h => pileKey(h) === key); if (have) have.qty += it.qty; else held.push(pileCopy(it, it.qty)); }
+export function addHeld(held, it) { const key = pileKey(it); const have = held.find(h => pileKey(h) === key); if (have) have.qty += it.qty; else held.push(pileCopy(it, it.qty)); }
 // a pile entry as an item for your pockets, the crate or the counter
 export const pileItem = it => it.u ? { ...pileItem({ ...it, u: 0 }), u: 1 } : it.g ? { ...it.g, qty: it.qty } : it.product === 'milk' ? { kind: 'milk', species: it.species, q: it.q || 0, qty: it.qty, ...(it.made != null ? { made: it.made } : {}) } : it.product === 'egg' ? { kind: 'egg', species: it.species, q: it.q || 0, qty: it.qty } : it.product?.startsWith?.('m:') ? { kind: 'meat', product: it.product.split(':')[1], level: +(it.product.split(':')[2] ?? 1), ...(it.product.split(':')[3] ? { f: +it.product.split(':')[3] } : {}), ...(it.made != null ? { made: it.made } : {}), species: it.species, q: it.q || 0, qty: it.qty } : ({ kind: it.product ? 'product' : 'crop', species: it.species, q: it.q || 0, qty: it.qty, ...(it.product ? { product: it.product } : {}) });
 export function generatorTiles(state) { const w = state.world, out = []; for (let y = 0; y < w.h; y++) for (let x = 0; x < w.w; x++) { const t = w.tiles[y * w.w + x]; if (isGenerator(t)) out.push({ x, y, t }); } return out; }
@@ -2771,6 +2771,8 @@ export const pickMinutes = o => 60 / machineTier(o).perHour;
 // it, if the peak came in the night); everything else it picks as soon as it is grown, as ever
 export const pickerWaits = o => !!o?.peak && (o.level || 0) >= 1;
 export function togglePeak(state, x, y) { const o = stackedOf(tileAt(state.world, x, y), 'picker'); if (!o) return fail(''); if ((o.level || 0) < 1) return fail('Picker II and III can wait for the peak'); o.peak = !o.peak; if (!o.peak) return { ok: true, msg: '', float: 'Picks when grown', peak: false }; return { ok: true, msg: '', float: 'Waits for the peak', peak: true }; }
+// Build 803 (Cillian: it picks nothing; the field was saffron's kin): what it leaves for your hands, said on its card
+export function cormWords(state, x, y, o) { const R = machineTier(o).radius, w = state.world; let n = 0; for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) { const c = tileAt(w, x + dx, y + dy)?.crop; if (c && !c.dead && hasCorm(state.species[c.speciesId]?.genome)) n++; } return n ? ` ${n} of the plants around it ${n === 1 ? 'has a corm' : 'have corms'}: it leaves ${n === 1 ? 'that' : 'those'} for you to pick by hand.` : ''; }
 export const PICK_CUT = 0.55;   // the share of a trip spent reaching out and cutting; the rest carries it back
 export function pickerTick(state, dtMinutes = 0) {
   const net = lineNet(state), w = state.world, now = state.minutes; let picked = 0;
