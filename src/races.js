@@ -129,13 +129,18 @@ export const goingToday = state => weatherToday(state)?.rain ? 'soft' : 'firm';
 // Build 486: a meeting every `meetingEvery` days, not every day; it is run whether you come or not (raceNight)
 export const meetingOn = (state, day = dayOf(state)) => ((day - 1) % RC().seasonDays) % RC().meetingEvery === 0;   // Build 544 (Cillian: a season of 2 or 3 meetings is thin): the odd days of every season, four a season, the Cup decided on its last day
 export const nextMeetingIn = state => { const d = dayOf(state); for (let k = 0; k <= RC().meetingEvery; k++) if (meetingOn(state, d + k)) return k; return 0; };
+// Build 810 (Cillian: races should just run on schedule, and you join any of them beforehand): the clock's word for an hour, the
+// day's times in one line, and the race whose hour has come
+export const whenWord = h => `${h % 12 || 12} ${h < 12 ? 'AM' : 'PM'}`;
+export const timesLine = () => { const T = RC().times.map(whenWord); return `${T.slice(0, -1).join(', ')} and ${T[T.length - 1]}`; };
+export const dueRace = state => { if (!meetingOn(state)) return null; const h = (state.minutes % 1440) / 60; if (h < RC().times[0]) return null; const n = meeting(state).find(r => !r.ran); return n && h >= n.hour ? n : null; };
 // today's meeting: the three races, each with five rivals drawn for the day
 export function meeting(state) {
   const R = refreshStables(state), day = dayOf(state); if (!meetingOn(state)) return [];   // Build 486: no meeting today (the town's horses age all the same)
   const all = R.stables.flatMap(st => st.horses.map(h => ({ ...h, stable: STABLES.find(q => q.id === st.id) }))), going = goingToday(state);
   return CLASSES().map((cl, ci) => { const c = COURSES[(ci + Math.floor(day / RC().meetingEvery)) % COURSES.length], picked = [], pool = all.filter(h => (h.cls || 'town') === cl.id);   /* Build 539: one race a class, the distances coming round */ for (let k = 0; k < RC().field && pool.length; k++) picked.push(pool.splice(Math.floor(roll(`field${state.seed}:${day}:${c.id}`, k) * pool.length), 1)[0]);
     const rated = picked.map(h => ({ ...h, arc: arcOf(h, day), rating: ratingOf(h.genes, h.id, day, arcOf(h, day)) })), sum = rated.reduce((s, h) => s + Math.exp(6 * h.rating), 0);   // Build 493: where she is in her career
-    return { ...c, cls: cl.id, clsName: cl.name, name: `The ${cl.name} ${c.name.replace(/^The /, '')}`, len: RC().lengths[c.id], going, fee: RC().fees[c.id] * cl.mult, purse: RC().fees[c.id] * cl.mult * RC().purseMult, ran: !!R.ran[`${day}:${c.id}`], bets: (R.bets || {})[`${day}:${c.id}`] || [], field: rated.map(h => ({ ...h, oddsNum: oddsNum(Math.exp(6 * h.rating) / sum), odds: oddsWord(Math.exp(6 * h.rating) / sum) })) }; });
+    return { ...c, cls: cl.id, clsName: cl.name, name: `The ${cl.name} ${c.name.replace(/^The /, '')}`, len: RC().lengths[c.id], going, fee: RC().fees[c.id] * cl.mult, purse: RC().fees[c.id] * cl.mult * RC().purseMult, hour: RC().times[ci], when: whenWord(RC().times[ci]), ran: !!R.ran[`${day}:${c.id}`], bets: (R.bets || {})[`${day}:${c.id}`] || [], field: rated.map(h => ({ ...h, oddsNum: oddsNum(Math.exp(6 * h.rating) / sum), odds: oddsWord(Math.exp(6 * h.rating) / sum) })) }; });
 }
 export const oddsNum = p => Math.max(1, Math.round((1 / Math.max(0.02, p) - 1) * 2) / 2);
 export const oddsText = o => o === Math.floor(o) ? `${o}/1` : `${o * 2}/2`;   // Build 492: the board's way of writing a price, for bets too
@@ -206,8 +211,8 @@ export const entrant = (state, tag) => entrants(state).find(e => e.i === tag) ||
 const horseIn = (state, tag) => { const hs = squareHorses(state); return (typeof tag === 'number' ? hs[tag] : hs.find(h => h.tag === tag)) || null; };   /* a number counts from the first in the square */
 // enter: the fee paid, the race built: you and the field at the start
 // Build 486: entered at the office: the fee (and the jockey's) paid now, the entry kept for the day. Reach the gate and she
-// runs with you watching or riding; stay away and the meeting runs itself at nightfall: a jockey rides her, you are refunded
-// if nobody could
+// runs at her race's hour (Build 810: by the clock): with a jockey wherever you are, or under you if you are at the racecourse;
+// nobody to ride her and you are refunded
 export function entriesToday(state) { const R = ensureRaces(state); return (R.entries || (R.entries = {}))[dayOf(state)] || (R.entries[dayOf(state)] = []); }
 export function enterHorse(state, raceId, i, jockeyId = null) {
   const h = horseIn(state, i); if (!h) return fail('Ride a horse to the market: she waits in the square');
@@ -233,17 +238,22 @@ export const raceNo = (state, id) => meeting(state).findIndex(r => r.id === id) 
 export const withdraw = (state, entry) => { const E = entriesToday(state), k = E.indexOf(entry); if (k >= 0) E.splice(k, 1); if (entry.paid) state.money = r2(state.money + entry.paid); };
 // the night of a meeting: every race not run is run now. Your entries with a jockey up run for you; one you meant to ride
 // yourself and never took to post is refunded. The bets are settled, the form kept, the lines for the morning
+const cap1 = s => s[0].toUpperCase() + s.slice(1);
 export function raceNight(state) {
-  const lines = []; if (!meetingOn(state)) return lines; const day = dayOf(state), E = entriesToday(state), Rs = ensureRaces(state);
-  for (const race of meeting(state)) {
-    if (race.ran) continue; const e = E.find(q => q.raceId === race.id), here = e && horseIn(state, e.i);
-    if (e && (!here || !e.jockey)) { withdraw(state, e); lines.push(`${race.name}: the ${e.name} was withdrawn (${!here ? 'she was not at the course' : 'nobody to ride her: you never went to post'}): ${formatMoney(e.paid)} back`); }
-    const r = e && here && e.jockey ? startRace(state, race.id, e.i, e.jockey, true) : startRace(state, race.id, null); if (!r.ok) continue; const R = r.race; let n = 0; while (!R.done && n++ < 20000) stepRace(R, false, 0.05);
-    const res = settleRace(state, R); if (!res.ok) continue; if (e && here && e.jockey) { const k = E.indexOf(e); if (k >= 0) E.splice(k, 1); }
-    const won = R.order[0]; lines.push(res.place ? `${race.name}: ${res.jockey} rode the ${e.name} ${placeWord(res.place)} of ${R.order.length}${res.pay ? `: +${formatMoney(res.pay)}` : ''} (${res.line.replace(/^.*?: /, '')})` : `${race.name} was won by ${won.name}${res.betPay ? `: your bet paid ${formatMoney(res.betPay)}` : (Rs.results[0]?.id === race.id && Rs.results[0].betPay === 0 && race.bets.length) ? ': your bet went down' : ''}`);
-  }
-  for (const e of E.slice()) { withdraw(state, e); lines.push(`The ${e.name} was withdrawn: ${formatMoney(e.paid)} back`); }
+  const lines = []; if (!meetingOn(state)) return lines; const Rs = ensureRaces(state), day = dayOf(state), E = entriesToday(state);
+  if (Rs.notes?.day === day) lines.push(...Rs.notes.lines); delete Rs.notes;   // Build 810: what ran by the clock with nobody watching, for the morning paper
+  for (const race of meeting(state)) if (!race.ran) lines.push(...runAway(state, race).lines);
+  for (const e of E.slice()) { withdraw(state, e); lines.push(`${cap1(e.ref || `the ${e.name}`)} was withdrawn: ${formatMoney(e.paid)} back`); }
   return lines;
+}
+// Build 810: one race run with nobody there: a horse of yours with a jockey up runs, one nobody is there to ride is withdrawn
+export function runAway(state, race) {
+  const lines = [], Rs = ensureRaces(state), E = entriesToday(state), e = E.find(q => q.raceId === race.id), here = e && horseIn(state, e.i), rides = !!(e && here && e.jockey);
+  if (e && !rides) { withdraw(state, e); lines.push(`${race.name}: ${e.ref || `the ${e.name}`} was withdrawn (${!here ? 'she was not at the market' : 'you were not at the racecourse to ride her'}): ${formatMoney(e.paid)} back`); }
+  const r = rides ? startRace(state, race.id, e.i, e.jockey, true) : startRace(state, race.id, null); if (!r.ok) return { lines, entry: e || null }; const R = r.race; let n = 0; while (!R.done && n++ < 20000) stepRace(R, false, 0.05);
+  const res = settleRace(state, R); if (!res.ok) return { lines, entry: e || null }; if (rides) { const k = E.indexOf(e); if (k >= 0) E.splice(k, 1); }
+  const won = R.order[0]; lines.push(res.place ? `${race.name}: ${res.jockey} rode ${e.ref || `the ${e.name}`} ${placeWord(res.place)} of ${R.order.length}${res.pay ? `: +${formatMoney(res.pay)}` : ''} (${res.line.replace(/^.*?: /, '')})` : `${race.name} was won by ${won.name}${res.betPay ? `: your bet paid ${formatMoney(res.betPay)}` : (Rs.results[0]?.id === race.id && Rs.results[0].betPay === 0 && race.bets.length) ? ': your bet went down' : ''}`);
+  return { lines, entry: e || null, res, bets: race.bets.length };
 }
 export function startRace(state, raceId, i, jockeyId = null, paid = false, lead = null) {   // Build 488: `lead` seconds to the off, for the post clock
   const watch = i == null, h = watch ? null : horseIn(state, i); if (!watch && !h) return fail('Ride a horse to the market: she waits in the square');
