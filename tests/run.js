@@ -1137,7 +1137,7 @@ await test('the market: an hour down the track, crops on the counter, shoppers b
   assert.ok(Math.abs(S.hourOf(s) - (9 + C.travelMinutes / pace0 / 60)) < 0.01, 'the walk passed, longer for the load: ' + S.hourOf(s));
   assert.ok(M.marketOpen(s)); assert.ok(s.world.tiles[W.BUILDINGS.roadsign.y * s.world.w + W.BUILDINGS.roadsign.x].t === 'roadsign');
   r = M.stock(s, s.inventory.slots.findIndex(i => i?.kind === 'crop')); assert.ok(r.ok && r.moved === 20, JSON.stringify(r)); assert.equal(M.counterCount(s), 20);
-  assert.equal(M.stock(s, 0).msg, 'Crops, cheese, dried goods, seeds, compost and your old machines sell here');
+  assert.equal(M.stock(s, 0).msg, 'Crops, dried goods, seeds, compost and your old machines sell here');
   r = M.stock(s, s.inventory.slots.findIndex(i => i?.kind === 'crop')); assert.ok(r.ok); assert.equal(M.counterCount(s), 40);
   assert.equal(s.market.open, false, 'the stall starts closed');
   for (let k = 0; k < 60; k++) tickMinutes(s, 1); assert.equal(s.market.today.sold, 0, 'closed: nobody buys'); assert.ok(s.market.today.visitors > 0, 'though shoppers came');
@@ -8079,12 +8079,10 @@ await test('Build 820: a wheel of cheese is cut across into eight wedges and eat
   const P = (g, a) => S.sliceFood(S.pieceOf(wheel(g, a), 1)); assert.ok(P(2, 99) === Math.round(P(2, 0) * 1.5) && P(5, 0) > P(2, 0) && P(2, 3) > P(2, 0)); I.slots[5] = wheel(2, 0); s.hunger = 20; assert.match(S.eat(s, 5).msg, /wedge/);
   const deed = () => CAT.catalog(s).find(q => q.id === 'deed'); assert.equal(deed().blocked, null); for (let c = 0; c < 60; c++) { const q = W.buyableChunks(s.world)[0]; if (q) { s.deeds = 1; S.claimLand(s, q.cx, q.cy); } } assert.equal(s.world.chunks.length, 56); assert.match(deed().blocked, /No land/);
 });
-await test('Build 821: a wheel sells at the stall as cheese, one a shopper; cheese is counted; a friend on the road walks smoothly', async () => {
+await test('Build 822: cheese stays off the stall, one left there comes back; cheese is counted; a friend on the road walks smoothly', async () => {
   const M = await import('../src/market.js'), s = newFarm(821), sp = Object.keys(s.species)[0], wheel = (grade, x = {}) => ({ kind: 'dish', dish: 'cheese', name: 'Wheat-fed Hard Cheese', grade, firm: 0.9, base: 80, each: 80, raw: 80, aged: 0, species: sp, q: 0, made: s.minutes, qty: 3, ...x });
-  s.unlocks = { ...s.unlocks, stall: true }; s.kitchen = { on: true, book: {} }; const m = M.ensureMarket(s), I = s.inventory; m.at = true; m.open = true; I.slots = I.slots.map(() => null);
-  I.slots[0] = wheel(0); assert.match(M.stock(s, 0).msg, /Poor/); I.slots[0] = { kind: 'dish', dish: 'jam', name: 'Jam', grade: 2, each: 5, qty: 1 }; assert.match(M.stock(s, 0).msg, /van/); I.slots[0] = wheel(4); assert.ok(M.stock(s, 0).ok); assert.equal(M.worth(s, m.counter.slots[0]), 80);
-  assert.ok(M.appetiteOf(s, wheel(5))[1] > M.appetiteOf(s, wheel(4))[1] && M.appetiteOf(s, wheel(4))[1] > M.appetiteOf(s, wheel(2))[1]); const money = s.money, grain = s.stats.crops?.[sp]?.sold || 0;
-  const n = M.spawnShopper(s, null); n.qty = 9; M._buy(s, n); assert.equal(m.counter.slots[0].qty, 2, 'one a shopper'); assert.ok(s.money >= money + 80 && s.money < money + 110); assert.equal(S.soldOf(s, 'cheese'), 1); assert.equal(s.stats.crops?.[sp]?.sold || 0, grain, 'not as grain'); assert.equal(n.bubble.cheese.dish, 'cheese'); assert.ok(Number.isFinite(M.crowd(s).mult));
+  s.unlocks = { ...s.unlocks, stall: true }; const m = M.ensureMarket(s), I = s.inventory; m.at = true; m.open = true; I.slots = I.slots.map(() => null); I.slots[0] = wheel(4); assert.match(M.stock(s, 0).msg, /van/); I.slots[0] = null;
+  m.counter.slots[0] = wheel(4); const money = s.money, n = M.spawnShopper(s, null); M._buy(s, n); assert.equal(s.money, money); assert.equal(m.counter.slots[0].qty, 3, 'nobody buys one left from 821'); assert.ok(M.takeBack(s, 0).ok); assert.equal(I.slots[0].dish, 'cheese');
   S.bestWheel(s, wheel(3, { each: 200, aged: 7, name: 'Old' })); S.bestWheel(s, wheel(3, { each: 90, aged: 2 })); assert.equal(s.stats.cheese.best.name, 'Old'); assert.equal(s.stats.cheese.oldest, 7);
   const { roadK } = await import('../src/roadk.js'), secs = 24, seen = {}, raw = []; let k = 0, last = null, worst = 0, rough = 0, off = 0, due = 0, R = null; const late = [12, 40, 5, 70, 22, 0, 55, 31];
   const Q = []; for (let t = 0, i = 0; t < 12000; t += 1000 / 60) { if (t >= due) { Q.push({ at: t + 30 + late[i++ % 8], k: +(t / 1000 / secs).toFixed(4) }); due += 66; } while (Q.length && Q[0].at <= t) R = { home: false, k: Q.shift().k, s: secs }; if (!R) continue; const x = roadK(seen, R, t) * 1400, y = R.k * 1400; if (last && t > 1000) { worst = Math.max(worst, Math.abs(x - last[0] - 1400 / secs / 60)); rough = Math.max(rough, Math.abs(y - last[1] - 1400 / secs / 60)); off = Math.max(off, Math.abs(x - t / 1000 / secs * 1400)); } last = [x, y]; }

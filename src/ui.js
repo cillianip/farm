@@ -2944,7 +2944,7 @@ export class UI {
 
       // Build 133: how selling works, short, one line per idea, the strategy last; folded away once read
       this.help(`<dl>
-        <dt>Worth</dt><dd>What the truck pays for a crop, with no daily limit here. A wheel of cheese: what the van pays, one wheel a shopper. Seeds: the seed price, more for rarer bred kinds. Compost: what the compost sellers ask.</dd>
+        <dt>Worth</dt><dd>What the truck pays for a crop, with no daily limit here. Seeds: the seed price, more for rarer bred kinds. Compost: what the compost sellers ask.</dd>
         <dt>Under worth</dt><dd>Everyone buys and tips, and good value gets about: reputation grows faster the more you take off.</dd>
         <dt>At worth</dt><dd>Everyone who wants it buys, and tips a little.</dd>
         <dt>Above worth</dt><dd>Only keen shoppers pay. The rarer it is, the keener they get: common up to ×1.25, rare ×1.7, epic ×2.2, legendary ×3. Fans of its kind pay a bit more.</dd>
