@@ -28,7 +28,8 @@ import { drawStation, drawWaybill } from './render/station.js';
 import { CHANGES, SEEN_KEY, changesSince } from './changes.js';   // Build 365
 import { saveLocal, loadLocal, clearLocal, serialize, openSave, dropRescue, setAside, adoptAside, activeSlot, setActiveSlot, slotRaw, SLOTS } from './save.js';
 import { UI, itemIcon } from './ui.js';
-import { Coop, SPOTS, savedLook, GUEST_HANDS } from './coop.js';   // Build 279
+import { Coop, SPOTS, savedLook, GUEST_HANDS } from './coop.js';
+import { roadK } from './roadk.js';   // Build 279
 import { wear } from './farmer.js';   // Build 350
 import * as CZ from './casino.js';
 import * as DIAG from './diag.js';
@@ -52,7 +53,7 @@ import { grassPatch, decorAt, oakTile, OAK } from './render/decor.js';
 import { itemName, itemKey } from './items.js';
 import { cropSprite, produceSprite, driedSprite, colours as cropColours, OFF as CROP_OFF } from './render/crops.js';
 import { whFloorTile, whWallShadow, whWallTop, whBackWall, whFrontWall, whSign, whDoorSign, whArrow, whDockTile, whRackSprite, whDeskSprite, whDispatchTile, whFrontWord, whExtinguisher, soldTagSprite, whColdFloor, whColdTop, whColdBack, whColdFront, whStripCurtain, WH_IN, WH_OUT , whRollerTile, whHookCrate, drawCrane } from './render/warehouse.js';   // Build 397
-import { caveProp, caveRockField, caveFloorTile, caveRockTile, caveWallFace, caveLintel, cavePost, caveStairsSprite, caveLantern, caveDigSprite, cshelfSprite, caveSiteSprite, hatchSprite } from './render/cave.js';   // Build 435
+import { caveProp, caveRockField, caveFloorTile, caveRockTile, caveWallFace, caveLintel, cavePost, caveStairsSprite, caveLantern, caveDigSprite, cshelfSprite, wheelIcon, caveSiteSprite, hatchSprite } from './render/cave.js';   // Build 435
 import { CAVE, FARM_H, STORE } from './world.js';
 import { WAREHOUSE, WH_DOORS, WH_RACKS, WH_DESK, inWarehouse, isWhWall, whDockAt, inDispatch, WH_COLD, WH_COLD_DOOR, inColdRoom, isColdWall } from './world.js';
 import { drawText, textWidth } from './render/font.js';
@@ -3043,7 +3044,8 @@ export class Game {
     const T0 = this.trip, ctx = this.ctx, k = T0.t / (T0.walk || 1), home = T0.dest === 'farm';
     // Build 338: friends on the road too: one going your way walks beside you, ahead or behind by how far apart you set off; one
     // coming the other way meets you and passes when your two walks add up to the whole road
-    const others = (this.coop?.others() || []).filter(P => P.road).map(P => ({ look: P.look, ride: P.ride ? (P.ride.look || 0) : null, home: P.road.home, barrow: P.bar ? { full: !!this.state.barrow?.slots?.slots.some(Boolean) } : null, cart: P.crt && this.state.hcart ? { level: S.hcartLevel(this.state.hcart) } : null, dx: P.road.home === home ? (P.road.k - k) * 900 : (1 - k - P.road.k) * 1400 })).filter(o => Math.abs(o.dx) < 400);
+    const at = performance.now(), pals = this.roadPals || (this.roadPals = new Map()), kOf = P => { let M = pals.get(P.slot); if (!M || at - M.at > 1500) pals.set(P.slot, M = {}); return roadK(M, P.road, at); }, still = (P, dx) => { const M = pals.get(P.slot); return M.dx = Math.abs(dx - (M.dx ?? 1e9)) < 0.8 ? M.dx : dx; };   /* 821: side by side, they keep their place to the pixel */
+    const others = (this.coop?.others() || []).filter(P => P.road).map(P => ({ look: P.look, ride: P.ride ? (P.ride.look || 0) : null, home: P.road.home, barrow: P.bar ? { full: !!this.state.barrow?.slots?.slots.some(Boolean) } : null, cart: P.crt && this.state.hcart ? { level: S.hcartLevel(this.state.hcart) } : null, dx: P.road.home === home ? still(P, (kOf(P) - k) * 900) : (1 - k - kOf(P)) * 1400 })).filter(o => Math.abs(o.dx) < 400);
     drawIntro(ctx, this.vw, this.vh, 0, this.state.player.name, { ...this.walkLook(T0.t - 0.35, T0.walk - 0.8, home), others }, this.coop?.visiting ? this.coop.look : null);
     const left = Math.max(0, Math.ceil(T0.walk - T0.t)), canWatch = this.coop?.watchList().length, txt = `${left}s to ${T0.dest === 'farm' ? 'the farm' : 'the market'} · M map · P plan${canWatch ? ' · Tab: look at the farm' : ''}`;
     const sc = 2, tw = textWidth(txt, sc), x = Math.round((this.vw - tw) / 2), y = this.vh - 7 * sc - 18; ctx.fillStyle = 'rgba(28,20,14,0.72)'; ctx.fillRect(x - 8, y - 6, tw + 16, 5 * sc + 12); drawText(ctx, txt, x, y, '#f5e6c3', sc, null);
@@ -3818,7 +3820,7 @@ export class Game {
           outNow(s).forEach((o, i) => { const px = sx + (5 + i * 13) * u, py = st.y * T - cy - 13 * u; if (isGood(o.key)) { const im = goodSmall(o.key); ctx.drawImage(im, sx + Math.round(11 + i * 13 - im.width / 2) * u, st.y * T - cy + (1 - im.height) * u, im.width * u, im.height * u); return; }   /* 774: standing on the counter, in the farm's own pixels */ ctx.fillStyle = '#3b2314'; ctx.fillRect(px - 2, py - 2, 12 * u + 4, 9 * u + 4); ctx.fillStyle = '#b98a2e'; ctx.fillRect(px, py, 12 * u, 9 * u); ctx.drawImage(realCanvas(s, o.key, o.fake), px + 2, py + 2, 12 * u - 4, 9 * u - 4); }); } });   // Build 763: the pictures you have out hang under the awning
         drawables.push({ y: st.y + 0.9, draw: () => {
           ctx.drawImage(yourStallFrontSprite(!!m.open), sx, st.y * T - cy, 48 * u, 14 * u);
-          let k = 0; for (const it of m.counter.slots) { if (!it || k >= 6) continue; const sp = s.species[it.species], im = it.kind === 'fert' ? fertIcon(fertLook(it.fert)) : !sp ? null : it.kind === 'seed' ? plantIcon(sp.genome) : it.kind === 'product' ? driedSprite(sp, true) : produceSprite(sp, true, !!it.u); if (!im) continue; ctx.drawImage(im, sx + (2 + k * 7.5) * u, st.y * T - cy - 6 * u, 8 * u, 8 * u); k++; }
+          let k = 0; for (const it of m.counter.slots) { if (!it || k >= 6) continue; const sp = s.species[it.species], im = M.isCheese(it) ? wheelIcon(S.wheelLookOf(it)) : it.kind === 'fert' ? fertIcon(fertLook(it.fert)) : !sp ? null : it.kind === 'seed' ? plantIcon(sp.genome) : it.kind === 'product' ? driedSprite(sp, true) : produceSprite(sp, true, !!it.u); if (!im) continue; ctx.drawImage(im, sx + (2 + k * 7.5) * u, st.y * T - cy - 6 * u, 8 * u, 8 * u); k++; }
         } });
       } else {
         const v = st.key === 'seeds' ? 1 : 2, sy = st.y * T - cy - 12 * u;
@@ -3867,7 +3869,7 @@ export class Game {
         if (n.bubble) {   // what they think: the thing they bought, what they wanted, or nothing
           const bx = nx + 10 * u, by = ny - 12 * u; ctx.fillStyle = '#3b2314'; ctx.fillRect(bx - u, by - u, 12 * u, 12 * u); ctx.fillStyle = '#f5e6c3'; ctx.fillRect(bx, by, 10 * u, 10 * u); ctx.fillRect(bx + 2 * u, by + 10 * u, 2 * u, u);
           const b = n.bubble;
-          if (b.kind === 'bought') { const sp = s.species[b.species]; if (b.machine) { const key = b.machine.kind + (b.machine.level || 0), ic = (this.usedIcons = this.usedIcons || new Map()).get(key) || itemIcon({ ...b.machine, qty: 1 }, s.species, 32); this.usedIcons.set(key, ic); ctx.drawImage(ic, bx + u, by + u, 8 * u, 8 * u); } else if (b.fert) ctx.drawImage(fertIcon(fertLook(b.fert)), bx + u, by + u, 8 * u, 8 * u); else if (sp) ctx.drawImage(b.seed ? plantIcon(sp.genome) : b.product ? driedSprite(sp, true) : produceSprite(sp, true), bx + u, by + u, 8 * u, 8 * u); if (b.match) { ctx.fillStyle = '#f6c453'; ctx.fillRect(bx + 8 * u, by - u, 2 * u, 2 * u); } }
+          if (b.kind === 'bought') { const sp = s.species[b.species]; if (b.cheese) ctx.drawImage(wheelIcon(S.wheelLookOf(b.cheese)), bx + u, by + u, 8 * u, 8 * u); else if (b.machine) { const key = b.machine.kind + (b.machine.level || 0), ic = (this.usedIcons = this.usedIcons || new Map()).get(key) || itemIcon({ ...b.machine, qty: 1 }, s.species, 32); this.usedIcons.set(key, ic); ctx.drawImage(ic, bx + u, by + u, 8 * u, 8 * u); } else if (b.fert) ctx.drawImage(fertIcon(fertLook(b.fert)), bx + u, by + u, 8 * u, 8 * u); else if (sp) ctx.drawImage(b.seed ? plantIcon(sp.genome) : b.product ? driedSprite(sp, true) : produceSprite(sp, true), bx + u, by + u, 8 * u, 8 * u); if (b.match) { ctx.fillStyle = '#f6c453'; ctx.fillRect(bx + 8 * u, by - u, 2 * u, 2 * u); } }
           else if (b.kind === 'offer' || b.kind === 'dear') {   // a coin and "?" (an offer) or "!" (too dear)
             const P = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(bx + x * u, by + y * u, w * u, h * u); };
             P(1, 3, 4, 4, '#b57a1f'); P(2, 2, 2, 6, '#b57a1f'); P(1, 3, 4, 4, '#b57a1f'); P(2, 3, 2, 4, '#f6c453'); P(2, 3, 1, 1, '#fff3cf');

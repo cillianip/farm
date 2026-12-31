@@ -11,6 +11,7 @@ import { fertGrade, STAT_LABEL, GRADE_NUMERAL } from './fertiliser.js';
 import { WILD_BASES, WILD_NAMES, STARTER_KEYS } from './genetics.js';
 import { seedSpecies } from './catalog.js';
 import { creditMove } from './bank.js';
+import { noteVan } from './ladder.js';   // Build 821
 import { known, addKnown, knownPatience } from './known.js';   // Build 757
 
 const MIN_PER_DAY = 1440;
@@ -165,7 +166,7 @@ function arriveAt(state, dest, shared) {
 export function stock(state, slotIndex, n = Infinity) {
   const m = ensureMarket(state), it = state.inventory.slots[slotIndex];
   if (!it) return fail(''); if (!state.unlocks?.stall) return fail(STALL_LOCKED());   // Build 237
-  if (!sellable(it)) return fail('Crops, dried goods, seeds, compost and your old machines sell here');
+  if (!sellable(it)) return fail(isCheese(it) ? 'Poor: nobody would buy it. Eat it, or compost it' : it.kind === 'dish' ? 'Cooked food goes on the grocer\'s van. Cheese is the one that sells here' : 'Crops, cheese, dried goods, seeds, compost and your old machines sell here');
   const put = Math.min(n, it.qty), left = addItem(m.counter, { ...it, qty: put }); const moved = put - left;
   if (!moved) return fail('The counter is full');
   removeFromSlot(state.inventory, slotIndex, moved);
@@ -286,14 +287,18 @@ export function marketTick(state, dtMinutes) {
 // a shopper sitting on a bench right now (for drawing)
 export const sitting = n => n.phase === 'do' && !!n.spot?.seat;
 // Build 131: what sells at your stall, what a thing is worth there, and the price you have put on it
-export const sellable = it => isFood(it) || it?.kind === 'seed' || it?.kind === 'fert' || SELLABLE.includes(it?.kind);
+// Build 821 (Cillian: can't sell cheese at the market): whole wheels sell here too, at what the van would pay before it has had its fill. One wheel
+// a shopper. A better grade finds keener buyers, as a rarer crop does. A Poor one nobody buys, here or on the van
+export const isCheese = it => it?.kind === 'dish' && it.dish === 'cheese';
+const cheeseTier = it => CONFIG.market.sell.cheeseTiers[it.grade ?? 2] || 'common';
+export const sellable = it => isFood(it) || (isCheese(it) && (it.grade ?? 2) > 0) || it?.kind === 'seed' || it?.kind === 'fert' || SELLABLE.includes(it?.kind);
 // Build 171: your own machines, second-hand: a shopper pays up to this share of the list price, more than the cart's half
 export const isUsed = it => SELLABLE.includes(it?.kind);
 const r2 = v => Math.round(v * 100) / 100;
 // what the compost sellers ask for a bag of each grade today
 export const compostRates = state => { const S = CONFIG.market.sell, r = makeRng((state.seed || 1) ^ hashString('compost' + dayOf(state))); return S.compostRate.map(p => r2(p * (1 + r.range(-S.compostSwing, S.compostSwing)))); };
 export function worth(state, it) {
-  if (isUsed(it)) return r2(listPrice(it) * CONFIG.market.sell.usedWorth);
+  if (isUsed(it)) return r2(listPrice(it) * CONFIG.market.sell.usedWorth); if (isCheese(it)) return r2(it.each || 0);
   if (it.kind === 'fert') return compostRates(state)[fertGrade(it.fert) - 1] ?? compostRates(state)[0];
   const sp = state.species[it.species]; if (!sp) return 0;
   if (it.kind === 'seed') return r2(sp.seedPrice * (sp.shop ? 1 : CONFIG.market.sell.seedPremium[sp.tier] || 1));
@@ -305,7 +310,7 @@ const seedWord = sp => (sp?.genome?.corm || 0) >= 0.5 ? 'corms' : 'seeds';   // 
 const matchesWant = (state, it, want) => want === 'dried' ? it.kind === 'product' : want === 'seeds' ? it.kind === 'seed' : want === 'compost' ? it.kind === 'fert' : isFood(it) && state.species[it.species]?.genome.family === want;
 // the most this shopper would pay for one
 // how keen a shopper can be on this: the range their appetite is drawn from (× worth)
-export function appetiteOf(state, it) { const A = CONFIG.market.sell.appetite, sp = state.species[it.species]; return isUsed(it) ? A.used : it.kind === 'fert' ? A.fert : it.kind === 'seed' && sp?.shop ? A.shopSeed : A[sp?.tier] || A.common; }
+export function appetiteOf(state, it) { const A = CONFIG.market.sell.appetite, sp = state.species[it.species]; return isUsed(it) ? A.used : isCheese(it) ? A[cheeseTier(it)] : it.kind === 'fert' ? A.fert : it.kind === 'seed' && sp?.shop ? A.shopSeed : A[sp?.tier] || A.common; }
 // Of shoppers who come for one of this at this price (no fan, one at a time): what share pay outright, bargain, walk on
 // Competition (Build 137): another stall selling the very same thing today, with some left: nobody pays you more than
 // it asks for one. The cheapest such stall, and its price for one; null when only you have it.
@@ -323,7 +328,7 @@ export function priceOdds(state, it, price) {
 }
 // Reputation and the crowd (Build 133)
 export const repWord = rep => rep >= 80 ? 'famous' : rep >= 55 ? 'popular' : rep >= 30 ? 'well known' : rep >= 10 ? 'known locally' : 'new here';
-const tierIdx = (state, it) => it.kind === 'fert' ? 0 : Math.max(0, CONFIG.tiers.order.indexOf(state.species[it.species]?.tier));
+const tierIdx = (state, it) => it.kind === 'fert' ? 0 : isCheese(it) ? CONFIG.tiers.order.indexOf(cheeseTier(it)) : Math.max(0, CONFIG.tiers.order.indexOf(state.species[it.species]?.tier));
 function bumpRep(state, d) { addKnown(state, d / 100 * CONFIG.known.full); }   // Build 757: people, past the old 100 and on
 export function crowd(state) {
   const m = ensureMarket(state), R = CONFIG.market.sell.rep, rep = m.rep || 0, stock = m.counter.slots.filter(Boolean);
@@ -342,11 +347,11 @@ function sell(state, n, slot, qty, each, tip, match) {
   const m = state.market, it = m.counter.slots[slot], total = r2(each * qty + tip);
   removeFromSlot(m.counter, slot, qty);
   state.money = r2(state.money + total);
-  earn(state, 'stall', total); state.stats.sold = (state.stats.sold || 0) + qty; if (it.species) tally(state, it.species, 'sold', qty);
+  earn(state, 'stall', total); state.stats.sold = (state.stats.sold || 0) + qty; if (isCheese(it)) { if (state.kitchen) noteVan(state, 'cheese', it.grade ?? 2, qty); } else if (it.species) tally(state, it.species, 'sold', qty);   /* 821: a wheel counts as cheese (and toward its mastery), not as the grain its cows ate */
   m.today.sold += qty; m.today.money = r2(m.today.money + total); m.today.tips = r2(m.today.tips + tip);
   m.lifetime.sold += qty; m.lifetime.money = r2(m.lifetime.money + total);
   bumpRep(state, CONFIG.market.sell.rep.sale + CONFIG.market.sell.rep.tier * tierIdx(state, it));
-  n.bubble = { kind: 'bought', species: it.species, fert: it.kind === 'fert' ? it.fert : null, seed: it.kind === 'seed', qty, match, product: it.product || null, machine: isUsed(it) ? { kind: it.kind, level: it.level || 0 } : null };
+  n.bubble = { kind: 'bought', species: it.species, fert: it.kind === 'fert' ? it.fert : null, seed: it.kind === 'seed', qty, match, product: it.product || null, ...(isCheese(it) ? { cheese: { kind: 'dish', dish: 'cheese', firm: it.firm, blue: it.blue, ring: it.ring } } : {}), machine: isUsed(it) ? { kind: it.kind, level: it.level || 0 } : null };
   m.events.push({ type: 'sale', total, tip, qty, species: it.species, x: n.x, y: n.y });
   return total;
 }
@@ -354,9 +359,9 @@ function sell(state, n, slot, qty, each, tip, match) {
 const lots = (it, n) => it.kind === 'seed' || it.kind === 'fert' ? (n.qty > CONFIG.market.sell.few[1] ? 1 + Math.ceil(n.qty / 8) : 1) : n.qty;   // a big order: 2 packets or bags, more from a famous stall
 // the biggest order a shopper might place today: grows with your reputation
 export const bigMax = state => { const S = CONFIG.market.sell; return Math.round(S.many[1] * (1 + S.bigRep * (ensureMarket(state).rep || 0) / 100)); };
-const unitsFor = (it, n) => Math.min(it.qty, isUsed(it) ? (['pipe', 'line', 'belt'].includes(it.kind) ? 10 : 1) : lots(it, n) * (it.kind === 'seed' ? CONFIG.market.sell.seedPacket : 1));   // Build 171: a machine at a time, pipe, line and belt by the ten
+const unitsFor = (it, n) => Math.min(it.qty, isCheese(it) ? 1 : isUsed(it) ? (['pipe', 'line', 'belt'].includes(it.kind) ? 10 : 1) : lots(it, n) * (it.kind === 'seed' ? CONFIG.market.sell.seedPacket : 1));   // Build 171: a machine at a time, pipe, line and belt by the ten
 // a little off each for a big order
-const bulkOff = (it, n) => { const S = CONFIG.market.sell; if (isUsed(it)) return 0; return Math.min(S.bulkMax, (lots(it, n) - 1) * (it.kind === 'seed' || it.kind === 'fert' ? S.bulk * 2 : S.bulk)); };
+const bulkOff = (it, n) => { const S = CONFIG.market.sell; if (isUsed(it) || isCheese(it)) return 0; return Math.min(S.bulkMax, (lots(it, n) - 1) * (it.kind === 'seed' || it.kind === 'fert' ? S.bulk * 2 : S.bulk)); };
 // Build 136: the pitch fee, paid the first time you open each day
 export const pitchFee = state => { const F = CONFIG.market.sell.pitchFee; return r2(F.base + F.perRep * (ensureMarket(state).rep || 0)); };
 export const feePaid = state => { const m = ensureMarket(state); return m.today.feeDay === dayOf(state); };

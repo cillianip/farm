@@ -13,7 +13,8 @@ import { inReach, machinePowered } from './sim.js';
 import { salePrice } from './economy.js';
 import { isSpoiled } from './cold.js';
 import { hashString } from './rng.js';
-import { caveShelves } from './cave.js';
+import { caveShelves, firmBand } from './cave.js';
+import { noteBatch } from './kitchen.js';   // Build 821
 
 const Q = () => CONFIG.kitchen.cheese, fail = msg => ({ ok: false, msg }), r2 = v => Math.round(v * 100) / 100, sum = l => (l || []).reduce((a, it) => a + it.qty, 0);
 const vatAt = (state, x, y) => { const o = tileAt(state.world, x, y)?.obj; return o?.kind === 'cheesevat' ? o : null; };
@@ -80,6 +81,9 @@ function freshWorth(state, milk, grade, adds) {
   const a = (adds || []).reduce((t, b) => t + salePrice(state, { species: b.species, q: b.q || 0 }) * b.qty * (1 - wateriness(state.species[b.species]?.genome)), 0);
   return r2((m * Q().mult + a * Q().addValue) * Q().grade[grade ?? 2] * (1 - Q().wateryCut * addsWatery(state, adds)));
 }
+// Build 821: what Statistics knows of your cheese: made by grade and firmness, turned blue, the oldest and the dearest, wedges eaten
+export const cheeseStats = state => state.stats.cheese || (state.stats.cheese = {});
+export const bestWheel = (state, w) => { const C = cheeseStats(state); if (!(C.best?.each >= w.each)) C.best = { name: w.name, each: w.each }; if ((w.aged || 0) > (C.oldest || 0)) C.oldest = w.aged; };
 export function vatDrain(state, x, y) {
   const o = vatAt(state, x, y); if (!o) return fail(''); if (vatPhase(state, o) !== 'cut') return fail(''); if (!(o.cuts > 0)) return fail('Stir the curd first: a little for a soft cheese, a lot for a hard one');
   const lead = [...o.milk].sort((a, b) => b.qty - a.qty)[0], firm = firmOf(o.cuts), adds = (o.adds || []).map(a => state.species[a.species]?.name).filter(Boolean);
@@ -89,6 +93,7 @@ export function vatDrain(state, x, y) {
   const mb = r2(base * masteryMult(state, 'cheese'));   // Build 612: mastery, on the base the ageing multiplies
   const wheel = { kind: 'dish', dish: 'cheese', name, grade: o.grade, firm, base: mb, each: mb, raw: base, mt: masteryTier(state, 'cheese'), aged: 0, no, species: lead.species, q: lead.q || 0, made: state.minutes, colours: [[46, 0.7, 0.55 + 0.25 * (1 - firm)]], ...(ring ? { ring } : {}), qty: 1 };
   if (addItem(state.inventory, wheel)) return fail('Pockets full');
+  { const C = cheeseStats(state); C.made = C.made || [0, 0, 0, 0, 0, 0]; C.made[o.grade ?? 2]++; C.firm = C.firm || [0, 0, 0]; C.firm[['soft', 'medium', 'hard'].indexOf(firmBand(firm))]++; bestWheel(state, wheel); noteBatch(state, { name, grade: o.grade ?? 2, each: base }, 1, null, null, false, 'cheese'); }
   Object.assign(o, { milk: [], salt: 0, adds: [], phase: 'fill', cuts: 0 }); delete o.grade; delete o.temp; delete o.until;
   return { ok: true, msg: '', float: `A ${firmWord(firm).toLowerCase()} wheel` };
 }
@@ -106,5 +111,6 @@ export function wheelOff(state, w) { const d = wheelDays(state, w), out = { ...w
 export function cheeseMorning(state) {
   let blued = 0; const B = Q().blue, day = Math.floor(state.minutes / 1440);
   for (const { o } of caveShelves(state)) for (const w of o.wheels) { if (!w || w.blue || (w.firm ?? 0) < B.minFirm) continue; const p = Math.min(B.max, B.perDay * wheelDays(state, w)); if ((hashString(`blue${w.no}:${day}`) % 10000) / 10000 < p) { w.blue = true; blued++; } }
+  if (blued) { const C = cheeseStats(state); C.blued = (C.blued || 0) + blued; }
   return blued;
 }

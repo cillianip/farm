@@ -78,7 +78,7 @@ export * from './whauto.js';   // Build 421
 export * from './cave.js';   // Build 435
 import { caveMorning, inCave, placeShelf, openJoin, caveCanShelf, shelfPutCask } from './cave.js';
 export * from './cheese.js';   // Build 436
-import { vatTick, cheeseMorning } from './cheese.js';
+import { vatTick, cheeseMorning, cheeseStats } from './cheese.js';
 export * from './icecream.js';   // Build 450
 export * from './icestore.js';   // Build 452
 export * from './iceserve.js';   // Build 456
@@ -812,7 +812,7 @@ export function eat(state, slotIndex) {
   }
   if (it?.kind === 'slice') {   // Build 251: bread off the cutting board
     if (state.hunger >= 97) return fail('Not hungry'); const frozen = isFrozen(it, state.minutes); if (isSpoiled(it, state.minutes)) return fail('It has gone mouldy: that is for the compost');   // Build 431: frozen bread is eaten anyway, with a brain freeze
-    const gain = Math.min(100 - state.hunger, Math.round(sliceFood(it) * (0.7 + 0.3 * freshness(it, state.minutes)))), energy = Math.round(gain * sliceEnergy(it)), word = pieceWord(it.dish, it.w).toLowerCase(); removeFromSlot(state.inventory, slotIndex, 1);
+    const gain = Math.min(100 - state.hunger, Math.round(sliceFood(it) * (0.7 + 0.3 * freshness(it, state.minutes)))), energy = Math.round(gain * sliceEnergy(it)), word = pieceWord(it.dish, it.w).toLowerCase(); removeFromSlot(state.inventory, slotIndex, 1); if (it.dish === 'cheese') { const C = cheeseStats(state); C.eaten = (C.eaten || 0) + 1; }
     state.hunger = Math.min(100, state.hunger + gain); state.energy = Math.min(energyCap(state), state.energy + energy);
     const fx = [...goodOf(state, 'steady', it.grade), ...badOf(state, it), ...quirksOf(state, { frozen, gain })];   // Build 270: bread keeps you steady (Build 431: and how you ate it)
     return { ok: true, msg: '', float: `Ate ${/^half|^most/.test(word) ? '' : 'a '}${word}  +${energy} energy${fx.length ? ' · ' + fx.join(', ') : ''}`, gain, energy, fx };

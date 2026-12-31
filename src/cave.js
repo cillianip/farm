@@ -7,7 +7,7 @@ import { caskOff, caskFull, caskDays, caskEmptyOut } from './brewing.js';   // B
 import { addItem } from './items.js';
 import { tileAt, CAVE, caveRoomX, isCleared, START_CHUNKS } from './world.js';
 import { dayOf, inReach } from './sim.js';
-import { wheelOff } from './cheese.js';
+import { wheelOff, bestWheel } from './cheese.js';
 
 const C = () => CONFIG.cave, fail = msg => ({ ok: false, msg });
 export const caveOf = state => state.cave || null;
@@ -97,7 +97,7 @@ export function shelfTake(state, x, y, i) {
   const o = shelfAt(state, x, y); if (!o?.wheels[i]) return fail(''); if (!inReach(state, x, y)) return fail('Too far');
   if (isCaskIt(o.wheels[i])) { if (state.carrying) return fail('Hands full'); const c = o.wheels[i]; c.aged = caskDays(state, c); c.shelvedAt = null; o.wheels[i] = null; state.carriedThing = c; state.carrying = 'thing'; return { ok: true, msg: '', float: 'In your arms' }; }   /* Build 657: a cask comes off into your arms, its days kept */
   const it = wheelOff(state, o.wheels[i]), k = state.inventory.slots.findIndex(v => !v); if (k < 0) return fail('Pockets full');   // Build 436: priced at what it aged to
-  state.inventory.slots[k] = it; o.wheels[i] = null; return { ok: true, msg: '', float: 'Taken' };
+  state.inventory.slots[k] = it; o.wheels[i] = null; bestWheel(state, it); return { ok: true, msg: '', float: 'Taken' };
 }
 // Build 657: the cask in your arms onto a shelf; a cask on a shelf tapped into bottles, left empty where it sits
 export function shelfPutCask(state, x, y) {

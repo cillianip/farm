@@ -2944,7 +2944,7 @@ export class UI {
 
       // Build 133: how selling works, short, one line per idea, the strategy last; folded away once read
       this.help(`<dl>
-        <dt>Worth</dt><dd>What the truck pays for a crop, with no daily limit here. Seeds: the seed price, more for rarer bred kinds. Compost: what the compost sellers ask.</dd>
+        <dt>Worth</dt><dd>What the truck pays for a crop, with no daily limit here. A wheel of cheese: what the van pays, one wheel a shopper. Seeds: the seed price, more for rarer bred kinds. Compost: what the compost sellers ask.</dd>
         <dt>Under worth</dt><dd>Everyone buys and tips, and good value gets about: reputation grows faster the more you take off.</dd>
         <dt>At worth</dt><dd>Everyone who wants it buys, and tips a little.</dd>
         <dt>Above worth</dt><dd>Only keen shoppers pay. The rarer it is, the keener they get: common up to ×1.25, rare ×1.7, epic ×2.2, legendary ×3. Fans of its kind pay a bit more.</dd>
@@ -4003,7 +4003,10 @@ export class UI {
         if (all) { sec('Made, by grade'); for (let g = 4; g >= 0; g--) if (by[g]) row(S.GRADES[g].word, `${num(by[g])} · ${Math.round(by[g] / all * 100)}%`); }
         if (st.bestDish) row('Dearest made', `${esc(st.bestDish.name)} · ${formatMoney(st.bestDish.each)}`);
         if (st.bestVanNight) row('Most crates on the van in a night', num(st.bestVanNight));
-        body.appendChild(el('div', 'pc-note', 'Made: jam, bread, soup and pies, counted from build 797.'));
+        { const C = st.cheese || {}, shelf = S.caveShelves(s).flatMap(q => q.o.wheels).filter(S.isWheel), n = s.cheeseNo || 0;   // Build 821 (Cillian: a cheese statistic)
+          if (n || shelf.length) { sec('Cheese'); row('Wheels made', num(n)); if (C.firm) row('Soft, medium, hard', C.firm.map(num).join(' · ')); if (C.made?.some(Boolean)) row('Best grade', S.GRADES[C.made.reduce((a, v, g) => v ? g : a, 0)].word);
+            if (shelf.length) row('Ageing now', `${num(shelf.length)} · worth ${formatMoney(shelf.reduce((a, w) => a + S.wheelWorth(s, w), 0))}`); if (C.blued) row('Turned blue', num(C.blued)); if (C.oldest >= 1) row('Oldest taken off a shelf', `${Math.floor(C.oldest)} ${Math.floor(C.oldest) === 1 ? 'day' : 'days'}`); if (C.best) row('Dearest wheel', `${esc(C.best.name.replace(/ \([^)]*\)$/, ''))} · ${formatMoney(C.best.each)}`); if (C.eaten) row('Wedges eaten', num(C.eaten)); } }
+        body.appendChild(el('div', 'pc-note', 'Made: jam, bread, soup and pies counted from build 797, cheese from 821.'));
       } else if (this.statsTab === 'animals') {
         const RC = s.races?.record, L = [['Eggs laid', st.eggs], ['Birds sold', st.birdsSold], ['Birds cut for meat', st.birdsCut], ['Bottles of milk', st.milk], ['Cattle sold', st.cattleSold], ['Cattle cut for meat', st.cattleCut], ['Fish sold', st.fishSold], ['Horses sold', st.horsesSold], ['Horses to the riding school', st.horsesSchooled]].filter(([, v]) => v);
         sec('Your animals'); for (const [k, v] of L) row(k, num(v)); if (!L.length) body.appendChild(el('div', 'muted', 'Nothing counted yet.'));
