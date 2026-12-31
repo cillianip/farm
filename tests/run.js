@@ -8021,6 +8021,12 @@ await test('Build 811: eggs in soup: stirred in, silky in the right share, too m
   const bt = s.world.tiles[(y - 1) * s.world.w + x]; Object.assign(bt, { obj: null, crop: null, belt: true, bdir: 2, load: [{ product: 'egg', species: grain, q: 0, qty: 1 }] }); assert.equal(F.beltCrop(s, x, y, 0, true), 'egg', 'and knows the belt they come on'); assert.equal(F.beltCrop(s, x, y, 0), null, 'an egg is no crop to a jam kettle');
   const rd = f => fs.readFileSync(new URL('../src/' + f, import.meta.url), 'utf8'); assert.ok(!rd('catalog.js').includes('Keeps eggs')); assert.ok(!rd('ui.js').includes("'Co-op, same Wi-Fi'"));
 });
+await test('Build 812: a crop from an old save, with no skin written down, shows its own shape\'s; every how-to button has its card; eggs by the 20 crops', async () => {
+  const G = await import('../src/genetics.js'), HT = await import('../src/render/howto.js'), fs = await import('node:fs'), rd = f => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
+  for (const archetype of G.ARCHETYPES) { const w = G.shownSurface({ archetype }); assert.ok(G.SURFACES.includes(w), archetype + ': ' + w); assert.equal(w, G.defaultSurface(archetype)); } assert.equal(G.shownSurface({ archetype: 'bulb', surface: 'spiky' }), 'spiky', 'a bred skin still shows');
+  for (const [k, [d, m]] of Object.entries(S.HOWTO)) assert.ok(HT.howCard(d, m) || HT.howCard(d, 'hand'), `how-to for ${k}`);
+  const e = CONFIG.kitchen.egg.soup; assert.equal(Math.ceil(20 * e[0] / (1 - e[0])), 2); assert.equal(Math.floor(20 * e[1] / (1 - e[1])), 6); assert.ok(rd('src/guide.js').includes('eggs for every 20 crops'));
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -18,7 +18,7 @@ export const SKINNED = new Set(['taper', 'berry', 'lumpy', 'bulb', 'crown', 'elo
 // left out of the id, so every older crop keeps its own; a bred child drifts off neutral and is drawn from its outline.
 export const WARP_NEUTRAL = { bulge: 0.5, pinch: 0 };
 export const warped = g => Math.abs((g.bulge ?? 0.5) - 0.5) > 0.1 || (g.pinch ?? 0) > 0.1;
-export const shownSurface = g => SKINNED.has(g.archetype) ? g.surface : defaultSurface(g.archetype);
+export const shownSurface = g => SKINNED.has(g.archetype) && g.surface ? g.surface : defaultSurface(g.archetype);
 // Blended bodies (Build 103): a child of two solid shapes carries both, the lead one (archetype) and a second one (shape2)
 // at shapeMix (0 = pure, up to 0.5 = halfway), and is drawn in between. Crossing mixes the parents' shape weights, so a
 // line keeps its history: a carrot × tomato child crossed back to a carrot drifts back toward the carrot.

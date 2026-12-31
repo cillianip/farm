@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 812, lines: ['Crops from old saves no longer say "undefined" on their card.', 'Words that were cut off in the filter, the finds and Root war now fit.'] },
   { build: 811, lines: ['Eggs go in soup: stir a few in, by hand or by belt, for an egg drop soup.', 'Co-op words: it works on any connection now, not only the same Wi-Fi.'] },
   { build: 810, lines: ['Races run by the clock now: 11 AM, 2 PM and 5 PM on a race day, whether you', 'are there or not. All are over before the market shuts.', 'Enter a horse for any race before its hour, and hire a jockey for that race.', 'With a jockey she runs wherever you are. To ride her yourself, be at the', 'racecourse when it goes off; you are told two hours before.'] },
   { build: 809, lines: ['The racing standings show your own horses. Their points always counted for the', 'Cup, but the table left them out. It shows the first three for the Cup, then', 'your own class.'] },

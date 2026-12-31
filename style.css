@@ -196,7 +196,7 @@ input[type=checkbox] { width: 16px; height: 16px; accent-color: #f6c453; }
 .find-grid { display: flex; flex-wrap: wrap; gap: 4px; } .find { width: 46px; text-align: center; }
 .find canvas { image-rendering: pixelated; background: #efdcb0; border: 2px solid #c9a86c; }
 .find-q { width: 32px; height: 32px; margin: 0 auto; line-height: 32px; background: #d8c495; border: 2px dashed #b89a62; color: #9c7f4c; font-size: 12px; }
-.find-name { font-size: 6px; line-height: 1.3; margin-top: 2px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } .find.no .find-name { color: #b09468; }
+.find-name { font-size: 6px; line-height: 1.3; margin-top: 2px; overflow-wrap: anywhere; } .find.no .find-name { color: #b09468; }
 
 /* Build 117: the title screen over the farm */
 #title { position: absolute; inset: 0; z-index: 8; }
@@ -342,7 +342,7 @@ button.danger { background: #d9453d; color: #fff1e0; }
 .roots-case { display: block; margin: 0 auto 4px; image-rendering: pixelated; border: 3px solid #6b4423; box-shadow: inset 0 0 12px rgba(0,0,0,0.5), 0 0 0 1px #dff4fb; background: #5a3a1e; }
 .roots-row { display: flex; align-items: center; gap: 6px; padding: 1px 4px; border: 2px solid transparent; } .roots-row.most { border-color: #f6c453; background: rgba(0,0,0,0.18); }
 .roots-sw { width: 12px; height: 12px; border: 1px solid #1c1612; flex: none; }
-.roots-row .rc-name { flex: 1; min-width: 0; font-size: 9px; color: #fff3cf; text-shadow: 1px 1px 0 #1c1612; line-height: 1.25; } .roots-row .rc-name > span { color: #e0cda2; font-size: 8px; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .roots-row .rc-name .race-form { display: inline-flex; vertical-align: middle; margin-left: 6px; }
+.roots-row .rc-name { flex: 1; min-width: 0; font-size: 9px; color: #fff3cf; text-shadow: 1px 1px 0 #1c1612; line-height: 1.25; } .roots-row .rc-name > span { color: #e0cda2; font-size: 8px; display: block; } .roots-row .rc-name .race-form { display: inline-flex; vertical-align: middle; margin-left: 6px; }
 .roots-share { width: 64px; height: 12px; background: #1c1612; border: 1px solid #3b2314; position: relative; flex: none; } .roots-share i { display: block; height: 100%; transition: width 0.1s linear; } .roots-share small { position: absolute; right: 2px; top: 0; font-size: 7px; color: #fff3cf; text-shadow: 1px 1px 0 #1c1612; }
 .roots-odds.race-odds { height: 36px; width: 74px; gap: 1px; padding: 2px; } .roots-odds.race-odds b { font-size: 12px; line-height: 12px; } .roots-odds.race-odds small { font-size: 7px; line-height: 8px; white-space: nowrap; }   /* Build 550: two lines, nothing overlapping */
 .roots-felt .cz-banner { padding: 6px 8px; margin-top: 4px; gap: 3px; } .roots-felt .cz-banner b { font-size: 16px; } .roots-odds.race-odds.hit { box-shadow: 0 0 0 2px #f6c453; }
@@ -775,7 +775,7 @@ canvas.lp.glow { box-shadow: 0 0 0 2px #ffe27a, 0 0 10px #ffe27a; }
 .flt-dir { font-size: 11px; } .flt-sum { font-size: 8px; line-height: 1.7; background: #efdcb0; border: 2px solid #c9a86c; padding: 4px 6px; margin: 6px 0 4px; min-height: 22px; } .flt-sum span { color: #8c5a2b; text-transform: uppercase; font-size: 7px; letter-spacing: 1px; margin-right: 4px; } .flt-sum i { color: #8a7a5a; }
 .flt-groups { display: grid; grid-template-columns: 48px 1fr; gap: 4px 6px; align-items: start; margin-top: 6px; }
 .flt-g { font-size: 7px; color: #8c5a2b; text-transform: uppercase; letter-spacing: 1px; padding-top: 5px; }
-.flt-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; } .flt-row button { margin: 0; padding-left: 2px; padding-right: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.flt-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; } .flt-row button { margin: 0; padding-left: 2px; padding-right: 2px; white-space: normal; line-height: 1.3; }
 .flt-slots .pslot { width: 40px; height: 40px; } .flt-slots .pslot canvas { width: 32px; height: 32px; left: 2px; top: 2px; }
 
 /* Build 248: the bakery */
@@ -1343,3 +1343,5 @@ html, body { overscroll-behavior: none; touch-action: manipulation; -webkit-text
 /* Build 798: a guest's click, on its way to the host */
 #panel-body .sent { filter: brightness(.82); transform: translate(1px, 1px); }
 .rc-tr.yours { background: #fbe9b0; border-color: #c8962e; }   /* Build 809: your own horse in the standings */
+/* Build 812: long words wrap instead of being cut */
+.kt-sugar button { white-space: nowrap; }
