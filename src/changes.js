@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 818, lines: ['Co-op: a friend\'s order no longer draws the catalogue over the host\'s screen.', 'Buy the kitchen, the bakery or a truck and its page opens for you, not the', 'host. The others get a short line, or the page too: Settings, Co-op.'] },
   { build: 817, lines: ['The catalogue has a search: type pump, hen or belt and there it is.', 'Its kinds are always down the left, one click each, with how many you can', 'afford. No more folders. What you ordered is behind the Cart button.'] },
   { build: 816, lines: ['Bigger words for the animals: coop, barn, stable, pond and stock board. The', 'animals show without scrolling; the long tips are behind the ?.'] },
   { build: 815, lines: ['Bigger words in the rest of the kitchen: bowl, oven, cutting board, mill,', 'churn, crock, fridge, freezer and cheese vat, with less scrolling.'] },

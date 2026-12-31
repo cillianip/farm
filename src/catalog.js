@@ -340,6 +340,8 @@ export function kitchenItems(state) {
   for (const it of items) it.afford = !it.blocked && state.money >= it.price;
   return items;
 }
+// Build 818: whose order opened it, by the page it brings: that page is theirs to see
+const PAGE_OF = { bakery: 'bakery', soup: 'soup', pie: 'pie', truck: 'truck', truck0: 'truck', warehouse: 'shop', whcrane: 'warehouse', cave: 'cheese' };
 export function placeOrder(state, id) {
   const item = (/^(loan|repay|bond):/.test(id) ? bankItems(state) : [...catalog(state), ...kitchenItems(state), ...freightItems(state)]).find(i => i.id === id);
   if (!item) return { ok: false, msg: 'Not in the catalogue' };
@@ -352,7 +354,7 @@ export function placeOrder(state, id) {
   }
   if (id === 'pondplan') return { ok: true, msg: '', pondPlan: true };   // Build 717: a mode, not a parcel; nothing paid till Enter
   if (id === 'icetruck') return buyTruck(state);   // Build 451: parked at the market at once
-  if (id === 'kitchen') { state.money = r2(state.money - item.price); const k = setUpKitchen(state); return { ok: true, msg: k.placed ? 'The kitchen is built.' : 'No free ground near the house: the kitchen came to your pockets and the porch chest.', kitchen: k }; }   // Build 243: at once, not on the cart
+  if (id === 'kitchen') { state.openBy = { ...(state.openBy || {}), jam: state.actor || '' }; state.money = r2(state.money - item.price); const k = setUpKitchen(state); return { ok: true, msg: k.placed ? 'The kitchen is built.' : 'No free ground near the house: the kitchen came to your pockets and the porch chest.', kitchen: k }; }   // Build 243: at once, not on the cart
   if (id.startsWith('bond:')) { const [, term, amount] = id.split(':').map(Number); const r = buyBond(state, amount, term); return r.ok ? { ...r, loan: true } : r; }   // Build 215: no parcel either
   if (id.startsWith('repay:')) {   // pay back what you like: the amount asked, the whole debt, or what you have
     const want = id.slice(6) === 'all' ? state.loan.owed : +id.slice(6), pay = r2(Math.min(want, state.loan.owed, state.money));
@@ -405,6 +407,7 @@ export function collectParcels(state) {
   // a single machine lands in your pockets, else in the chest by the porch (and the line says so), else it waits in the parcel
   const land = (o, it, line) => { if (!addItem(state.inventory, it)) { lines.push(line); return true; } if (!addItem(state.chest, it)) { lines.push(`${o.name}: no pocket free, so it went in the chest by the porch`); return true; } keep.push(o); lines.push(`${o.name}: no room in your pockets or the chest, it waits here`); return false; };
   for (const o of (state.parcels || []).filter(mine)) {
+    if (PAGE_OF[o.id]) state.openBy = { ...(state.openBy || {}), [PAGE_OF[o.id]]: o.by || '' };
     if (/^chest\d?$/.test(o.id)) { const lv = +o.id.slice(5) || 0, tier = CONFIG.chest.field.tiers[lv]; if (state.carrying) { keep.push(o); lines.push(`${tier.name}: put down what you carry first`); continue; } state.carrying = 'chest'; state.carriedChest = { kind: 'chest', level: lv, slots: new Array(tier.slots).fill(null) }; chest = true; lines.push(`${tier.name}: carry it and put it down`); }
     else
     if (o.id === 'tray') { state.seedRack.trays.push({ item: null, readyAt: null, startedAt: null }); for (const t of state.world.tiles) if (t.obj?.kind === 'seedrack') t.obj.trays.push({ item: null, readyAt: null, startedAt: null }); lines.push(`Drying tray fitted: ${state.seedRack.trays.length} trays`); }   // Build 195: every rack gets one

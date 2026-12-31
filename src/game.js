@@ -17,6 +17,7 @@ import { topSprite as fishTop, frySprite as fishFry, fishLook, tubSprite } from 
 import { pondTile, pondPegs, inletSpout, inletNose, inletRipple, drainSprite, drainWeir, fishFeederSprite, feederDrop, waterCol } from './render/pond.js';   // Build 717 (718: water, inlets, the drain)
 const RDR = { nightAlpha };
 import { drawRace } from './render/race.js';   // Build 479
+import { friendPages, pageLine } from './prefs.js';   // Build 818
 import { fx } from './food.js';   // Build 545: tipsy
 import { drawPodium, PODIUM_LEN } from './render/podium.js';   // Build 542
 import * as RA from './races.js';
@@ -108,7 +109,7 @@ export class Game {
   constructor(canvas) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
-    this.keys = new Set();
+    this.keys = new Set(); this.pageQ = [];
     this.mouse = { x: 0, y: 0, tx: -1, ty: -1, inside: false }; this.cropArrows = [];
     this.selected = 0;
     this.floats = [];
@@ -230,6 +231,11 @@ export class Game {
   // dispatch crate and the sign, with a line or two of caption. Skip, Esc, Space or Enter ends it.
   startKitchenCut(K) {
     if (!K?.placed) { this.ui.toast('No free ground near the house: the kitchen came to your pockets and the porch chest. Lay the floor where you like.'); return; }
+    const C = this.coop, G = this.guest; if (C?.role === 'host') for (const q of C.ctxs) q.link.send({ t: 'kcut', K, ...(q === G ? {} : { line: pageLine('kitchen', G ? G.name : this.state.player.name || 'The host') }) });   // Build 818: on the screen of whoever bought it
+    if (G) { setTimeout(() => this.friendPage(pageLine('kitchen', G.name), () => this.playKitchenCut(K)), 0); return; }   /* once their hands are out: on this screen, not their copy */
+    this.playKitchenCut(K);
+  }
+  playKitchenCut(K) {
     const w = this.state.world; this.kcut = { t: 0, K, hidden: new Set(K.tiles), objs: new Set([K.crate.y * w.w + K.crate.x, K.sign.y * w.w + K.sign.x]), cam0: { x: this.cam.x, y: this.cam.y }, cap: '' };
     this.ui.showSkip(() => this.endKitchenCut());
   }
@@ -244,7 +250,7 @@ export class Game {
     if (cap !== C.cap) { C.cap = cap; this.ui.caption(cap); }
     if (C.t > after + 7) this.endKitchenCut();
   }
-  endKitchenCut() { if (!this.kcut) return; this.kcut = null; this.ui.caption(''); this.ui.hideSkip(); this.save(); this.last = performance.now(); this.cardCheck(); }
+  endKitchenCut() { if (!this.kcut) return; this.kcut = null; this.ui.caption(''); this.ui.hideSkip(); this.save(); this.last = performance.now(); if (!this.coop?.visiting) this.cardCheck(); }
   // Build 259: something new to make: its card, once, when nothing else is open
   // Build 365: once after an update, on each player's own screen: the short lines of every update since they last saw it.
   // A new player (no farm here before, nothing seen) starts from now and is shown nothing.
@@ -254,8 +260,20 @@ export class Game {
     try { localStorage.setItem(SEEN_KEY, String(CONFIG.build)); } catch {}
     if (seen == null || !(seen < CONFIG.build)) return; const list = changesSince(seen); if (list.length) this.ui.openNews(list);
   }
-  cardCheck() { { const s = this.state, G = s.guides || {}, due = [['shopopen', S.shopOpen(s), 'shop'], ['webstage', (s.shop?.web?.stage || 0) >= 1 || !!s.shop?.web?.build, 'website'], ['adsopen', S.adsOpen(s), 'adverts'], ['whcrane', !!s.warehouseKit?.crane, 'warehouse'], ['caveopen', !!s.cave?.open, 'cheese']].find(([, on, c]) => on && !G['how-' + c]); if (due && !this.ui.openPanel) this.firstHow(due[0]); }   // Build 422 (424: each of the shop's cards once, as its part opens)
- const s = this.state, N = !this.demo && !this.ui.openPanel && !this.sleeping && !this.kcut && !this.title && !s.market?.at && S.newCard(s); if (!N) return; S.cardSeen(s, N.id); this.ui.openHowTo(N.card[0], N.card[1], N.id); this.sound.play('win'); this.save(); }
+  cardCheck() { { const s = this.state, G = s.guides || {}, due = [['shopopen', S.shopOpen(s), 'shop'], ['webstage', (s.shop?.web?.stage || 0) >= 1 || !!s.shop?.web?.build, 'website'], ['adsopen', S.adsOpen(s), 'adverts'], ['whcrane', !!s.warehouseKit?.crane, 'warehouse'], ['caveopen', !!s.cave?.open, 'cheese']].find(([, on, c]) => on && !G['how-' + c]); if (due && (!this.ui.openPanel || this.buyerOf(due[2]))) { s.guides = G; G['how-' + due[2]] = true; this.newPage(due[2], due[2], due[2] === 'cheese' ? 'hand' : 'machine', true, { shop: 'the online shop', website: 'the shop\'s website', adverts: 'adverts for the shop', warehouse: 'the warehouse crane', cheese: 'the ageing cave' }[due[2]]); } }   // Build 422 (424: each of the shop's cards once, as its part opens)
+ const s = this.state, N = !this.demo && !this.title && S.newCard(s); if (!N || !(this.pageFree() || this.buyerOf(N.id))) return; S.cardSeen(s, N.id); this.newPage(N.id, N.card[0], N.card[1], N.id, N.name); this.save(); }
+  // Build 818 (Cillian: a friend buys something and it pops up on your screen). A page about something new goes to whoever bought
+  // it, on their screen; the others get a line, or the page too if they ticked it in Settings. What sales opened is the host's
+  pageFree() { return !this.ui.openPanel && !this.sleeping && !this.kcut && !this.trip && !this.title && !this.state.market?.at; }
+  buyerOf(id) { const by = this.state.openBy?.[id]; return by && this.coop?.role === 'host' ? this.coop.ctxs.find(q => q.name === by) || null : null; }
+  openPage(card, mode, fresh) { if (card === 'truck') this.ui.openTruckGuide(); else { this.ui.openHowTo(card, mode, fresh); this.sound.play('win'); } }
+  newPage(id, card, mode, fresh, name = '') {
+    const s = this.state, C = this.coop, G = this.buyerOf(id), line = pageLine(id, G ? G.name : s.openBy?.[id] != null ? s.player.name || 'The host' : null, name), own = () => this.openPage(card, mode, fresh);
+    if (C?.role === 'host') for (const q of C.ctxs) q.link.send({ t: 'page', card, mode, fresh, ...(q === G ? {} : { line }) });
+    if (G) this.friendPage(line, own); else this.pageQ.push(own);
+  }
+  friendPage(line, fn) { if (friendPages()) this.pageQ.push(fn); else if (line) this.ui.toast(line); }
+  pageTick() { if (this.pageQ.length && this.pageFree()) this.pageQ.shift()(); }
   endArrival(all = false) {
     if (!this.intro && !this.arrive && !this.cut) return; const shared = this.arrive?.stage !== 'join';
     const p = this.state.player, [ox, oy] = this.coop?.visiting ? SPOTS[this.coop.slot % SPOTS.length] : [0, 0]; p.x = PLAYER_START.x + ox; p.y = PLAYER_START.y + oy; p.dir = 'down';
@@ -1476,7 +1494,7 @@ export class Game {
       this.hit = null; if (!this.hushed) { this.hushed = true; for (const k of this.sound.LOOP_NAMES) this.sound.setLoop(k, 0); this.sound.rain(false); }   // Build 280: the farm's machines and rain fall quiet behind the title
       return;
     }
-    if (this.coop?.visiting && !this.intro && !this.arrive) { if (this.trip) this.updateTrip(dt); document.getElementById('game')?.classList.toggle('walking', !!this.trip?.walk); this.moving = false; if (this.stairs) this.updateStairs(dt); else if (!this.ui.openPanel && !this.trip) this.movePlayer(dt); this.quirkTick(performance.now()); this.coop.guessTick(dt); this.coop.beltsRun(); this.footsteps(s, dt); this.followCam(s); this.hoverTick(s); this.updateLoops(dt); this.ui.haggleCard(); this.ui.renderGuide(); for (const f of this.floats) f.t += dt; this.floats = this.floats.filter(f => f.t < 2.2); this.tickSnow(dt); return; }   /* Build 738: a guest's snowballs fly */   // Build 279: a guest watches: no time of their own, the view on the host
+    if (this.coop?.visiting && !this.kcut && !this.intro && !this.arrive) { this.pageTick(); if (this.trip) this.updateTrip(dt); document.getElementById('game')?.classList.toggle('walking', !!this.trip?.walk); this.moving = false; if (this.stairs) this.updateStairs(dt); else if (!this.ui.openPanel && !this.trip) this.movePlayer(dt); this.quirkTick(performance.now()); this.coop.guessTick(dt); this.coop.beltsRun(); this.footsteps(s, dt); this.followCam(s); this.hoverTick(s); this.updateLoops(dt); this.ui.haggleCard(); this.ui.renderGuide(); for (const f of this.floats) f.t += dt; this.floats = this.floats.filter(f => f.t < 2.2); this.tickSnow(dt); return; }   /* Build 738: a guest's snowballs fly */   // Build 279: a guest watches: no time of their own, the view on the host
     if (s.market) { const L = this.coop?.role === 'host' ? this.coop.atMarket() : s.market.at ? [0] : []; if (JSON.stringify(L) !== JSON.stringify(s.market.folk || [])) s.market.folk = L; }   // Build 789: who is there to serve
     if (s.stats && !this.sleeping) s.stats.played = (s.stats.played || 0) + dt;   // Build 202: time on the farm, for the stats panel
     if (this.trip) this.updateTrip(dt);
@@ -1495,7 +1513,8 @@ export class Game {
       this.hit = null; return;
     }
     // Build 94: the truck's guide, once, the first time it is parked and you are free to read
-    if (s.truck && !this.demo && !(s.guides && s.guides.truck) && !this.ui.openPanel && !this.sleeping && !s.market?.at && !this.action) { (s.guides = s.guides || {}).truck = true; this.ui.openTruckGuide(); this.save(); }
+    if (s.truck && !this.demo && !(s.guides && s.guides.truck) && (this.buyerOf('truck') || !this.ui.openPanel && !this.sleeping && !s.market?.at && !this.action)) { (s.guides = s.guides || {}).truck = true; this.newPage('truck', 'truck', '', true, 'the truck'); this.save(); }
+    this.pageTick();   // Build 818
     this.flagT = (this.flagT || 0) - dt; if (this.flagT <= 0) { this.flagT = 1; const flag = catalogueFlag(s); if (flag && !this.flag) this.flash = 1; this.flag = flag; if (s.kitchenSeen == null && S.kitchenOpen(s)) markKitchenSeen(s); this.kflag = kitchenFlag(s); }   // the catalogue is costly to build: once a second
     if (this.flash > 0) this.flash = Math.max(0, this.flash - dt / 1.6);
     if (s.freightCut && !this.coop?.visiting && !this.ui.openPanel && !this.sleeping && !this.trip && !s.market?.at && performance.now() - (this.cutWait = this.cutWait || performance.now()) > 4000) { this.startTrainCut(); return; }   // Build 386: the morning the railway opens (after its paper is put down; this is the fallback)

@@ -38,6 +38,7 @@ import { CHAPTERS, entries as guideEntries, find as guideFind, panelLink, tileLi
 import { webLogo } from './render/web.js';   // Build 408   // Build 399 (407: the cold room's)
 import * as DIAG from './diag.js';
 import { CHANGES } from './changes.js';   // Build 365
+import { friendPages, setFriendPages } from './prefs.js';
 import { festive, festivePref, setFestive } from './festive.js';   // Build 622
 import { drawStand, drawOffer, drawPictures } from './render/offer.js';   // Build 761
 import * as DL from './dealer.js';
@@ -4422,6 +4423,8 @@ export class UI {
       body.appendChild(el('div', 'pc-sec', 'The model farm'));
       { const demo = el('button', 'primary', g.demo ? 'Back to my farm' : 'Visit the model farm'); demo.onclick = () => { location.search = g.demo ? '' : '?demo'; }; body.appendChild(demo); body.appendChild(el('div', 'pc-note', g.demo ? 'This is the guide farm. Nothing here is saved.' : 'A farm with every machine set up and running, to walk through and hover: the block of beds, the planter, the picker, the belt, the splitter, the dryer, the truck. Your own farm is untouched.')); }
       // view: how big a tile is. Wide suits a half-screen window beside a video.
+      body.appendChild(el('div', 'pc-sec', 'Co-op'));   // Build 818
+      { const row = el('label', 'set-row'), xb = el('input'); xb.type = 'checkbox'; xb.className = 'set-pages'; xb.checked = friendPages(); xb.onchange = () => setFriendPages(xb.checked); row.append(xb, el('span', null, 'Show me the page when a friend opens something')); body.append(row, el('div', 'pc-note', 'Off: a short line tells you, and nothing covers your screen. What you open yourself always shows.')); }
       body.appendChild(el('div', 'pc-sec', 'View'));
       const vrow = el('div', 'set-row'); vrow.appendChild(el('span', null, 'Zoom'));
       for (const [label, sc] of [['Close', 4], ['Wide', 3]]) { const b = el('button', CONFIG.scale === sc ? 'primary small' : 'small', label); b.onclick = () => { try { localStorage.setItem('farm-scale', String(sc)); } catch {} g.save(); location.reload(); }; vrow.appendChild(b); }

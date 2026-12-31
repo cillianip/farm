@@ -198,6 +198,7 @@ export class Coop {
     skel.classList.remove('hidden'); skel.classList.add('open', 'coop-skel'); skel.setAttribute('aria-hidden', 'true'); for (const t of ['click', 'contextmenu', 'mousedown', 'mouseup', 'mousemove', 'change', 'input']) skel.addEventListener(t, e => e.stopPropagation()); document.body.appendChild(skel);   // Build 290: on the page but out of sight, so it lays out and its live parts keep going (they stop when off the page)
     const R = inRoot(skel, () => new this.ui.constructor(g)); R.toast = (msg, kind) => { if (msg) C.link.send({ t: 'toast', msg, ...(kind === 'warn' ? { ok: false } : {}) }); };
     const close0 = R.closePanel.bind(R); R.closePanel = () => { const was = !!R.openPanel; inRoot(skel, close0); if (was) { C.lastPanel = ''; C.hoverEl = C.hoverPath = C.hoverCard = null; C.link.send({ t: 'panel', close: true }); } };
+    const refresh0 = R.refresh.bind(R); R.refresh = () => { if (C.link.closed) return; this.asPanel(C, refresh0); };   /* Build 818: a redraw on a timer (0.9 s after an order) drew their catalogue over whatever the host had open */
     return C.rui = R;
   }
   // run fn as the guest, with their UI drawing into their copy
@@ -619,6 +620,7 @@ export class Coop {
     if (m.t === 'rres') { if (this.visiting && (this.game.race || this.game.bg)) { const Rc = this.game.race || this.game.bg; Rc.result = m.res; this.game.sound.play(m.res.place === 1 ? 'win' : m.res.pay || m.res.betPay ? 'coin' : 'lose'); this.ui.openRaceResult(m.res, Rc.R); } return; }
     if (m.t === 'point') { if (this.visiting && Number.isFinite(m.x) && Number.isFinite(m.y)) this.game.pointTo = { x: m.x, y: m.y, until: performance.now() + 60000 }; return; }   // Build 471: Show me, from the problems list, on the guest's own screen
     if (m.t === 'fr') { if (this.visiting) this.game.runMsg(m); return; }   // Build 381: the freight run
+    if (m.t === 'page' || m.t === 'kcut') { if (!this.visiting) return; const g = this.game, fn = m.t === 'kcut' ? () => g.playKitchenCut(m.K) : () => g.openPage(m.card, m.mode, m.fresh); if (m.line == null) g.pageQ.push(fn); else g.friendPage(m.line, fn); return; }   // Build 818: yours at once; a friend's as your setting says
     if (m.t === 'cutend') { if (this.visiting) this.game.cutEndAll(m.kind); return; }   // Build 387
     if (m.t === 'podium') { if (this.visiting && ['course', 'concourse'].includes(this.game.state.market?.room)) this.game.startPodium({ ...m.c, owner: m.owner, ownerLook: m.look }, true); return; }   // Build 543: a friend at the course sees the Cup presented too
     if (m.t === 'bed') { const p = this.game.state.player; if (this.visiting) Object.assign(p, { x: m.x, y: m.y, dir: 'down', sit: 'bed' }); if (this.me) Object.assign(this.me, { x: m.x, y: m.y, sit: 'bed' }); return; }
