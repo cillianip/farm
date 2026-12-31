@@ -66,6 +66,7 @@ export function inheritHorse(mum, dad, key) {
 }
 // ---------- feed: how much of herself she shows ----------
 export function feedFactor(state, h) { const F = H().potential; if (!h.fed || h.hungry) return F.hungry; const base = isOats(state, h.fed.species) ? F.oats : F.grain; return r2(Math.min(F.max, base + (h.fed.q || 0) * F.star)); }
+export const kmh = v => { const C = CONFIG.races; return Math.round((C.top + C.topS * v) * C.kmh); };   // Build 829 (Cillian: km/h, not out of 100): her racing speed for a speed gene, or for what she shows of it
 export const shownGene = (state, h, k) => r2((h.genes?.[k] ?? 0) * feedFactor(state, h));
 export function feedWord(state, h) {
   const f = feedFactor(state, h), pct = Math.round(f * 100); if (!h.fed) return 'Not fed here yet: she shows little of herself';

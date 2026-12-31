@@ -1105,7 +1105,7 @@ button.small.done { background: #cfe6a8; }
 .horse-card { width: 184px; }
 .gene-bars { width: 100%; display: flex; flex-direction: column; gap: 2px; }
 .gene-row { display: flex; align-items: center; gap: 4px; font-size: 8px; color: #6b4a2a; }
-.gene-name { width: 58px; text-align: right; }
+.gene-name { width: 68px; text-align: right; white-space: nowrap; } .gene-name small { font-size: 7px; color: #9a7a4a; }
 .gene-bar { flex: 1; height: 8px; position: relative; background: #d9c39a; border: 1px solid #8a6a3c; }
 .gene-show { position: absolute; left: 0; top: 0; height: 100%; background: #5f9a4a; }
 .gene-show.over { background: #e0a02a; }
@@ -1373,7 +1373,7 @@ html, body { overscroll-behavior: none; touch-action: manipulation; -webkit-text
 .big :is(.hen-tag, .gene-row, .gene-num, .sb-row, .sb-an, .pf-row, .pf-chip) { font-size: 18px; line-height: 1; } .big :is(.hen-name, .pf-name, .sb-an b) { font: 20px/1 VT323, monospace; } .big .gene-num small { font-size: 16px; }
 .big .hen-row { display: grid; gap: 8px; margin: 4px 0; } .big .hen-row.by3 { grid-template-columns: repeat(3, 1fr); } .big .hen-row.by2 { grid-template-columns: repeat(2, 1fr); } .big .hen-row.by4 { grid-template-columns: repeat(4, 1fr); } .big .hen-row > .ui-empty { grid-column: 1 / -1; }
 .big .hen-card { width: auto; min-width: 0; gap: 3px; } .big :is(.by3, .by2) .hen-card { display: grid; grid-template-columns: 60px 1fr; gap: 2px 10px; justify-items: start; align-content: center; } .big :is(.by3, .by2) .hen-card > canvas { grid-row: 1 / span 3; align-self: center; justify-self: center; } .big :is(.by3, .by2) .hen-card > :not(canvas) { grid-column: 2; text-align: left; }
-.big .gene-name { width: 62px; } .big .gene-num { width: 52px; } .big .hen-card .horse-name { font: 20px/1 VT323, monospace; margin: 0; padding: 3px 6px; width: 100%; min-width: 0; }
+.big .gene-name { width: 74px; } .big .gene-name small { font-size: 16px; } .big .gene-num { width: 52px; } .big .hen-card .horse-name { font: 20px/1 VT323, monospace; margin: 0; padding: 3px 6px; width: 100%; min-width: 0; }
 .big .sb-row .sb-c { width: 84px; } .big .sb-row .sb-f { width: 84px; } .big .sb-row .sb-st { width: 190px; } .big .sb-an .sb-w { min-height: 18px; } .big .pc-note { margin: 5px 0; } .big .ui-stats { margin-bottom: 6px; }
 .big .pf-card { gap: 2px; padding: 4px 6px; } .big .pond-fish { margin: 4px 0; } .big .pf-row { white-space: nowrap; }
 #panel-box.big[data-key="stock"] { width: 760px; }
@@ -1413,3 +1413,7 @@ html, body { overscroll-behavior: none; touch-action: manipulation; -webkit-text
 #hover-card:has(.pc-who) .pc-who { margin-top: 6px; padding-top: 6px; border-top: 2px dotted #c9a86c; } #hover-card:has(.pc-who) .pc-hint { margin-top: 3px; }
 /* Build 828: your own horse on the tote's list */
 .rc-bet.own { background: #fbe9b0; }
+/* Build 829: what a race came to */
+.rc-take { background: #f3e6c8; border: 2px solid #8a5a2a; padding: 8px 10px; margin: 2px 0 8px; } .rc-take > b { display: block; font-size: 14px; margin-bottom: 6px; color: #3b2314; }
+.rc-take.up { background: #e3efc4; border-color: #5a8a3a; } .rc-take.down { background: #f6dccb; border-color: #a8523a; }
+.rc-money { display: flex; justify-content: space-between; font-size: 10px; line-height: 1.6; color: #5a3d22; } .rc-money.all { border-top: 2px dotted #b08a5a; margin-top: 4px; padding-top: 4px; font-size: 12px; font-weight: bold; color: #3b2314; }
