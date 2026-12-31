@@ -7986,7 +7986,7 @@ await test('Build 808: every door has a name and an answer; the cave for a guest
   assert.ok(co.includes("m.k === 'stairs' ? Math.hypot("), 'the host answers any door taken'); assert.ok(/guestStairs\(dir\) \{\n    const no = this\.doorNo\(dir\); if \(no\) \{ this\.guest\?\.link\?\.send\(\{ t: 'stairsNo' \}\)/.test(g), 'and any door refused');
   const rooms = new Set([...['market', 'cellar', 'hall', 'butcher', 'fishmarket', 'icestore', 'course'].map(f => { try { return rd(f + '.js'); } catch { return ''; } }).join('').matchAll(/room = '([a-z]+)'/g)].map(m => m[1])), PL = ui.match(/const PLACE = (\{[^}]*\})/)[1]; for (const r of [...rooms, 'cave', 'farm', 'road']) assert.ok(PL.includes(`${r}: `), `Settings has no word for the place ${r}`);
   const s = newFarm(9), w = { kind: 'dish', dish: 'cheese', firm: 0.2, grade: 4, base: 100, each: 100, aged: 0, made: s.minutes, shelvedAt: s.minutes, name: 'x', qty: 1 }; s.minutes += 1440 * 3; const off = CH.wheelOff(s, w), v = off.each; assert.ok(v > 130, 'aged, dearer'); s.minutes += 1440 * 60; assert.ok(!C.isSpoiled(off, s.minutes) && C.eachNow(off, s.minutes) === v && C.freshNote(off, s.minutes) === '', 'and sixty days in a pocket change nothing');
-  assert.ok(ui.includes('Math.min(1, sv / gv)') && !ui.includes('gene-pot'), 'the bar is full at her own best');
+  assert.ok(ui.includes('Math.min(1, num(sv) / Math.max(1, num(gv)))') && !ui.includes('gene-pot'), 'the bar is full at her own best');
 });
 await test('Build 809: your own horses stand in the standings with their points, once each, and a new season starts them at nought', async () => {
   const RA = await import('../src/races.js'), s = newFarm(5); RA.refreshStables(s); const day = Math.floor(s.minutes / 1440) + 1, sk = RA.standings(s).season;
@@ -8141,6 +8141,9 @@ await test('Build 830: drunk: falls on the road laid out once, time face down no
   assert.deepEqual(T.roadNow([2], 1), { walked: 1, down: null }); assert.deepEqual(T.roadNow([2], 2.5), { walked: 2, down: 0.5 }); assert.ok(Math.abs(T.roadNow([2], 5).walked - (5 - f.secs)) < 1e-9); assert.deepEqual(T.roadNow(undefined, 3), { walked: 3, down: null });
   const share = (lv, w) => { let c = 0; for (let i = 0; i < 6000; i++) if (T.clumsy(lv, i / 6000) === w) c++; return c / 6000; }; assert.equal(share(0, 'miss') + share(1, 'miss'), 0); assert.ok(Math.abs(share(2, 'miss') - 1 / 8) < 0.01 && share(2, 'aside') === 0); assert.ok(Math.abs(share(3, 'miss') + share(3, 'aside') - 1 / 3) < 0.01 && share(3, 'aside') > 0.15);
   const fs = await import('node:fs'), g = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8'), i = g.indexOf('if (a.miss)'); assert.ok(i > 0 && i < g.indexOf("if (a.type === 'fill' && a.cistern)"), 'a miss ends before anything is done'); assert.ok(g.includes('e.body && !e.hidden'), 'not on the wheel');
+});
+await test('Build 831: the speed bar fills by the km/h beside it', async () => {
+  const ui = (await import('node:fs')).readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'); assert.ok(ui.includes('num(sv) / Math.max(1, num(gv))') && !ui.includes('Math.min(1, sv / gv)'));
 });
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
