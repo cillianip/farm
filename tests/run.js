@@ -6561,7 +6561,7 @@ await test('Build 631: the sheds\' figure in Stats, General, not on the HUD', as
 await test('Build 630: the crop card folded: the essentials, the rest behind I', async () => {
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('const more = this.helpOpen, folded = !!tile.crop && !tile.crop.dead;') && ui.includes("${more ? 'I: less' : folded ? 'I: more' : 'I: how it works'}"), 'the fold and its label');
-  for (const k of ["if (tile.t === 'grass' && tile.tilled) {", 'if (more && stage < 3 && !tile.cover && wg < 0.85)', 'if (more) html += `<div class="pc-row"><span>Clean water</span>', 'if (more && c.tends)', 'if (more && f.quality)', 'if (more && !c.unknown) html += `<div class="pc-row"><span>Water</span>', 'S.sprinklerCovers(s, x, y) && !folded)', '<span>Sprinkler</span><span>keeps it just right</span>']) assert.ok(ui.includes(k), k);
+  for (const k of ["if (tile.t === 'grass' && tile.tilled) {", 'if (more && stage < 3 && !tile.cover && wg < 0.85)', 'if (more) html += `<div class="pc-row"><span>Clean water</span>', 'if (more && c.tends)', 'if (more && !c.unknown) html += `<div class="pc-row"><span>Water</span>', 'S.sprinklerCovers(s, x, y) && !folded)', '<span>Sprinkler</span><span>keeps it just right</span>']) assert.ok(ui.includes(k), k);
   assert.ok(ui.includes('if (!c.unknown) html += earnsRows(s, sp, S.bedsOf(c));') && ui.includes('<span>Bed earns</span><span>${perDay(r)}</span>') && ui.includes('<span>Tree earns</span>'), 'what it earns stays on the short card');
 });
 await test('Build 629: vines: the stem up the stake, a leaf at every node, the produce hung on the stem', async () => {
@@ -8104,7 +8104,7 @@ await test('Build 825: a crop card gives the long traits in a few words, the pan
   const was = globalThis.document; globalThis.document = was ?? {}; let U; try { U = await import('../src/ui.js'); } finally { if (was === undefined) delete globalThis.document; else globalThis.document = was; }   /* ui.js names the page as it loads */
   const s = newFarm(825), sp = structuredClone(Object.values(s.species)[0]); Object.assign(sp.genome, { corm: 1, brew: 1, spice: 0.8, warmth: 0.5, family: 'grain' });
   const notes = U.traitNotes(sp, s), long = notes.filter(n => n.why.length > 40); assert.ok(long.length >= 4); for (const n of long) assert.ok(n.brief && n.brief.length <= 32, n.word);
-  const full = U.traitRows(sp, s), card = U.traitRows(sp, s, true); assert.match(full, /sets no seed/); assert.doesNotMatch(card, /sets no seed/); assert.match(card, /pick by hand/); assert.match(card, /Acidity/); assert.equal(card.split('pc-row').length, full.split('pc-row').length, 'no row lost');
+  const full = U.traitRows(sp, s), card = U.traitRows(sp, s, true); assert.match(full, /sets no seed/); assert.doesNotMatch(card, /sets no seed/); assert.match(card, /pick by hand/); assert.match(card, /Acidity/); assert.equal(card.split('pc-row').length, full.split('pc-row').length - 1, 'the family goes on the weight\'s row (826)'); assert.match(card, /Weight.*grain/);
 });
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);

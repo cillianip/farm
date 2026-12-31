@@ -1408,3 +1408,6 @@ html, body { overscroll-behavior: none; touch-action: manipulation; -webkit-text
 /* Build 825 (Cillian: the card covered the screen): a crop's card says each thing once, so it keeps to one column */
 #hover-card .pc-who { align-items: baseline; } #hover-card .pc-who span:last-child { color: #8a6a44; white-space: nowrap; } #hover-card .pc-why { color: #8a6a44; margin-top: -2px; }
 #hover-card .pc-note { padding: 4px 8px; margin: 4px 0; } #hover-card .pc-sec { margin-top: 8px; }
+/* Build 826: smaller again, for a tablet: a crop's card is one width, and two columns are narrower */
+#hover-card:not(.two):has(.pc-who) { width: 330px; box-sizing: border-box; } #hover-card.two:has(.pc-who) { width: 660px; column-gap: 20px; } #hover-card:has(.pc-who) .pc-row { gap: 8px; } #hover-card:has(.pc-who) .pc-row > span:first-child { white-space: nowrap; }
+#hover-card:has(.pc-who) .pc-who { margin-top: 6px; padding-top: 6px; border-top: 2px dotted #c9a86c; } #hover-card:has(.pc-who) .pc-hint { margin-top: 3px; }
