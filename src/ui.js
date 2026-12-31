@@ -14,7 +14,7 @@ import { CONFIG } from './config.js';
 import { hasRelay, tidyCode } from './relay.js';   // Build 659
 import * as S from './sim.js';
 import { itemName, itemKey, isFood } from './items.js';
-import { bredInBook, formatMoney, titleFor, salePrice, seedBookBonus, driedFactor, dryHours, birdValue, earn } from './economy.js';
+import { bredInBook, formatMoney, titleFor, salePrice, seedBookBonus, driedFactor, dryHours, birdValue, earn, dailySales, salesDay, DAILY_KEEP } from './economy.js';
 import { coneSprite, parasolSprite, cafeTableSprite, iceSignSprite } from './render/icestore.js';   // Build 456 (458: the upgrades)
 import { meatIcon } from './render/butcher.js';
 import { cropSprite, produceSprite, driedSprite } from './render/crops.js';
@@ -3951,7 +3951,7 @@ export class UI {
     this.statsTab = this.statsTab || 'general';
     this.show('Statistics', body => {
       const tabs = el('div', 'st-tabs');
-      for (const [k, label] of [['general', 'General'], ['crops', 'Crops'], ...(s.kitchen?.on ? [['kitchen', 'Kitchen']] : []), ['animals', 'Animals'], ['money', 'Money']]) { const b = el('button', this.statsTab === k ? 'primary small' : 'small', label); b.onclick = () => { this.statsTab = k; this.refresh(); }; tabs.appendChild(b); }
+      for (const [k, label] of [['general', 'General'], ['crops', 'Crops'], ...(s.kitchen?.on ? [['kitchen', 'Kitchen']] : []), ['animals', 'Animals'], ['daily', 'Daily'], ['money', 'Money']]) { const b = el('button', this.statsTab === k ? 'primary small' : 'small', label); b.onclick = () => { this.statsTab = k; this.refresh(); }; tabs.appendChild(b); }
       body.appendChild(tabs);
       const sec = t => body.appendChild(el('div', 'pc-sec', t));
       const row = (k, v, cls = '') => body.appendChild(el('div', 'pc-row st-row' + (cls ? ' ' + cls : ''), `<span>${k}</span><span>${v}</span>`));
@@ -4012,7 +4012,8 @@ export class UI {
         sec('Your animals'); for (const [k, v] of L) row(k, num(v)); if (!L.length) body.appendChild(el('div', 'muted', 'Nothing counted yet.'));
         if (RC?.runs) { sec('At the races'); row('Races run', num(RC.runs)); row('Won', `${num(RC.wins)} · ${Math.round(RC.wins / RC.runs * 100)}%`); row('Placed', num(RC.places)); row('Purses', formatMoney(RC.won)); }
         body.appendChild(el('div', 'pc-note', 'Eggs and milk are counted from build 797.'));
-      } else {
+      } else if (this.statsTab === 'daily') this.dailyGraph(body, sec, row);   // Build 823
+      else {
         const inc = st.income || {};
         sec('Lifetime sales');
         row('<b>All told</b>', `<b>${formatMoney(s.lifetime || 0)}</b>`);
@@ -4027,6 +4028,22 @@ export class UI {
           body.appendChild(el('div', 'pc-note', 'Casino winnings are not sales: they never count toward your title.')); }
       }
     }, 'stats');
+  }
+  // Build 823 (Cillian: your daily selling as a graph): a bar a day, point at one for where it came from. Only elements and styles, so a guest's copy works too
+  dailyGraph(body, sec, row) {
+    const s = this.state, L = dailySales(s), by = new Map(L.map(e => [e.d, e])), now = salesDay(s), span = this.dailySpan || 28, SL = CONFIG.seasons.length, v = d => by.get(d)?.v || 0, sum = (a, b) => { let t = 0; for (let d = a; d <= b; d++) t += v(d); return t; };
+    const when = d => { const q = { minutes: (d - 1) * 1440 }; return `${S.seasonName(q)} ${S.seasonDay(q)}`; }, W = { truck: 'Truck', stall: 'Stall', kitchen: "Grocer's van", shop: 'Online', train: 'Train', icecream: 'Ice cream', butcher: 'Butcher', fish: 'Fish market', art: 'Pawnshop', races: 'Race purses', bets: 'Bets', contracts: 'Contracts' };
+    row('Today so far', formatMoney(v(now))); const best = L.reduce((a, e) => !a || e.v > a.v ? e : a, null); if (best) row('Best day', `${formatMoney(best.v)} · ${when(best.d)}`);
+    { const a = sum(now - 7, now - 1), b = sum(now - 14, now - 8); if (a > 0) row('Last 7 days', `${formatMoney(a / Math.min(7, Math.max(1, now - 1)))} a day${b > 0 && now > 14 && by.has(now - 14) ? ` · ${a >= b ? 'up' : 'down'} ${Math.round(Math.abs(a / b - 1) * 100)}%` : ''}`); }
+    const tabs = el('div', 'st-tabs dg-tabs'); for (const [n, w] of [[7, '7 days'], [SL * 4, 'A year'], [DAILY_KEEP, 'All']]) { const b = el('button', span === n ? 'primary small' : 'small', w); b.onclick = () => { this.dailySpan = n; this.refresh(); }; tabs.appendChild(b); } body.appendChild(tabs);
+    if (!L.length) { body.appendChild(el('div', 'muted', 'Nothing sold yet. The first sale starts the graph.')); return; }
+    const from = Math.max(1, Math.min(now - Math.min(7, span) + 1, span === DAILY_KEEP ? L[0].d : now - span + 1)), n = Math.max(7, now - from + 1), top = Math.max(1, ...Array.from({ length: n }, (_, i) => v(from + i))), p = 10 ** Math.floor(Math.log10(top)), hi = [1, 2, 3, 4, 5, 6, 8, 10].map(k => k * p).find(k => k >= top);
+    const g = el('div', 'dg' + (n > 40 ? ' thin' : '')); g.innerHTML = [1, 0.5, 0].map(f => `<i class="dg-line" style="bottom:${f * 100}%"><em>${f ? formatMoney(hi * f) : '$0'}</em></i>`).join('');
+    const bars = el('div', 'dg-bars'); for (let i = 0; i < n; i++) { const d = from + i, e = by.get(d), sd = S.seasonDay({ minutes: (d - 1) * 1440 }), c = el('div', 'dg-day' + (d === now ? ' now' : '') + (d > now ? ' off' : '') + (i > n * 0.55 ? ' left' : '') + (sd === 1 && i ? ' turn' : ''));
+      const parts = Object.entries(e?.by || {}).sort((a, b) => b[1] - a[1]); if (d <= now) c.innerHTML = `<b style="height:${e ? Math.max(1, e.v / hi * 100).toFixed(1) : 0}%"></b><span class="dg-tip"><b>${when(d)}${d === now ? ', so far' : ''}</b><u>${formatMoney(e?.v || 0)}</u>${e?.part ? '<s>Truck, van and online</s>' : parts.slice(0, 5).map(([k, q]) => `<s>${W[k] || esc(k)} <q>${formatMoney(q)}</q></s>`).join('')}</span>`;
+      const lab = n <= 7 ? when(d).replace(/^(\w{3})\w*/, '$1') : sd === 1 || !i ? (n <= 40 ? (i || SL - sd >= 3 ? S.seasonName({ minutes: (d - 1) * 1440 }) : '') : (d - 1) % (SL * 4) === 0 ? `Year ${(d - 1) / (SL * 4) + 1}` : '') : ''; if (lab) c.appendChild(el('small', '', lab)); bars.appendChild(c); }
+    g.appendChild(bars); body.appendChild(g);
+    body.appendChild(el('div', 'pc-note', `Point at a day to see where its money came from. The night's trucks count for the day they were loaded.${L.some(e => e.part) ? ' The first few days are from the old ledger: truck, van and online only.' : ''}`));
   }
   // Build 319: make your farmer. A big preview turning and walking, and arrows for each part; Random rolls them all. Saved in
   // this browser (not the farm), so it is you on every farm and in co-op. then: what to do on Done (back to the Co-op panel).

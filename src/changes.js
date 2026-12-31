@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 823, lines: ['Statistics has a Daily tab: a graph of what you sold each day.', 'Point at a day to see how much came from the truck, the van and the rest.'] },
   { build: 822, lines: ['Cheese sells on the van and online again, not at the market stall.', 'A wheel left on your counter can be taken back.'] },
   { build: 821, lines: ['Statistics, Kitchen: a Cheese part: made, ageing, oldest, dearest and more.', 'Co-op: friends on the road to the market walk smoothly.'] },
   { build: 820, lines: ['Cheese can be eaten: cut a wheel into eight wedges on the cutting board,', 'then click yourself. Better and older cheese fills you more.', 'Fixed, co-op: a friend with a land deed always gets the highlighted plots.', 'If no plot is in sight, the deed line says which way the nearest one is.'] },

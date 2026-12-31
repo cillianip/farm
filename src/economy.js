@@ -75,9 +75,21 @@ export const secondHand = it => Math.round(listPrice(it) * CONFIG.crate.secondHa
 // Build 202: every sale counts toward the lifetime total (your title), by where it was sold: the truck, your stall,
 // online. Spending never take it back down. tally: each variety's planted / harvested / sold count.
 const r2e = v => Math.round(v * 100) / 100;
+// Build 823 (Cillian: see your daily selling as a graph): each day's sales, { d: the day, v: all of it, by: { how: how much } }, the newest last. A
+// night's trucks pay after midnight, up to the 6 you wake at: that is the day before's. A farm from before starts from what the ledger kept of its last week
+export const DAILY_KEEP = 112;
+export const salesDay = state => Math.max(1, Math.floor((state.minutes - CONFIG.time.wakeHour * 60 - 1) / 1440) + 1);
+export function dailySales(state) {
+  const st = state.stats; if (Array.isArray(st.daily)) return st.daily; const today = salesDay(state);
+  st.daily = (state.ledger?.history || []).filter(D => D.day > 0 && D.day < today && D.sale > 0).map(D => ({ d: D.day, v: r2e(D.sale), by: { truck: r2e(D.sale) }, part: 1 })); return st.daily;
+}
+function noteDaily(state, source, amount) {
+  const L = dailySales(state), d = salesDay(state); let e = L.at(-1); if (!e || e.d < d) L.push(e = { d, v: 0, by: {} }); else if (e.d > d) e = L.find(q => q.d === d) || e;
+  e.v = r2e(e.v + amount); e.by[source] = r2e((e.by[source] || 0) + amount); while (L.length && L[0].d <= d - DAILY_KEEP) L.shift();
+}
 export function earn(state, source, amount) {
   if (!(amount > 0)) return; const st = state.stats, inc = st.income || (st.income = { truck: 0, stall: 0 });
-  state.lifetime = r2e((state.lifetime || 0) + amount); st.earned = r2e((st.earned || 0) + amount); inc[source] = r2e((inc[source] || 0) + amount);
+  noteDaily(state, source, amount); state.lifetime = r2e((state.lifetime || 0) + amount); st.earned = r2e((st.earned || 0) + amount); inc[source] = r2e((inc[source] || 0) + amount);
 }
 // Build 797: what was picked, by its stars
 export function tallyStars(state, q, n) { if (n > 0) { const a = state.stats.stars || (state.stats.stars = [0, 0, 0, 0, 0]); a[Math.min(4, q || 0)] += n; } }
