@@ -8042,6 +8042,11 @@ await test('Build 815: every kitchen panel wears the bigger font, on a co-op gue
   assert.ok(part('  show(title, builder', '  help(text').includes('this.boxKey(key)')); assert.ok(part('  showRemote(m) {', 'const body').includes('this.boxKey(m.key)')); assert.ok(!/#panel-box\[data-key="(stove|bowl|cutboard|cold)"\] \{ width/.test(css), 'no old width left to win over the new');
   for (const [a, b] of [['  openMill(x, y) {', "'mill');"], ['  openChurn(x, y) {', "'churn');"]]) assert.ok(part(a, b).includes("'kt-parts even'")); assert.ok(part('  pieBoard(body', '  // Build 248').includes("'kt-row pie'")); assert.ok(part('  openBowl(x, y) {', "'bowl');").includes('this.recipeBook(left,'));
 });
+await test('Build 816: the animals\' panels in the bigger font, their standing tips behind the ?', async () => {
+  const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), big = ui.match(/const BIG_TEXT = new Set\(\[(.*?)\]\)/)[1];
+  for (const [fn, key, by] of [['openHenhouse', 'henhouse', 'by3'], ['openStable', 'stable', 'by4'], ['openBarn', 'barn', 'by2']]) { const i = ui.indexOf(`  ${fn}(x, y) {`), s = ui.slice(i, ui.indexOf(`    }, '${key}');`, i)), h = s.slice(s.indexOf('this.help(`')); assert.ok(big.includes(`'${key}'`)); assert.ok(s.includes(`'hen-row ${by}'`)); assert.equal(s.split('Grain, two ways').length, 2, 'said once'); assert.ok(h.includes('Grain, two ways') && h.includes('an arrow marks it'), 'in the help'); assert.ok(s.includes('either is enough'), 'and short, when there is none'); }
+  for (const k of ['pond', 'stock']) assert.ok(big.includes(`'${k}'`) && ui.includes(`    }, '${k}');`)); assert.ok(ui.includes('lift it with the forklift and drive to the market'), 'how to sell one is still said');
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

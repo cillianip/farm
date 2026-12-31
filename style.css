@@ -1213,7 +1213,6 @@ button:active:not(:disabled) { transform: translate(2px, 2px); box-shadow: none;
 .wl-text span:first-child { font-weight: bold; }
 
 /* Build 723: the pond's fish */
-#panel-box[data-key="pond"] { width: 760px; max-height: 88vh; }
 .pond-fish { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 8px 0; }
 .pf-card { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px; border: 2px solid #b08a5a; border-radius: 3px; background: #cfe3df; }
 .pf-card canvas { image-rendering: pixelated; height: auto; }
@@ -1372,3 +1371,11 @@ html, body { overscroll-behavior: none; touch-action: manipulation; -webkit-text
 .big .kt-card { max-width: none; padding: 8px 12px; } .big .pie-wet i { font: 16px/1 VT323, monospace; }
 #panel-box.big[data-key="bowl"] .kt-m { grid-template-columns: 68px 1fr 56px; } #panel-box.big[data-key="cheesevat"] .kt-cut, #panel-box.big[data-key="cutboard"] .kt-cut { width: 100%; }
 #panel-box.big:is([data-key="oven"], [data-key="crock"], [data-key="mill"], [data-key="churn"], [data-key="cold"], [data-key="cheesevat"]) { width: 760px; }
+/* Build 816: the animals' panels too: a bird or a cow lies on its side in its card, picture left, words right; four horses stand in a row */
+.big :is(.hen-tag, .gene-row, .gene-num, .sb-row, .sb-an, .pf-row, .pf-chip) { font-size: 18px; line-height: 1; } .big :is(.hen-name, .pf-name, .sb-an b) { font: 20px/1 VT323, monospace; } .big .gene-num small { font-size: 16px; }
+.big .hen-row { display: grid; gap: 8px; margin: 4px 0; } .big .hen-row.by3 { grid-template-columns: repeat(3, 1fr); } .big .hen-row.by2 { grid-template-columns: repeat(2, 1fr); } .big .hen-row.by4 { grid-template-columns: repeat(4, 1fr); } .big .hen-row > .ui-empty { grid-column: 1 / -1; }
+.big .hen-card { width: auto; min-width: 0; gap: 3px; } .big :is(.by3, .by2) .hen-card { display: grid; grid-template-columns: 60px 1fr; gap: 2px 10px; justify-items: start; align-content: center; } .big :is(.by3, .by2) .hen-card > canvas { grid-row: 1 / span 3; align-self: center; justify-self: center; } .big :is(.by3, .by2) .hen-card > :not(canvas) { grid-column: 2; text-align: left; }
+.big .gene-name { width: 62px; } .big .gene-num { width: 52px; } .big .hen-card .horse-name { font: 20px/1 VT323, monospace; margin: 0; padding: 3px 6px; width: 100%; min-width: 0; }
+.big .sb-row .sb-c { width: 84px; } .big .sb-row .sb-f { width: 84px; } .big .sb-row .sb-st { width: 190px; } .big .sb-an .sb-w { min-height: 18px; } .big .pc-note { margin: 5px 0; } .big .ui-stats { margin-bottom: 6px; }
+.big .pf-card { gap: 2px; padding: 4px 6px; } .big .pond-fish { margin: 4px 0; } .big .pf-row { white-space: nowrap; }
+#panel-box.big[data-key="stock"] { width: 760px; }
