@@ -6561,7 +6561,7 @@ await test('Build 631: the sheds\' figure in Stats, General, not on the HUD', as
 await test('Build 630: the crop card folded: the essentials, the rest behind I', async () => {
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
   assert.ok(ui.includes('const more = this.helpOpen, folded = !!tile.crop && !tile.crop.dead;') && ui.includes("${more ? 'I: less' : folded ? 'I: more' : 'I: how it works'}"), 'the fold and its label');
-  for (const k of ["if (tile.t === 'grass' && tile.tilled) {", 'if (more && stage < 3 && !tile.cover && wg < 0.85)', 'if (more && !c.unknown && c.ch > 0)', 'if (more && c.tends)', 'if (more && f.quality)', 'if (more && !c.unknown) html += `<div class="pc-row"><span>Water</span>', 'S.sprinklerCovers(s, x, y) && (!folded || more))']) assert.ok(ui.includes(k), k);
+  for (const k of ["if (tile.t === 'grass' && tile.tilled) {", 'if (more && stage < 3 && !tile.cover && wg < 0.85)', 'if (more) html += `<div class="pc-row"><span>Clean water</span>', 'if (more && c.tends)', 'if (more && f.quality)', 'if (more && !c.unknown) html += `<div class="pc-row"><span>Water</span>', 'S.sprinklerCovers(s, x, y) && !folded)', '<span>Sprinkler</span><span>keeps it just right</span>']) assert.ok(ui.includes(k), k);
   assert.ok(ui.includes('if (!c.unknown) html += earnsRows(s, sp, S.bedsOf(c));') && ui.includes('<span>Bed earns</span><span>${perDay(r)}</span>') && ui.includes('<span>Tree earns</span>'), 'what it earns stays on the short card');
 });
 await test('Build 629: vines: the stem up the stake, a leaf at every node, the produce hung on the stem', async () => {
@@ -8099,6 +8099,12 @@ await test('Build 824: lying down is the standing farmer laid flat, whatever the
   const SP = await import('../src/render/sprites.js'), was = globalThis.document, grab = []; globalThis.document = { createElement: () => { const m = new Map(), ctx = { fillStyle: '', fillRect(x, y, w, h) { for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) m.set(`${x + i},${y + j}`, this.fillStyle); }, clearRect() {} }, c = { width: 0, height: 0, m, getContext: () => ctx }; grab.push(c); return c; } };
   try { for (const L of [{ hat: 5, hatCol: 2, shirt: 10, bib: 4 }, { hat: 0, style: 1, shirt: 11 }, { hat: 4, style: 7, face: 3 }, { hat: 1, style: 9, skin: 4 }]) { const k = SP.lookCode({ ...L, hair: 5 }), up = SP.farmerSprite(k, 'down', 0, 'doze'), W = up.height; assert.ok(up.m.size > 100);
     for (const d of ['left', 'right']) { const ly = SP.farmerRest(k, 'lie', d); assert.deepEqual([ly.width, ly.height], [W, 16]); for (const [p, c] of up.m) { const [x, y] = p.split(',').map(Number); if (y >= 0 && y < W) assert.equal(ly.m.get(`${d === 'left' ? y : W - 1 - y},${x}`), c, `${k} ${d} ${p}`); } } } } finally { globalThis.document = was; }
+});
+await test('Build 825: a crop card gives the long traits in a few words, the panels in full', async () => {
+  const was = globalThis.document; globalThis.document = was ?? {}; let U; try { U = await import('../src/ui.js'); } finally { if (was === undefined) delete globalThis.document; else globalThis.document = was; }   /* ui.js names the page as it loads */
+  const s = newFarm(825), sp = structuredClone(Object.values(s.species)[0]); Object.assign(sp.genome, { corm: 1, brew: 1, spice: 0.8, warmth: 0.5, family: 'grain' });
+  const notes = U.traitNotes(sp, s), long = notes.filter(n => n.why.length > 40); assert.ok(long.length >= 4); for (const n of long) assert.ok(n.brief && n.brief.length <= 32, n.word);
+  const full = U.traitRows(sp, s), card = U.traitRows(sp, s, true); assert.match(full, /sets no seed/); assert.doesNotMatch(card, /sets no seed/); assert.match(card, /pick by hand/); assert.match(card, /Acidity/); assert.equal(card.split('pc-row').length, full.split('pc-row').length, 'no row lost');
 });
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);

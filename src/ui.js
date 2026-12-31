@@ -236,8 +236,8 @@ export class UI {
       const m = Math.round(S.moistureOf(tile)), st = S.moistureState(tile);
       const col = { dry: '#c98a3c', moist: '#7fb04a', wet: '#3f8fd6', soggy: '#5a4ea8' }[st];
       const note = { dry: 'Too dry to grow. Water it.', moist: 'Growing slowly. A little more water.', wet: 'Just right.', soggy: 'Waterlogged: roots can\'t breathe.' }[st];
-      html += `<div class="pc-sec">Soil</div><div class="pc-row"><span>Moisture</span><span>${m}% · ${S.litres(m).toFixed(2)} of ${CONFIG.soil.bedLitres} L · ${st}</span></div>${bar(m, col, [CONFIG.soil.idealMin, CONFIG.soil.idealMax])}<div class="pc-note">${note}</div>`;   // Build 406: the just-right band marked
-      if (m > 0 && (!folded || more)) html += `<div class="pc-row"><span>Water in it now</span><span>${Math.round((tile.cw || 0) * 100)}% clean</span></div>`;   // Build 349
+      html += `<div class="pc-sec">Soil</div><div class="pc-row"><span>Moisture</span><span>${m}% · ${S.litres(m).toFixed(2)} of ${CONFIG.soil.bedLitres} L · ${st}</span></div>${bar(m, col, [CONFIG.soil.idealMin, CONFIG.soil.idealMax])}${folded && st === 'wet' ? '' : `<div class="pc-note">${note}</div>`}`;   /* Build 825: on a crop's card the word 'wet' says it */   // Build 406: the just-right band marked
+      if (m > 0 && !folded) html += `<div class="pc-row"><span>Water in it now</span><span>${Math.round((tile.cw || 0) * 100)}% clean</span></div>`;   // Build 349
       if (tile.fert && (!folded || more)) html += `<div class="pc-row"><span>Fertiliser</span><span>${esc(tile.fert.name)}</span></div><div class="pc-note">${esc(fertDescribe(tile.fert))}</div>`;
     }
     if (tile.crop) {
@@ -247,17 +247,16 @@ export class UI {
       if (c.dead) name = c.unknown ? 'A withered plant' : `Withered ${sp.name}`;
       else if (c.unknown) { name = stage === 0 ? 'A seed' : stage === 1 ? 'An unknown sprout' : `Looks like a ${FAMILY_WORD[g.family]}`; hint = c.fromBird && stage === 0 ? 'Dropped by a bird. Keep the soil moist.' : stage === 1 ? 'Too small to tell yet.' : 'You\'ll know it when it ripens.'; }
       else name = sp.name;
-      html += `<div class="pc-sec">${stage === 0 ? 'In the soil' : 'Plant'}</div><div class="pc-name tier-${c.unknown ? 'unknown' : sp.tier}">${esc(name)}</div>`;
-      if (!c.unknown) html += `<div class="pc-note">${sp.tier} · gen ${g.gen || 0}</div>`;   // Build 236
+      html += `<div class="pc-sec">${stage === 0 ? 'In the soil' : 'Plant'}</div><div class="pc-row pc-who"><span class="pc-name tier-${c.unknown ? 'unknown' : sp.tier}">${esc(name)}</span><span>${c.unknown ? '' : `${sp.tier} · gen ${g.gen || 0}`}</span></div>`;   // Build 236 (825: on the name's own line)
       if (hint) html += `<div class="pc-note">${esc(hint)}</div>`;
       if (!c.dead) {
         const rf = S.rotFactor(s, c), rp = stage === 3 && c.ripeAt != null && S.ripensOf(s, sp) ? S.ripeness(s, c) : null, stageName = stage === 3 ? (rf < 1 ? 'Overripe' : rp == null ? 'Ripe' : rp < 1 ? 'Ripening' : 'At its peak') : ['Seed', 'Sprout', 'Growing'][stage];   // Build 346: fruit ripens on after it is grown
         html += rp != null && rf >= 1 ? `<div class="pc-row"><span>${stageName}</span><span>${Math.floor(rp * 100)}%</span></div>${bar(rp * 100, '#e9a93a')}` : `<div class="pc-row"><span>${stageName}</span><span>${Math.floor(c.growth)}%</span></div>${bar(c.growth, '#5cb85c')}`;
         html += `<div class="pc-row"><span>Health</span><span>${Math.round(c.health)}%</span></div>${bar(c.health, c.health > 50 ? '#5cb85c' : '#d9453d')}`;
         const gameH = gameAndReal;   // Build 397: game time, as the other rows (Build 398: and real minutes beside it)
-        if (stage === 3 && rf >= 1 && rp != null && rp < 1) { const h = (1 - rp) * g.ripeHours * CONFIG.crop.ripenShare; html += `<div class="pc-row"><span>Ripe in</span><span>${gameH(h)}</span></div><div class="pc-note">Grown: you can pick it now, or leave it to ripen on the plant. Picked ripe, it gains a star.</div>`; }
+        if (stage === 3 && rf >= 1 && rp != null && rp < 1) { const h = (1 - rp) * g.ripeHours * CONFIG.crop.ripenShare; html += `<div class="pc-row"><span>Ripe in</span><span>${gameH(h)}</span></div><div class="pc-note">Pick it now, or ripe for a star more.</div>`; }
         else if (stage === 3 && rf >= 1 && rp != null) { const left = S.ripeHoursLeft(s, c); html += `<div class="pc-note good">At its peak: pick it now for a star more.${left != null ? ` It holds for ${left < 1 ? 'under an hour' : '~' + Math.ceil(left) + ' h'}, then it starts to rot.` : ''}</div>`; }
-        else if (stage === 3 && rf >= 1) { const left = S.ripeHoursLeft(s, c); html += `<div class="pc-note">Ripe. Click it to harvest.${(g.corm || 0) >= 0.5 ? ' Pickers leave it: it is too delicate for them.' : ''}${left != null ? ` It keeps for ${left < 1 ? 'under an hour' : '~' + Math.ceil(left) + ' h'}, then it starts to rot.` : ''}</div>`; }
+        else if (stage === 3 && rf >= 1) { const left = S.ripeHoursLeft(s, c); html += `<div class="pc-note">Ripe. Click it to harvest.${(g.corm || 0) >= 0.5 && !more ? ' Pickers leave it: it is too delicate for them.' : ''}${left != null ? ` It keeps for ${left < 1 ? 'under an hour' : '~' + Math.ceil(left) + ' h'}, then it starts to rot.` : ''}</div>`; }
         if (stage === 3 && rf < 1) html += `<div class="pc-note warn">Overripe: left standing too long. Worth ${Math.round(rf * 100)}% of its price now, and it withers in ~${Math.ceil(rf * CONFIG.crop.rotHours)} h unless you pick it.</div>`;
         const f = tile.fert?.stats || {};
         if (stage < 3) { const base = S.growHoursLeft(s, tile, c, g), hrs = f.speed ? S.growHoursLeft(s, tile, c, g, f.speed) : base, rip = S.ripensOf(s, sp) ? g.ripeHours * CONFIG.crop.ripenShare : 0;   // Build 397: grown, then (fruit that ripens on) ripe; in game time, not real minutes (Build 406: walked hour by hour through nights and seasons)
@@ -266,13 +265,13 @@ export class UI {
         if (more && stage < 3 && !tile.cover && wg < 0.85) html += `<div class="pc-note warn">The cold and the weather slow it today: ${Math.round(wg * 100)}% speed. Under a bed cover it would grow at ${Math.round(S.weatherGrowth(s, g, true) * 100)}%.</div>`;   // Build 344
         if (!c.unknown) { const beds = S.bedsOf(c), g0 = g.count * beds, fy = (f.yield || 0) * 3 * beds, cw = (g0 + fy) * CONFIG.clean.yield * S.cleanShare(c), n = g0 + fy + cw, nStr = v => Number.isInteger(v) ? `${v}` : v.toFixed(1);   // Build 410: what the yield bag and clean water add, as it stands
           html += c.left ? `<div class="pc-row"><span>Still on the tree</span><span>${c.left.qty}× · ${formatMoney(salePrice(s, { species: sp.id }))} each</span></div>` : `<div class="pc-row"><span>Harvest</span><span>${n > g0 + 0.05 ? `about ${nStr(Math.round(n * 10) / 10)}` : g0} · ${formatMoney(salePrice(s, { species: sp.id }))} each</span></div>`;   /* 796 (Cillian: what does 2× → 2.5× mean): one number, and the line under it says where it comes from */
-          if (n > g0 + 0.05) html += `<div class="pc-note">${[`${g0} from the plant`, fy ? `yield fertiliser +${nStr(Math.round(fy * 10) / 10)}` : '', cw >= 0.05 ? `clean water +${nStr(Math.round(cw * 10) / 10)} (so far)` : ''].filter(Boolean).join(', ')}, on average.</div>`; }
-        if (more && !c.unknown && c.ch > 0) { const cl = S.cleanShare(c), up = Math.round(cl * CONFIG.clean.yield * 100); html += `<div class="pc-row"><span>Grown on clean</span><span>${Math.round(cl * 100)}% of its life so far${up >= 1 ? ` · +${up}% at harvest` : ''}</span></div><div class="pc-note">The soil's water now can differ: this counts every hour it has grown.</div>`; }   // Build 349 (387: one label, no +0%; 389: says what it counts)
+          if (n > g0 + 0.05) html += `<div class="pc-row pc-why"><span></span><span>${[`${g0} from the plant`, fy ? `+${nStr(Math.round(fy * 10) / 10)} yield bag` : '', cw >= 0.05 ? `+${nStr(Math.round(cw * 10) / 10)} clean water` : ''].filter(Boolean).join(', ')}</span></div>`; }
+        if (more) html += `<div class="pc-row"><span>Clean water</span><span>${Math.round((tile.cw || 0) * 100)}% now${!c.unknown && c.ch > 0 ? ` · ${Math.round(S.cleanShare(c) * 100)}% of its life` : ''}</span></div>`;   // Build 349 (825: one row; the harvest line says what it adds)
         if (c.need) html += `<div class="pc-note good">A weed has come up beside it: click to pull it. Seeing to it grows it on a little and counts toward a star.</div>`;   // Build 322
         if (more && c.tends) html += `<div class="pc-row"><span>Tended</span><span>${c.tends}× · ${Math.round(Math.min(1, c.tends * CONFIG.tend.starPerTend) * 100)}% chance of a star more</span></div>`;
         if (more && f.quality) html += `<div class="pc-row"><span>Stars</span><span>${starsWord(f.quality)}</span></div><div class="pc-note">Each star adds ${Math.round(CONFIG.fertiliser.qualityStarValue * 100)}% fresh, half that dried. The bag stays while this plant stands: a regrowing crop keeps it for good.</div>`;
         if (!c.unknown) html += earnsRows(s, sp, S.bedsOf(c));
-        if (more && !c.unknown) html += `<div class="pc-row"><span>Water</span><span>~${(S.poursPerDay(g) * S.L_PER_POUR()).toFixed(1)} L a day</span></div>` + traitRows(sp, s);   // Build 630: the water, the measures and the traits behind I
+        if (more && !c.unknown) html += `<div class="pc-row"><span>Water</span><span>~${(S.poursPerDay(g) * S.L_PER_POUR()).toFixed(1)} L a day</span></div>` + (S.sprinklerCovers(s, x, y) ? `<div class="pc-row"><span>Sprinkler</span><span>keeps it just right</span></div>` : '') + traitRows(sp, s, true);   // Build 630: the water, the measures and the traits behind I
       }
     }
     if (tile.t === 'seedrack' && S.activeTray(s)) {
@@ -305,7 +304,7 @@ export class UI {
       else if (s.crate.lastSale) html += `<div class="pc-note">Last pickup: ${s.crate.lastSale.count} crops for ${formatMoney(s.crate.lastSale.total)}.</div>`;
       else html += `<div class="pc-note">Empty. Harvest something and drop it in.</div>`;
     }
-    if (tile.tilled && !tile.obj && S.sprinklerCovers(s, x, y) && (!folded || more)) html += `<div class="pc-note">Under a sprinkler: kept in the just-right band, day and night.</div>`;   // Build 406
+    if (tile.tilled && !tile.obj && S.sprinklerCovers(s, x, y) && !folded) html += `<div class="pc-note">Under a sprinkler: kept in the just-right band, day and night.</div>`;   // Build 406
     { const L = tileLink(tile); this.hoverGuide = L; if (L) html += `<div class="pc-hint">H: Farm 101, ${esc(L[1])}</div>`; }   // Build 649
     if (html !== this.lastCard) { card.innerHTML = html; this.lastCard = html; }
     card.classList.remove('hidden');
@@ -331,7 +330,7 @@ export class UI {
     let html = `<div class="pc-title${sp ? ' tier-' + sp.tier : ageT && !drink ? ' tier-' + ageT + ageRing : ''}">${drink ? esc(cap(itemName(it, s.species).replace(/ \([a-z]+\)$/, ''))) : esc(itemName(it, s.species))}${it.qty > 1 && it.kind !== 'tool' ? ` <span class="muted">×${it.qty}</span>` : ''}</div>`;
     if (it.kind === 'crop' && sp) {
       const hunger = CONFIG.needs.eatBase + CONFIG.needs.eatPerSize * g.size, energy = Math.round(hunger * CONFIG.needs.eatEnergyPerHunger), [lo, hi] = S.seedRange(sp);
-      html += `<div class="pc-sub">${esc(sp.tier)} · gen ${g.gen || 0} · ${esc(shapeWord(g))}</div>` + traitRows(sp, s);
+      html += `<div class="pc-sub">${esc(sp.tier)} · gen ${g.gen || 0} · ${esc(shapeWord(g))}</div>` + traitRows(sp, s, true);
       html += `<div class="pc-row"><span>Sells for</span><span>${formatMoney(salePrice(s, it))}${it.qty > 1 ? ` <span class="muted">×${it.qty} = ${formatMoney(salePrice(s, it) * it.qty)}</span>` : ''}</span></div>`;
       if (S.ripensOf(s, sp)) html += it.u ? `<div class="pc-row"><span>Ripeness</span><span class="warn-text">unripe</span></div><div class="pc-note">Picked before its peak. Left in a chest overnight it ripens and gains the star.</div>` : `<div class="pc-row"><span>Ripeness</span><span>ripe</span></div>`;   // Build 356 (393: says which, and a chest ripens it)
       html += `<div class="pc-row"><span>Eat</span><span>+${Math.round(hunger)} food · +${energy} energy</span></div>`;
@@ -402,7 +401,7 @@ export class UI {
     } else if (it.kind === 'blender') { html += '<div class="pc-note">At the stove, Blend it turns a simmering soup smooth. Pumpkin and tomato soups want it; a garden soup loses its chunks. Blend once it is soft, or it is gritty.</div>';   // Build 266
     } else if (it.kind === 'tub') { html += `<div class="pc-note">Labelled ${esc(S.labelOf(s))}. Soup goes in from the stove: open the stove and click Ladle it.</div>`;   // Build 262
     } else if (it.kind === 'seed' && sp) {
-      html += `<div class="pc-sub">${esc(sp.tier)} · gen ${g.gen || 0} · ${esc(shapeWord(g))}</div>` + traitRows(sp, s);
+      html += `<div class="pc-sub">${esc(sp.tier)} · gen ${g.gen || 0} · ${esc(shapeWord(g))}</div>` + traitRows(sp, s, true);
       html += `<div class="pc-row"><span>Grows in</span><span>${gameAndReal(g.growHours)}</span></div>`;   // Build 397: game time
       html += `<div class="pc-row"><span>Harvest</span><span>${g.count * (S.isTreeSpecies(sp) ? 4 : 1)} × ${formatMoney(salePrice(s, { species: sp.id }))}</span></div>`;
       html += earnsRows(s, sp, S.isTreeSpecies(sp) ? 4 : 1) + `<div class="pc-row"><span>Water</span><span>~${(S.poursPerDay(g) * S.L_PER_POUR()).toFixed(1)} L a day</span></div>`;
@@ -4514,7 +4513,7 @@ function bar(pct, color, band = null) { return `<div class="pc-bar${band ? ' ban
 // The genes that matter to the farmer, each with a mark (▲ good, ▼ bad) and what it does. Shown as rows on the cards.
 export function traitNotes(sp, state = null) {
   const g = sp.genome, out = [];
-  if (g.family === 'grain') out.push({ word: 'grain', good: 1, why: 'hens and cows eat it as it is; the mill makes flour of it for bread' });   // Build 371: say so
+  if (g.family === 'grain') out.push({ word: 'grain', good: 1, why: 'hens and cows eat it as it is; the mill makes flour of it for bread', brief: 'feed, or flour at the mill' });   // Build 371: say so
   if (S.ripensOf(state, sp)) out.push({ word: 'ripens on plant', good: null, why: '+1 ★ at peak' });   // Build 346 (393: a fact of the crop, not a gene: no arrow)
   if (g.thirst < 0.3) out.push({ word: 'low water', good: 1, why: 'drinks less' });
   else if (g.thirst > 0.7) out.push({ word: 'thirsty', good: -1, why: 'dries the bed fast' });
@@ -4525,10 +4524,10 @@ export function traitNotes(sp, state = null) {
   if ((g.sugar ?? 0.4) >= 0.7) out.push({ word: 'sweet', good: 1, why: `dries to ×${(CONFIG.dried.base + CONFIG.dried.sugar * g.sugar).toFixed(1)}` }); else if ((g.sugar ?? 0.4) <= 0.25) out.push({ word: 'bland', good: -1, why: 'loses by drying: sell it fresh' });
   if ((g.skin ?? 0.5) <= 0.3) out.push({ word: 'thin skin', good: 1, why: 'dries fast' }); else if ((g.skin ?? 0.5) >= 0.7) out.push({ word: 'thick skin', good: -1, why: 'slow in the dryer' });
   if ((g.heat || 0) > 0.02) out.push({ word: g.heat >= 0.9 ? 'record heat' : g.heat >= 0.75 ? 'searing' : g.heat >= 0.55 ? 'very hot' : g.heat >= 0.25 ? 'hot' : 'mild', good: g.heat >= 0.75 ? 1 : 0, why: scovilleText(g.heat) + (g.heat >= 0.75 ? ' · rare' : '') });   // Build 192: heat, in Scoville
-  if ((g.corm || 0) >= 0.5) out.push({ word: 'corm', good: 1, why: `sets no seed: regrows from its corm, now and then a corm to plant at harvest (about 1 in ${Math.round(1 / CONFIG.genetics.corm.drop)}); too delicate for a picker; rare, so it sells for more` });   // Build 463
-  if ((g.brew || 0) >= 0.5) out.push({ word: 'brews', good: 1, why: `a hop: it goes in the copper, makes the brew bitter, and its name, worth and colour go in the drink's; ${Math.round(CONFIG.genetics.brew.one * 100)}% of children keep it from one parent, ${Math.round(CONFIG.genetics.rareInheritBoth * 100)}% from two` });   // Build 661
-  if ((g.spice || 0) >= 0.05) out.push({ word: 'spice', good: 1, why: `sells ×${(1 + CONFIG.genetics.spiceValue * g.spice).toFixed(1)}; only a cross of two spiced parents keeps it` });   // Build 430
-  if ((g.warmth || 0) <= -0.2) out.push({ word: 'cold-loving', good: null, why: 'grows faster in winter, slower in summer' }); else if ((g.warmth || 0) >= 0.3) out.push({ word: 'likes warmth', good: null, why: 'grows faster in summer, slower in winter' });
+  if ((g.corm || 0) >= 0.5) out.push({ word: 'corm', good: 1, why: `sets no seed: regrows from its corm, now and then a corm to plant at harvest (about 1 in ${Math.round(1 / CONFIG.genetics.corm.drop)}); too delicate for a picker; rare, so it sells for more`, brief: 'regrows · pick by hand · rare' });   // Build 463
+  if ((g.brew || 0) >= 0.5) out.push({ word: 'brews', good: 1, why: `a hop: it goes in the copper, makes the brew bitter, and its name, worth and colour go in the drink's; ${Math.round(CONFIG.genetics.brew.one * 100)}% of children keep it from one parent, ${Math.round(CONFIG.genetics.rareInheritBoth * 100)}% from two`, brief: 'a hop, for the copper' });   // Build 661
+  if ((g.spice || 0) >= 0.05) out.push({ word: 'spice', good: 1, why: `sells ×${(1 + CONFIG.genetics.spiceValue * g.spice).toFixed(1)}; only a cross of two spiced parents keeps it`, brief: `sells ×${(1 + CONFIG.genetics.spiceValue * g.spice).toFixed(1)} · rare` });   // Build 430
+  if ((g.warmth || 0) <= -0.2) out.push({ word: 'cold-loving', good: null, why: 'grows faster in winter, slower in summer', brief: 'fast in winter' }); else if ((g.warmth || 0) >= 0.3) out.push({ word: 'likes warmth', good: null, why: 'grows faster in summer, slower in winter', brief: 'fast in summer' });
   if ((g.vigor || 0) >= 0.05) out.push({ word: 'hybrid vigour', good: 1, why: `sells ×${(1 + CONFIG.genetics.vigorValue * g.vigor).toFixed(2)}` });
   const T = { golden: 'sells for 3×', glowing: 'rare: sells dearer', multiHarvest: 'regrows after each pick', frostHardy: 'rare: sells dearer' };
   for (const [k, v] of Object.entries(g.traits)) if (v) out.push({ word: '★ ' + k.replace(/([A-Z])/g, ' $1').toLowerCase(), good: 1, why: T[k] || 'rare' });
@@ -4538,7 +4537,7 @@ export function traitNotes(sp, state = null) {
 // Build 428: the crop in numbers (weight, sugar, acidity) above its traits, and what it does eaten raw
 const measureRows = (sp, state) => { if (!sp?.genome?.family) return ''; const kg = MS.weightKg(sp), su = MS.sugarG(sp), ph = MS.acidPh(sp, state), raw = MS.rawWords(sp, state);
   return `<div class="pc-row"><span>Family</span><span>${esc(sp.genome.family[0].toUpperCase() + sp.genome.family.slice(1))}</span></div><div class="pc-row"><span>Weight</span><span>~${MS.weightWord(kg)} each</span></div><div class="pc-row"><span>Sugar</span><span>${su.toFixed(1)} g per 100 g · ${MS.sweetWord(su)}</span></div><div class="pc-row"><span>Acidity</span><span>pH ${ph.toFixed(1)} · ${MS.sourWord(ph)}</span></div>${raw.length ? `<div class="pc-note">Eaten raw: ${raw.join(', ')}.</div>` : ''}`; };
-export const traitRows = (sp, state = null) => measureRows(sp, state) + traitNotes(sp, state).map(n => `<div class="pc-row trait ${n.good == null ? 'plain' : n.good > 0 ? 'good' : n.good < 0 ? 'bad' : 'heat'}"><span>${n.good > 0 ? '▲' : n.good < 0 ? '▼' : '•'} ${esc(n.word)}</span><span>${esc(n.why)}</span></div>`).join('');
+export const traitRows = (sp, state = null, brief = false) => measureRows(sp, state) + traitNotes(sp, state).map(n => `<div class="pc-row trait ${n.good == null ? 'plain' : n.good > 0 ? 'good' : n.good < 0 ? 'bad' : 'heat'}"><span>${n.good > 0 ? '▲' : n.good < 0 ? '▼' : '•'} ${esc(n.word)}</span><span>${esc(brief && n.brief || n.why)}</span></div>`).join('');
 export function traitList(sp) {
   const g = sp.genome, out = [];
   out.push(shapeWord(g));
