@@ -86,7 +86,7 @@ export function catalog(state) {
     { id: 'crate', group: 'Stations', name: 'Crate extension', effect: `Crate holds ${state.crate.capacity + crates * CRATE_STEP - (state.crate.extensions || 0) * CRATE_STEP + CRATE_STEP} crops`, level: `${crates} / ${CRATE_MAX}`,
       price: r2(CRATE_BASE * Math.pow(CRATE_GROWTH, crates)), blocked: crates >= CRATE_MAX ? 'Fully extended' : null },
     { id: 'deed', group: 'Land', name: 'Land deed', effect: 'Claim one 4×4 plot next to your land', level: `${state.world.chunks.length} plots`,
-      price: landPrice(Math.max(0, state.world.chunks.length + (state.deeds || 0) + pendingCount(state, 'deed') - CONFIG.world.startChunks)), blocked: null },
+      price: landPrice(Math.max(0, state.world.chunks.length + (state.deeds || 0) + pendingCount(state, 'deed') - CONFIG.world.startChunks)), blocked: state.world.chunks.length + (state.deeds || 0) + pendingCount(state, 'deed') >= (W.CHUNK_RANGE.cxMax - W.CHUNK_RANGE.cxMin + 1) * (W.CHUNK_RANGE.cyMax - W.CHUNK_RANGE.cyMin + 1) ? 'No land left to claim' : null },
   ];
   for (const [lv, tier] of CONFIG.sprinkler.tiers.entries()) {
     const id = lv ? 'sprinkler' + lv : 'sprinkler', owned = sprinklerCount(state, lv) + pendingCount(state, id), n = (2 * tier.radius + 1) ** 2 - 1;

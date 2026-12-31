@@ -1,6 +1,6 @@
 // The kitchen's art (Build 242): quarry-tile floor, the iron range with its copper pot, jam jars under your label, the
 // dispatch crate and the grocer's van. 1 unit = 1 pixel, cached by what they show.
-import { wheelIcon, cshelfSprite } from './cave.js';   // Build 436
+import { wheelIcon, wheelTones, cshelfSprite } from './cave.js';   // Build 436
 import { pixelDrawer, makeCanvas, hsl, ownOutline, LABEL } from './palette.js';   /* 603: the label shared; 605: the shadows gone */
 import { drawText, textWidth } from './font.js';
 import { roadSignSprite } from './sprites.js';
@@ -829,6 +829,7 @@ export function cutboardSprite(dish = null, colours = null, cuts = 0, left = 16)
     P.rect(13, 5, 1, 4, '#dfe4ea'); P.rect(13, 3, 1, 2, '#3b2314'); P.px(12, 8, '#a9b2bd');   // stood against the board
     if (dish === 'pie') { const L = ['closed', 'vented', 'lattice', 'open'][cuts] || null; drawPieTop(P, 7, 6, 5, 2, colours?.[0] || [38, 0.4, 0.82], colours?.[1] || null, colours?.[1] ? L : null, colours?.[1] ? 1 : 0, true, 1); return; }   // Build 294
     if (dish === 'chop') { const a = colours?.[0] || [0, 0.7, 0.5]; for (let i = 0; i < 5; i++) { const x = 2 + i * 2, y = 6 + (i % 2); if (i * 3 < cuts) { P.px(x, y + 1, tint(a, 0.1)); P.px(x + 1, y, tint(a)); P.px(x, y - 1, tint(a, -0.08)); } else { P.rect(x, y - 1, 2, 2, tint(a)); P.px(x, y - 1, tint(a, 0.14)); } } return; }   // Build 256
+    if (dish === 'cheese') { const c = colours?.[0] || [46, 0.7, 0.7], L = Math.max(3, Math.round(left * 10 / 8)); P.rect(2, 5, L, 4, tint(c)); P.rect(3, 4, Math.max(1, L - 2), 1, tint(c, 0.12)); P.rect(2, 5, L, 1, tint(c, 0.08)); P.rect(2, 8, L, 1, tint(c, -0.16)); for (let i = 0; i < Math.min(3, cuts); i++) if (3 + i * 3 < L) P.rect(4 + i * 3, 5, 1, 4, tint(c, -0.2)); return; }   // Build 820
     const T = breadTones(colours);
     if (dish === 'loaf') { const L = Math.max(3, Math.round(left * 10 / 16)); P.rect(2, 4, L, 5, T.c); P.rect(3, 3, Math.max(1, L - 2), 1, T.hi); P.rect(2, 4, L, 1, T.hi); P.rect(2, 8, L, 1, T.lo); if (T.f) { P.px(4, 6, T.f); if (L > 6) P.px(8, 5, T.f); } for (let i = 0; i < cuts && i * 2 + 4 < L + 2; i++) { const cx = 2 + L - 2 - i * 2; P.rect(cx, 4, 1, 5, T.crumb); } if (cuts) P.rect(1 + L, 5, 1, 4, T.crumb); else if (left < 16) P.rect(1 + L, 5, 1, 4, T.crumb); }
     else if (dish === 'rolls') { const n = Math.max(1, Math.ceil(left / 4)); for (let i = 0; i < n; i++) { const x = 2 + i * 4; P.rect(x, 6, 3, 3, T.c); P.rect(x, 5, 3, 1, T.hi); P.rect(x, 8, 3, 1, T.lo); if (i < cuts) P.rect(x + 1, 6, 1, 3, T.crumb); } }
@@ -836,7 +837,11 @@ export function cutboardSprite(dish = null, colours = null, cuts = 0, left = 16)
   }, 'own');
 }
 // a piece in your pocket (16×16): a slice face on, thicker ones with more side showing
-export function sliceIcon(dish = 'loaf', w = 2, colours = null) {
+export function sliceIcon(dish = 'loaf', w = 2, colours = null, look = null) {
+  if (dish === 'cheese') { const T = wheelTones(look || 'medium'), h = T.soft ? 4 : T.wax ? 7 : 5; return sprite(`slicecheese${T.key}`, 16, 16, P => {   // Build 820: a wedge lying down: its point to the left, the rind at the back on the right
+    const top = 13 - h; P.rect(2, 14, 13, 1, 'rgba(40,22,8,0.3)'); for (let i = 0; i < 13; i++) { const x = 1 + i, up = Math.round(i * 0.42); P.rect(x, top - up + 1, 1, up + 1, T.top); P.rect(x, top + 1, 1, h, T.side); P.px(x, top + h, T.lo); P.px(x, top + 1, T.top); }
+    P.rect(13, top - 4, 2, h + 4, T.wax ? '#c0392b' : T.rim); P.rect(14, top - 3, 1, h + 3, T.wax ? '#8e2a20' : T.lo); for (const [x, y] of T.blue ? [[5, 1], [8, 2], [11, 1], [9, 4], [6, 3], [11, 3]] : T.soft ? [] : [[6, 2], [10, 3], [8, 4]]) if (y < h) { P.px(x, top + 1 + y, T.blue ? T.vein : T.lo); if (T.blue) P.px(x + 1, top + 1 + y, T.vein); }
+    if (T.ring) P.rect(3, top + 2, 10, 1, T.ring); }, 'own'); }
   return sprite(`slice${dish}${Math.min(w, 5)}${ckey(colours?.[0])}${ckey(colours?.[1])}`, 16, 16, P => {
     const T = breadTones(colours), R2 = (x, c) => { P.rect(x + 1, 2, 8, 1, c); P.rect(x, 3, 10, 4, c); P.rect(x + 1, 7, 8, 7, c); };   // a slice's outline: a domed top on a narrower body
     if (dish === 'loaf') {
@@ -929,8 +934,27 @@ export function drawVatScene(ctx, { curds = null, phase = 'fill', milk = 0, hold
 // the big board in its panel, CUT_W × CUT_H pixels. Where each piece lies: {b, p, len, x, w, unit, from, top, base}
 export const CUT_W = 176, CUT_H = 84;
 const CUT = { loaf: { unit: 7, base: 66, h: 34 }, rolls: { unit: 10, base: 64, h: 24 }, flat: { unit: 8, base: 73, h: 34 } };
+// Build 820: a wheel on the big board, seen a little from above: which of the four lines across it the mouse is nearest, and each piece, drawn a
+// little out from the middle once it is cut, the far ones first
+export const CHEESE = { x: CUT_W / 2, y: 57, rx: 44, ry: 16 };
+export function cheeseAim(o, m) {
+  const h = wheelTones(wheelLookOf(o.bread)).h, u = (m[0] - CHEESE.x) / CHEESE.rx, v = (m[1] - (CHEESE.y - h)) / CHEESE.ry; if (u * u + v * v > 1.7) return null;
+  const k = ((Math.round(Math.atan2(v, u) / (Math.PI / 4)) % 4) + 4) % 4, a = k * Math.PI / 4; return { cheese: true, k, h, ends: [[-1, 1], [1, 1]].map(([s]) => [CHEESE.x + s * Math.cos(a) * CHEESE.rx, CHEESE.y - h + s * Math.sin(a) * CHEESE.ry]), cx: CHEESE.x, top: CHEESE.y - h - 6, base: CHEESE.y };
+}
+function drawCheese(ctx, o) {
+  const T = wheelTones(wheelLookOf(o.bread)), { rx, ry } = CHEESE, W = rx * 2 + 4, H = ry * 2 + T.h + 4, mx = rx + 2, my = ry + T.h + 1, whole = p => p[1] === 8;
+  const rows = (o.parts[0] || []).map(p => { const a = (p[0] + p[1] / 2) * Math.PI / 4; return { p, dx: whole(p) ? 0 : Math.round(Math.cos(a) * 5), dy: whole(p) ? 0 : Math.round(Math.sin(a) * 3) }; }).sort((a, b) => a.dy - b.dy);
+  for (const { p, dx, dy } of rows) { const [f, n] = p, img = sprite(`ccut${T.key}:${f}:${n}`, W, H, P => {
+    const inside = (x, y, r = 1) => { const u = (x + 0.5 - mx) / rx, v = (y + 0.5 - my) / ry; if (u * u + v * v > r) return false; return n === 8 || (((Math.atan2(v, u) / (Math.PI / 4) - f) % 8) + 8) % 8 < n; };
+    for (let z = -1; z <= T.h; z++) for (let y = my - ry - 1; y <= my + ry; y++) for (let x = 0; x < W; x++) { if (!inside(x, y)) continue; const u = (x + 0.5 - mx) / rx, rr = d => { const v = (y + d + 0.5 - my) / ry; return u * u + v * v; }, rind = rr(0) > 0.9 || rr(1) > 1, yy = y - Math.max(0, z);
+      if (z < 0) { if (y + 2 < H) P.px(x, y + 2, 'rgba(50,25,8,0.35)'); continue; }
+      if (z === T.h) { const v = (y + 0.5 - my) / ry, r = u * u + v * v; P.px(x, yy, r > 0.9 ? (T.soft ? '#fffdf6' : v < 0 ? T.top : T.rim) : T.blue && noise(x * 3.1 + y * 17) > 0.93 ? T.vein : r > 0.8 && v > 0 ? T.side : T.top); continue; }
+      const band = T.wax && z >= T.h * 0.35 && z < T.h * 0.7; if (rind) P.px(x, yy, band ? (u < -0.3 ? '#d9574a' : u > 0.55 ? '#8e2a20' : '#c0392b') : T.ring && z === Math.round(T.h * 0.25) ? T.ring : z === 0 ? T.lo : u > 0.6 ? T.lo : u < -0.5 ? T.side : T.rim);
+      else { const q = noise(x * 5.3 + z * 11.7); P.px(x, yy, z === 0 ? T.lo : T.blue ? (q > 0.82 ? T.vein : T.side) : T.ring && z === Math.round(T.h * 0.25) ? T.ring : !T.soft && q > 0.95 ? T.lo : T.side); } } }, 'own');
+    ctx.drawImage(img, CHEESE.x - mx + dx, CHEESE.y - my + dy); }
+}
 export function cutLayout(o) {
-  if (!o.bread) return []; const C = CUT[o.bread.dish], out = [], gap = 2, between = 6; let x = 0;
+  if (!o.bread || o.bread.dish === 'cheese') return []; const C = CUT[o.bread.dish], out = [], gap = 2, between = 6; let x = 0;
   o.parts.forEach((row, b) => { if (b) x += between; row.forEach(([from, len], p) => { if (p) x += gap; out.push({ b, p, len, x, w: len * C.unit, unit: C.unit, from, top: C.base - C.h, base: C.base }); x += len * C.unit; }); });
   const off = Math.floor((CUT_W - x) / 2); for (const P of out) P.x += off; return out;
 }
@@ -981,7 +1005,7 @@ export function drawCutScene(ctx, o, { aim = null, knife = null, crumbs = [], sp
   for (let i = 0; i < 34; i++) { const x = 6 + noise(i + 3) * (CUT_W - 40), w = 8 + noise(i + 11) * 22; R(x, 39 + noise(i + 23) * 33, w, 1, i % 3 ? '#98592d' : '#b97a46'); } for (let i = 0; i < 12; i++) R(20 + noise(i + 60) * 130, 42 + noise(i + 70) * 22, 1, 4 + noise(i + 5) * 6, '#8d5228');   // grain, and old knife marks
   R(CUT_W - 14, 54, 5, 5, '#5f3518'); R(CUT_W - 13, 55, 3, 3, '#c9a06a');   // the hanging hole
   if (o.pie) drawPiesOnBoard(ctx, o.pie);   // Build 294
-  if (o.bread) { const full = CUT_FULL[o.bread.dish]; for (const P of cutLayout(o)) drawPiece(ctx, o.bread.dish, o.bread.colours, P, full); }
+  if (o.bread?.dish === 'cheese') drawCheese(ctx, o); else if (o.bread) { const full = CUT_FULL[o.bread.dish]; for (const P of cutLayout(o)) drawPiece(ctx, o.bread.dish, o.bread.colours, P, full); }
   if (o.chop && species) { const img = produceSprite(species), w = img.width, h = img.height, hw = w >> 1, hh = h >> 1, M = solidOf(img), face = tint(insideOf(species)); for (const P of chopSpots(o)) { R(P.x + 2, P.y + 14, 12, 2, 'rgba(50,25,8,0.35)');   // whole, halved, quartered
     if (!P.cuts) ctx.drawImage(img, P.x, P.y, 16, 16); else if (P.cuts === 1) { ctx.drawImage(img, 0, 0, hw, h, P.x - 1, P.y, 8, 16); ctx.drawImage(img, hw, 0, w - hw, h, P.x + 9, P.y + 1, 8, 16); for (let y = 0; y < h; y++) { if (M[y * w + hw - 1]) R(P.x - 2 + hw, P.y + y, 1, 1, face); if (M[y * w + hw]) R(P.x + 9, P.y + 1 + y, 1, 1, face); } }
     else if (P.cuts < 4) { const t = Math.round(h / 3);   // Build 326: chunks: cut across into three big rounds, pulled a little apart, each showing its pale face
@@ -989,7 +1013,8 @@ export function drawCutScene(ctx, o, { aim = null, knife = null, crumbs = [], sp
     else if (P.cuts < 6) { const g = species.genome, skin = tint([g.hue1, g.sat1, g.light1]);   // Build 326: diced: a loose heap of little cubes, lit on top, shaded on the side, some still in their skin
       for (const [cx, cy, sk] of [[1, 11, 0], [5, 12, 1], [9, 11, 0], [12, 12, 0], [3, 8, 0], [7, 9, 0], [11, 8, 1], [5, 5, 0], [9, 5, 0]]) { const c = sk ? skin : face, x = P.x + cx, y = P.y + cy - 2; R(x, y, 3, 3, c); R(x, y, 3, 1, tint(sk ? [g.hue1, g.sat1, Math.min(0.9, g.light1 + 0.15)] : insideOf(species), 0.12)); R(x + 3, y + 1, 1, 3, 'rgba(60,30,10,0.45)'); R(x + 1, y + 3, 3, 1, 'rgba(60,30,10,0.45)'); } }
     else { const cells = bitsOf(img, 6), d = 3, rows = [7, 6, 4, 2]; let n = 0; rows.forEach((m, r) => { for (let c = 0; c < m; c++, n++) { const [sx, sy, cw, ch] = cells[Math.floor(noise(n * 13 + P.x) * cells.length)], bx = Math.round(P.x + 8 - m * d / 2 + c * d + (noise(n + P.y) - 0.5) * 1.5), by = Math.round(P.y + 15 - (r + 1) * (d - 1)); ctx.drawImage(img, sx, sy, cw, ch, bx, by, d, d); if (n % 2 && M[Math.floor(sy + ch / 2) * w + Math.floor(sx + cw / 2)]) R(bx + 1, by + 1, d - 2, d - 2, face); } }); } } }   // Build 262: fine: a heap of bits (Build 273: half of them showing the inside)
-  if (aim) for (let y = aim.top - 2; y < aim.base + 3; y += 4) R(aim.cx, y, 1, 2, '#fff8e2');   // where it would cut
+  if (aim?.cheese) { const [[ax, ay], [bx, by]] = aim.ends, n = Math.ceil(Math.hypot(bx - ax, by - ay)); for (let i = 0; i <= n; i++) if (i % 5 < 3) R(ax + (bx - ax) * i / n, ay + (by - ay) * i / n, 1, 1, '#3b2314'); }   // Build 820: right across the wheel
+  else if (aim) for (let y = aim.top - 2; y < aim.base + 3; y += 4) R(aim.cx, y, 1, 2, '#fff8e2');   // where it would cut
   for (const m of crumbs) R(m.x, m.y, 1, 1, m.c || '#f3dfae');
   if (knife) {   // held across the bread, its handle to you; a cut saws it to and fro and sinks it through
     const [kx, top, k, quick] = knife, x = Math.round(kx), saw = k == null || quick ? 0 : Math.round(Math.sin(k * 26) * 4), y = Math.round(top - 12 + (k == null ? -4 : Math.min(1, k / 0.8) * 10)) + saw, L = 44;
@@ -1085,7 +1110,7 @@ export function kitchenIcon(it) {
     case 'piefill': return square('piefill', pieFillerSprite([355, 0.8, 0.45], [38, 0.4, 0.82], 0, true));   // Build 296
     case 'packer': return square('packer', packerSprite({ dish: 'jam', colours: [[350, 0.7, 0.45]] }, 1));
     case 'fridge': case 'freezer': return square(it.kind, coldSprite(it.kind, 0));   // Build 252
-    case 'slice': return sliceIcon(it.dish, it.w, it.colours);   // Build 251
+    case 'slice': return sliceIcon(it.dish, it.w, it.colours, it.look);   // Build 251
     case 'cutboard': return square('cutboard', cutboardSprite('loaf', [[34, 0.62, 0.5]], 3, 16));
     case 'oven': return square('oven', ovenSprite(2, [32, 0.6, 0.5]));
     default: return null;

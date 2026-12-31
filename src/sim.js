@@ -825,7 +825,7 @@ export function eat(state, slotIndex) {
     const fx = [...goodOf(state, it.dish === 'soup' ? 'warm' : it.dish === 'pie' ? 'steady' : 'sugar', it.grade), ...badOf(state, food), ...quirksOf(state, { frozen, gain })];   // Build 294: a pie keeps you steady, like bread
     return { ok: true, msg: '', float: `${it.dish === 'soup' ? 'Ate the soup' : it.dish === 'pie' ? 'Ate the pie' : it.dish === 'icecream' ? 'Ate the ice cream' : 'Ate the jam'}  +${energy} energy${fx.length ? ' · ' + fx.join(', ') : ''}`, gain, energy, fx };
   }
-  if (it?.kind === 'dish') return fail('Cut it on the board first: bread is eaten by the slice');
+  if (it?.kind === 'dish') return fail(it.dish === 'cheese' ? 'Cut it on the board first: cheese is eaten by the wedge' : 'Cut it on the board first: bread is eaten by the slice');
   if (!it || it.kind !== 'crop') return fail('Only produce can be eaten');
   const sp = state.species[it.species];
   if (state.hunger >= 97) return fail('Not hungry');

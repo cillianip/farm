@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 820, lines: ['Cheese can be eaten: cut a wheel into eight wedges on the cutting board,', 'then click yourself. Better and older cheese fills you more.', 'Fixed, co-op: a friend with a land deed always gets the highlighted plots.', 'If no plot is in sight, the deed line says which way the nearest one is.'] },
   { build: 819, lines: ['Tipsy comes in three levels. A small beer: rosy cheeks and wandering feet.', 'An ale: you stumble, and the edges go soft. A strong one: you see double,', 'and was that tree always a cow? It wears off a level at a time.', 'The screen sways less than before, and Settings turns those effects off.',
     'Fixed: you can drink your own ale, wine, cider and mead: click yourself.'] },
   { build: 818, lines: ['Co-op: a friend\'s order no longer draws the catalogue over the host\'s screen.', 'Buy the kitchen, the bakery or a truck and its page opens for you, not the', 'host. The others get a short line, or the page too: Settings, Co-op.'] },

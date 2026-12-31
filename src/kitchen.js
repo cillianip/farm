@@ -578,7 +578,7 @@ export const croutonsWanted = o => Math.ceil(Math.floor(potCount(o) / DISHES.sou
 export const croutonOk = (it, now) => it?.kind === 'slice' && freshness(it, now) < 1 && freshness(it, now) > 0;
 export function addCroutons(state, x, y, slotIndex) {
   const o = stoveAt(state, x, y), it = state.inventory.slots[slotIndex]; if (!o) return fail(''); if (o.burnt) return fail('Scrape the burnt pot out first'); if (o.dish !== 'soup') return fail('Croutons go on soup');
-  if (it?.kind !== 'slice') return fail('Slices of bread make croutons: cut some on the board'); if (isSpoiled(it, state.minutes)) return fail('It has gone mouldy: that is for the compost');
+  if (it?.kind !== 'slice' || it.dish === 'cheese') return fail('Slices of bread make croutons: cut some on the board'); if (isSpoiled(it, state.minutes)) return fail('It has gone mouldy: that is for the compost');
   if (!croutonOk(it, state.minutes)) return fail('Too fresh: day-old bread makes croutons, fresh is for eating');
   const want = (o.ready ? Math.ceil(o.ready.jars / SO().crouton.tubs) : croutonsWanted(o)) - (o.croutons || 0); if (want <= 0) return fail('It has all the croutons it wants');
   const k = Math.min(want, it.qty); removeFromSlot(state.inventory, slotIndex, k); o.croutons = (o.croutons || 0) + k;

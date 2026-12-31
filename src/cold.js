@@ -12,7 +12,7 @@ import { riseRate } from './bakery.js';
 const K = () => CONFIG.kitchen, DAY = 1440;
 const fail = msg => ({ ok: false, msg });
 // how long it keeps, or null for what keeps for ever: {fresh, spoil} in days, fridge: how fast it ages in one
-export const keepOf = it => it?.kind === 'dish' && it.dish === 'cheese' ? null : keepOf0(it);   // Build 808 (Cillian: it goes mouldy and it ages: contradicting): a cheese has one clock, the shelf's. Off the shelf it keeps
+export const keepOf = it => (it?.kind === 'dish' || it?.kind === 'slice') && it.dish === 'cheese' ? null : keepOf0(it);   // Build 808 (Cillian: it goes mouldy and it ages: contradicting): a cheese has one clock, the shelf's. Off the shelf it keeps
 const keepOf0 = it => it?.kind === 'slice' ? K().keep.slice : it?.kind === 'chopped' ? K().keep.chopped : it?.kind === 'meat' ? (it.product === 'bones' || it.product === 'beefbones' ? null : K().keep.meat) :   /* Build 643: bones keep for ever. Cillian */ it?.kind === 'milk' ? K().keep.milk : it?.kind === 'butter' ? K().keep.butter : it?.kind === 'dish' || it?.kind === 'loose' ? K().keep[it.dish] || null : null;
 export const ageOf = (it, now) => it?.made == null ? 0 : Math.max(0, now - it.made) / DAY;   // in days
 // 1 fresh, falling to 0 as it spoils: the share of its price it still fetches, like a crop past ripe

@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 819,
+  build: 820,
   emoteMs: 2200,   // Build 310: how long an emote's bubble stays over the head                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 56, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks. Build 613 (Cillian: more land, not cheaper land): 8 rows more to the south, two rows of plots (CHUNK_RANGE in world.js); an older save gets the rows put in above the cave's (migrate)
@@ -412,7 +412,8 @@ export const CONFIG = {
     mill: { price: 1000, holds: 24, perHour: 12, out: 99, power: 2 }, crock: { price: 350, fruit: 6, presses: 5, water: 3, fermentMins: 2400, start: 4, cap: 40, perSugar: 4, grow: 0.15, keep: 2, worth: 0.5 },
     bowl: { price: 300, flour: 12, extra: 12, light: 1 / 3, heavy: 0.45, perBag: 3, knead: 1 }, oven: { price: 1400, window: [62, 82], heats: [{ name: 'Off', rate: 0, power: 0 }, { name: 'Low', rate: 0.9, power: 2 }, { name: 'Medium', rate: 1.5, power: 3 }, { name: 'High', rate: 3, power: 5 }] },
     // Build 251: the cutting board. bodies: how many pieces of bread a bag holds and how many slice-widths long each is; food: hunger a width fills; by grade, how much more it fills and the energy per point; slice: the thickest that still counts as a slice of a loaf
-    cutboard: { price: 120, bodies: { loaf: [1, 16], rolls: [3, 4], flat: [2, 8] }, slice: 4, food: { loaf: 18, rolls: 18, flat: 13 }, fills: [0.75, 0.9, 1, 1.15, 1.3, 1.5], energy: [0.5, 0.65, 0.8, 0.95, 1.1, 1.3] },
+    cutboard: { price: 120, bodies: { loaf: [1, 16], rolls: [3, 4], flat: [2, 8], cheese: [1, 8] }, slice: 4, food: { loaf: 18, rolls: 18, flat: 13, cheese: 28 }, aged: 0.5,   /* Build 820: cheese: eight wedges a wheel; aged: how much more one at its best fills than a fresh one */
+      fills: [0.75, 0.9, 1, 1.15, 1.3, 1.5], energy: [0.5, 0.65, 0.8, 0.95, 1.1, 1.3] },
     // Build 252: shelf life, in days: full price up to `fresh`, then falling to nothing at `spoil`; fridge: how fast it ages in one. What isn't listed keeps. The cold stores; the fridge's `rise` is how fast dough rises in it, coldMins a full overnight and coldLift what that adds; thaw in minutes. The van's own demand
     keep: { loaf: { fresh: 1, spoil: 5, fridge: 0.5 }, rolls: { fresh: 1, spoil: 5, fridge: 0.5 }, flat: { fresh: 1, spoil: 4, fridge: 0.5 }, slice: { fresh: 0.5, spoil: 3, fridge: 0.5 }, chopped: { fresh: 0.5, spoil: 2, fridge: 0.33 }, meat: { fresh: 0.5, spoil: 2, fridge: 0.2 }, milk: { fresh: 1, spoil: 3, fridge: 0.25 }, icecream: { fresh: 0.15, spoil: 0.5, fridge: 0.85 }, butter: { fresh: 2, spoil: 5, fridge: 0.1 }, soup: { fresh: 1, spoil: 3, fridge: 0.25 }, pie: { fresh: 1, spoil: 4, fridge: 0.5 } },
     // Build 476: the grocer's fall-off cuts only the margin: past `full` of a dish he pays what went into it plus `steps` of the margin, never less than the ingredients (at 60%, then 40%, a jar sold below what was in it); `rawShare`: what counts as the ingredients of a dish from before, which carries no raw worth

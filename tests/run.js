@@ -8067,6 +8067,18 @@ await test('Build 819: three levels of tipsy by the drink, adding up, wearing of
   assert.ok(gm.includes("it?.kind === 'dish' && it.dish === 'ale' && this.mouseOnPlayer()) return { kind: 'ale'"), 'your own bottle can be clicked to drink'); assert.equal(S.drinkWord({ brewKind: 'wine', strength: 'small' }), 'wine'); assert.equal(S.drinkWord({ strength: 'small' }), 'small beer');
   const { tipsyScreen, setTipsyScreen } = await import('../src/prefs.js'); assert.equal(tipsyScreen(), true); setTipsyScreen(false); assert.equal(tipsyScreen(), false); setTipsyScreen(true);
 });
+await test('Build 820: a wheel of cheese is cut across into eight wedges and eaten; older and better fill more; and the land light', async () => {
+  const CAT = await import('../src/catalog.js'), W = await import('../src/world.js'), s = newFarm(820), X = 29, Y = 24, o = s.world.tiles[Y * s.world.w + X].obj = { kind: 'cutboard' }, I = s.inventory; I.slots = I.slots.map(() => null); s.player.x = X + 0.5; s.player.y = Y + 1.2;
+  const wheel = (grade, aged, x = {}) => ({ kind: 'dish', dish: 'cheese', name: 'Cow Cheese', grade, firm: 0.5, base: 50, each: 50, raw: 50, aged, made: s.minutes, qty: 1, ...x }), on = it => { I.slots[0] = it; assert.ok(S.putOnBoard(s, X, Y, 0).ok); assert.equal(I.slots[0], null); };
+  on(wheel(2, 0)); assert.equal(S.takeSlices(s, X, Y).ok, false, 'uncut'); assert.ok(S.offBoard(s, X, Y).ok); assert.equal(I.slots[0].dish, 'cheese', 'whole, it comes back'); assert.ok(S.putOnBoard(s, X, Y, 0).ok);
+  for (const [k, pieces, loose] of [[1, 2, 0], [3, 4, 0], [2, 6, 4], [0, 8, 8]]) { assert.ok(S.cutCheese(s, X, Y, k).ok); assert.equal(o.parts[0].length, pieces); assert.equal(S.toTake(o), loose); assert.equal(o.parts[0].reduce((a, p) => a + p[1], 0), 8); assert.equal(S.cutCheese(s, X, Y, k).ok, false, 'not twice'); }
+  assert.deepEqual(o.parts[0].map(p => p[0]).sort(), [0, 1, 2, 3, 4, 5, 6, 7]); assert.equal(S.offBoard(s, X, Y).ok, false, 'cut'); for (const bad of [-1, 4, 1.5, '1', null]) assert.equal(S.cutCheese(s, X, Y, bad).ok, false); assert.equal(S.cutBread(s, X, Y, 0, 0, 1).ok, false);
+  assert.ok(S.takeSlices(s, X, Y).ok); assert.equal(I.slots[0].qty, 8); assert.equal(o.bread, null, 'the board is clear'); const young = I.slots[0]; s.minutes += 40 * 1440; assert.equal(S.isSpoiled(young, s.minutes), false, 'cheese keeps'); assert.equal(S.croutonOk(young, s.minutes), false);
+  s.hunger = 20; const r = S.eat(s, 0); assert.ok(r.ok, r.msg); assert.equal(s.hunger, 20 + S.sliceFood(young)); assert.ok(s.effects.steady, 'steady'); assert.equal(I.slots[0].qty, 7);
+  on(wheel(2, 2)); for (const k of [0, 1]) S.cutCheese(s, X, Y, k); S.takeSlices(s, X, Y); assert.deepEqual(o.parts[0].map(p => p[1]), [3, 3], 'what is left can still be cut'); assert.ok(S.cutCheese(s, X, Y, 2).ok);
+  const P = (g, a) => S.sliceFood(S.pieceOf(wheel(g, a), 1)); assert.ok(P(2, 99) === Math.round(P(2, 0) * 1.5) && P(5, 0) > P(2, 0) && P(2, 3) > P(2, 0)); I.slots[5] = wheel(2, 0); s.hunger = 20; assert.match(S.eat(s, 5).msg, /wedge/);
+  const deed = () => CAT.catalog(s).find(q => q.id === 'deed'); assert.equal(deed().blocked, null); for (let c = 0; c < 60; c++) { const q = W.buyableChunks(s.world)[0]; if (q) { s.deeds = 1; S.claimLand(s, q.cx, q.cy); } } assert.equal(s.world.chunks.length, 56); assert.match(deed().blocked, /No land/);
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
