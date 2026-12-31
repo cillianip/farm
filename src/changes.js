@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 827, lines: ['Horses stride properly going up and down: a walk, a trot and a gallop.'] },
   { build: 826, lines: ["A crop's full card is smaller again, so it leaves room to see on an iPad."] },
   { build: 825, lines: ["A crop's full card (press I) is about half the size: each thing is said once."] },
   { build: 824, lines: ['Lying down keeps your costume: the same hat, hair and jumper as standing.', 'A Christmas jumper shows its trim when you sit, too.', 'A night in the cell: you sleep on the bunk, not behind it.'] },

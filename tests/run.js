@@ -8106,6 +8106,13 @@ await test('Build 825: a crop card gives the long traits in a few words, the pan
   const notes = U.traitNotes(sp, s), long = notes.filter(n => n.why.length > 40); assert.ok(long.length >= 4); for (const n of long) assert.ok(n.brief && n.brief.length <= 32, n.word);
   const full = U.traitRows(sp, s), card = U.traitRows(sp, s, true); assert.match(full, /sets no seed/); assert.doesNotMatch(card, /sets no seed/); assert.match(card, /pick by hand/); assert.match(card, /Acidity/); assert.equal(card.split('pc-row').length, full.split('pc-row').length - 1, 'the family goes on the weight\'s row (826)'); assert.match(card, /Weight.*grain/);
 });
+await test('Build 827: up and down she strides in eight pictures: a hoof always lands, left and right take turns, her head keeps its shape', async () => {
+  const { horseEndGait, HORSE_END_PAD: pad, horseBob } = await import('../src/render/sprites.js');
+  for (const v of ['front', 'back']) for (const g of ['walk', 'trot', 'gallop']) { const F = [0, 1, 2, 3, 4, 5, 6, 7].map(f => horseEndGait(v, g, f)); assert.equal(new Set(F.map(m => m.join())).size, 8, `${v} ${g}: eight different pictures`);
+    for (const m of F) { assert.equal(m.length, 26 + pad); assert.ok(m.every(r => r.length === 14 && /^[.owsmken]+$/.test(r))); }
+    const head = F.map((m, f) => m.slice(pad - horseBob(g, f), pad - horseBob(g, f) + 14).join()); assert.equal(new Set(head).size, 1, `${v} ${g}: her head and body never change, only rise`);
+    const low = (m, a, b) => m.reduce((q, r, y) => /k/.test(r.slice(a, b)) && y > 17 ? y : q, 0), L = F.map(m => low(m, 1, 5)), R = F.map(m => low(m, 9, 13)); assert.ok(Math.max(...L) >= 22 + pad && Math.max(...R) >= 22 + pad, 'both come down'); assert.ok(L.some((q, i) => q > R[i]) && L.some((q, i) => q < R[i]), `${v} ${g}: they take turns`); }
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

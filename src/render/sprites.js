@@ -1146,10 +1146,30 @@ export function horseGait(gait, f) {
   for (let y = 0; y < 22; y++) for (let x = 0; x < W; x++) { const c = y === 15 && x >= 4 ? (x < 25 ? 'o' : '.') : y > 15 && x > 4 ? '.' : M[y][x]; if (c !== '.') put(x, y - up, c); }
   leg('nh', 7, true); leg('nf', 21, true); return g.map(r => r.join(''));
 }
+// Build 827 (Cillian: up and down looked so much worse than left and right): the same strides seen end-on, eight pictures each. A leg can't be
+// seen to swing from here, so it shows the other ways: a hoof planted ahead of her is nearer you (lower) from the front and further off from
+// behind, and goes the other way under her as she passes over it; lifted, the leg folds, its lower half short and in shade; left and right take
+// turns. The far pair show between the near ones. a: how far a planted hoof travels on screen, in pixels; gap: the near pair's second beat
+const END = { walk: { a: 1.5, lift: 2, gap: 0.5 }, trot: { a: 1.5, lift: 3, gap: 0.5 }, gallop: { a: 2, lift: 4, gap: 0.3 } };
+export const HORSE_END_PAD = 2;   // rows above her ears, for the rise
+export function horseEndGait(view, gait, f) {
+  const G = GAITS[gait], E = END[gait], up = G.bob[f], front = view === 'front', M = (front ? HORSE_FRONT_MAP : HORSE_BACK_MAP)[0], W = 14, H = 26 + HORSE_END_PAD, g = Array.from({ length: H }, () => Array(W).fill('.')), put = (x, y, c) => { const q = y + HORSE_END_PAD; if (c !== '.' && x >= 0 && q >= 0 && x < W && q < H) g[q][x] = c; };
+  const beat = at => { const p = (f / 8 + 2 - at) % 1, down = p < G.ground, k = down ? p / G.ground : (p - G.ground) / (1 - G.ground), d = down ? 1 - 2 * k : -1 + 2 * k; return { down, near: front ? d : -d, lift: down ? 0 : Math.sin(Math.PI * k) }; };
+  const base = front ? G.nf : G.nh, far = front ? G.nh : G.nf;
+  if (front) for (const [x, at] of [[5, far + E.gap], [8, far]]) { const b = beat(at), y1 = 21 + Math.round(b.near * E.a * 0.6 - b.lift * E.lift * 0.6); for (let y = 15 - up; y <= y1; y++) put(x, y, y === y1 ? 'k' : 's'); }   // the far pair (from behind the tail hides them)
+  for (const [x0, at, s] of [[2, base, 1], [10, base + E.gap, -1]]) {
+    const b = beat(at), y1 = Math.min(24, 22 + Math.round(b.near * E.a - b.lift * E.lift)), fold = b.lift > 0.45, inn = gait === 'gallop' && (b.down || fold) ? s : 0;   // y1: the hoof's last row; under her when she gallops
+    for (let y = 15 - up; y <= y1; y++) { const x = x0 + (y > 18 ? inn : 0), hoof = y >= y1 - (fold ? 0 : 1), sh = fold && y > y1 - 3; put(x - 1, y, 'o'); put(x + 2, y, 'o'); put(x, y, hoof ? 'k' : sh ? 's' : 'w'); put(x + 1, y, hoof ? 'k' : sh || s < 0 ? 's' : 'w'); }   // lifted, what is under the knee is folded back in shade, one row of hoof
+    const xe = x0 + (y1 > 18 ? inn : 0); put(xe, y1 + 1, 'o'); put(xe + 1, y1 + 1, 'o');
+  }
+  for (let y = 0; y < 16; y++) for (let x = 0; x < W; x++) if (M[y][x] !== '.') put(x, y - up, M[y][x]);
+  if (!front) { const amp = gait === 'walk' ? 1 : 2, sw = Math.sin(f / 8 * 2 * Math.PI) * amp, end = gait === 'gallop' ? 20 : 21; for (let y = 16 - up; y <= end - up; y++) { const k = (y + up - 15) / 6, x = 6 + Math.round(sw * k); const tip = y === end - up; put(x - 1, y, tip ? '.' : 's'); put(x, y, tip ? 'o' : 'm'); put(x + 1, y, tip ? 'o' : 'm'); put(x + 2, y, tip ? '.' : 's'); } }   // the tail, swinging from its root
+  return g.map(q => q.join(''));
+}
 const horseSwish = m => m.map((row, y) => y >= 15 && y <= 21 ? '.' + row.slice(0, 4) + row.slice(5) : row);   // Build 691: the tail's lower half swung in a pixel
 export function horseSprite(look = 0, frame = 0, kind = 'mare') {
-  const foal = kind === 'foal', endOn = kind === 'back' || kind === 'front', map = foal ? FOAL_MAP[frame % 2] : kind === 'back' ? HORSE_BACK_MAP[frame % 2] : kind === 'front' ? HORSE_FRONT_MAP[frame % 2] : GAITS[kind] ? horseGait(kind, frame % 8) : frame === 4 ? horseSwish(HORSE_MAP[0]) : HORSE_MAP[frame % 4], [w, h] = HORSE_SIZE[foal ? 'foal' : endOn ? kind : 'mare'];
-  return sprite(`horse${kind}${look}:${frame}`, w, h, P => { if (foal) P.rect(2, 17, 15, 2, 'rgba(30,20,10,0.22)'); else if (endOn) P.rect(1, 24, 12, 2, 'rgba(30,20,10,0.22)'); else P.rect(3, 24, 28, 2, 'rgba(30,20,10,0.22)'); grid(P, map, { ...HORSE_PAL[look % HORSE_LOOKS], e: '#151012', n: '#6a4a40' }); });   // Build 503: redrawn, two tiles wide
+  const foal = kind === 'foal', [view, going] = kind.split('-'), endOn = view === 'back' || view === 'front', map = going ? horseEndGait(view, going, frame % 8) : foal ? FOAL_MAP[frame % 2] : kind === 'back' ? HORSE_BACK_MAP[frame % 2] : kind === 'front' ? HORSE_FRONT_MAP[frame % 2] : GAITS[kind] ? horseGait(kind, frame % 8) : frame === 4 ? horseSwish(HORSE_MAP[0]) : HORSE_MAP[frame % 4], [w, h0] = HORSE_SIZE[foal ? 'foal' : endOn ? view : 'mare'], h = h0 + (going ? HORSE_END_PAD : 0);
+  return sprite(`horse${kind}${look}:${frame}`, w, h, P => { if (foal) P.rect(2, 17, 15, 2, 'rgba(30,20,10,0.22)'); else if (endOn) P.rect(1, h - 2, 12, 2, 'rgba(30,20,10,0.22)'); else P.rect(3, 24, 28, 2, 'rgba(30,20,10,0.22)'); grid(P, map, { ...HORSE_PAL[look % HORSE_LOOKS], e: '#151012', n: '#6a4a40' }); });   // Build 503: redrawn, two tiles wide
 }
 // Build 490: the horse from above (32×14, facing right), for the race's top-down track: the long body, the neck and head
 // narrowing to the muzzle, ears, the mane down the centre, the tail streaming behind, four legs by the gait frame; the
