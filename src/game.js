@@ -2653,7 +2653,7 @@ export class Game {
     const u = CONFIG.scale, t = now - E.at, feet = py + PLAYER_H * u, gx = Math.round(p.x * T) - cx, gy = Math.round(p.y * T) - cy + 6;
     const shadow = w => footShadow(ctx, gx, feet, u, Math.round(w * 0.6));   // Build 594: the pool, narrower when up in the air
     if (E.id === 'sit') { shadow(22); ctx.drawImage(playerRest('sit', p.dir), px, py, T, PLAYER_H * u); return; }   // Build 312: poses of their own
-    if (E.id === 'lie') { footShadow(ctx, gx, gy, u, 24); { const L = p.dir === 'left'; ctx.drawImage(playerRest('lie', p.dir), gx - (L ? 18 : 13) * u, feet - 11 * u, 31 * u, 12 * u); }; return; }
+    if (E.id === 'lie') { footShadow(ctx, gx, gy, u, 22); ctx.drawImage(playerRest('lie', p.dir), gx - 11 * u, feet - 13 * u, PLAYER_H * u, 16 * u); return; }
     // Build 319: the goofy ones. at: the farmer drawn moved (dx, dy) and squashed (sq) from where they stand
     const at = (img, dx = 0, dy = 0, sq = 0) => ctx.drawImage(img, px + dx, py + dy + sq, T, PLAYER_H * u - sq), beat = ms => Math.floor(t / ms);
     if (E.id === 'dance') { const b = beat(240); shadow(18); at(playerSprite(b % 2 ? 'right' : 'left', b % 2 ? 1 : 3, b % 4 >= 2 ? 'carry' : 'idle'), 0, t % 240 < 120 ? -2 * u : 0); return; }

@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 824, lines: ['Lying down keeps your costume: the same hat, hair and jumper as standing.', 'A Christmas jumper shows its trim when you sit, too.', 'A night in the cell: you sleep on the bunk, not behind it.'] },
   { build: 823, lines: ['Statistics has a Daily tab: a graph of what you sold each day.', 'Point at a day to see how much came from the truck, the van and the rest.'] },
   { build: 822, lines: ['Cheese sells on the van and online again, not at the market stall.', 'A wheel left on your counter can be taken back.'] },
   { build: 821, lines: ['Statistics, Kitchen: a Cheese part: made, ageing, oldest, dearest and more.', 'Co-op: friends on the road to the market walk smoothly.'] },

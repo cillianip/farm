@@ -1889,8 +1889,8 @@ let LOOK = 0;
 export const setPlayerLook = i => { LOOK = normLook(i); };
 export const playerLook = () => LOOK;
 // Build 312: sitting and lying down, drawn as poses of their own (Build 310 squashed and turned the standing figure).
-// Sat with the knees hugged (16×22, the standing size, so it sits where you stand), or flat on the back, eyes shut, the
-// hat off on the grass (31×12, the head toward where you faced). The same looks as the standing farmer.
+// Sat with the knees hugged (16×22, the standing size, so it sits where you stand), or flat on the back, eyes shut
+// (Build 824: 22×16, the standing figure laid down, hat and all, the head toward where you faced). The same looks as the standing farmer.
 export const farmerRest = (look, kind, dir) => restSprite(lookPalette(look), `rest${lookKey(look)}`, kind, dir);
 export const playerRest = (kind, dir) => farmerRest(LOOK, kind, dir);
 // Build 783: hair as small maps (Cillian: softer looks, the hair not too thick), 16 wide, the first row at y + the number: l light, m the
@@ -1935,51 +1935,34 @@ function drawHead(px, rect, C, dir, y, shut = false, sway = 0) {
     if (st === 'spiky') { for (const x of [4, 6, 8, 10]) px(x, h + 2, H); px(5, h + 1, H); px(9, h + 1, H); } }
 }
 function restSprite(C, key, kind, dir) {
-  const lie = kind === 'lie', side = dir === 'left' || dir === 'right', flip = lie ? dir !== 'left' : dir === 'left', W = lie ? 31 : 16, H = lie ? 12 : PLAYER_H;
+  const lie = kind === 'lie', side = dir === 'left' || dir === 'right', flip = lie ? dir !== 'left' : dir === 'left', W = lie ? PLAYER_H : 16, H = lie ? 16 : PLAYER_H;
   return sprite(`${key}${kind}${lie ? flip : dir}`, W, H, P => {
     const X = x => flip ? W - 1 - x : x, px = (x, y, c) => P.px(X(x), y, c), rect = (x, y, w, h, c) => { for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) px(x + i, y + j, c); };
-    if (lie) {   // head at the left (flipped for the right); rows across the body are what the standing figure has left to right
-      const o = 6; rect(o + 9, 2, 6, 8, C.shirt); rect(o + 9, 9, 6, 1, C.shirtDark);   // shoulders to waist
-      rect(o + 11, 3, 4, 6, C.bib); px(o + 11, 3, C.strap); px(o + 11, 8, C.strap); rect(o + 14, 3, 1, 6, C.bibDark);
-      rect(o + 9, 1, 4, 1, C.shirt); px(o + 13, 1, C.skin); rect(o + 9, 10, 4, 1, C.shirtDark); px(o + 13, 10, C.skinDark);   // arms by the sides
-      rect(o + 15, 3, 5, 3, C.bib); rect(o + 15, 7, 5, 3, C.bibDark); rect(o + 15, 6, 1, 1, C.bibDark);   // two legs
-      rect(o + 20, 3, 2, 3, C.boots); rect(o + 20, 7, 2, 3, C.bootsDark); rect(o + 22, 3, 1, 2, C.bootsDark); rect(o + 22, 7, 1, 2, C.bootsDark);   // boots, toes up
-      rect(o + 3, 3, 6, 6, C.skin); rect(o + 3, 3, 1, 6, C.hair); rect(o + 4, 3, 1, 1, C.hair); rect(o + 4, 8, 1, 1, C.hair); rect(o + 2, 4, 1, 4, C.hair);   // the head, hair toward the top
-      if (HAIR[C.hairStyle]) {   // Build 783: long hair loose on the grass round the head; a tail or a braid down one side
-        const k = C.hairStyle, { l, m, d } = hairTones(C.hair), tail = k === 'pony' || k === 'braid', far = k === 'long' || k === 'waves' ? 7 : 4;
-        rect(o + 2, 3, 1, 6, m); px(o + 2, 4, l); px(o + 2, 8, d); if (k === 'bun') { rect(o, 4, 2, 3, m); px(o, 4, l); px(o + 1, 6, d); }
-        else if (tail) { rect(o + 2, 9, 7, 1, m); rect(o + 3, 10, 5, 1, d); px(o + 4, 9, l); px(o + 6, 9, k === 'braid' ? d : l); px(o + 8, 9, C.shirt); px(o + 9, 9, m); }
-        else { rect(o + 3, 2, far, 1, m); rect(o + 3, 9, far, 1, d); rect(o + 1, 4, 1, 4, m); px(o + 1, 5, l); px(o + 1, 7, d); px(o + 4, 2, l); if (k === 'waves' || k === 'curls') { px(o + 4, 1, m); px(o + 6, 1, d); px(o + 5, 10, d); px(o + 3, 10, m); } }
-      }
-      px(o + 6, 4, C.eye); px(o + 6, 7, C.eye); px(o + 8, 5, C.skinDark); px(o + 8, 6, C.skinDark);   // eyes shut, the face up to the sky
-      if (C.hatStyle === 'santa') { rect(2, 5, 5, 3, C.hat); rect(2, 8, 5, 1, C.band); px(7, 6, C.hat); px(8, 7, C.band); }   // Build 628: the Santa hat off, on the grass
-      else if (C.hat) { rect(1, 7, 7, 1, C.hat); rect(1, 8, 7, 1, C.hatDark); rect(2, 4, 5, 3, C.hat); rect(2, 6, 5, 1, C.band); px(3, 4, '#ecc57a'); }   // the hat off, on the grass by the head
-      else { rect(o + 2, 3, 1, 6, C.hair); }
-      return;
-    }
+    if (lie) { figureDraw(C, 'down', 0, 'doze')({ px: (x, y, c) => P.px(X(y), x, c) }); return; }   // Build 824 (Cillian: the costume changed when you lay down): the standing farmer itself, eyes shut, laid on its back with the head at the left (flipped for the right)
     const dy = 5, head = () => drawHead(px, rect, C, dir, 4 + dy + 2);   // the standing head, five rows lower
     if (side) {   // facing right (flipped for the left): back upright, knees up, an arm round them
-      rect(4, 17, 5, 4, C.shirt); rect(4, 17, 1, 4, C.shirtDark);
+      rect(4, 17, 5, 4, C.shirt); rect(4, 17, 1, 4, C.shirtDark); if (C.knit) { px(5, 17, C.knit); px(7, 17, C.knit); }   // 824: the jumper's band, sitting too
       rect(4, 20, 5, 2, C.bibDark); rect(8, 19, 2, 2, C.bib); rect(9, 18, 2, 1, C.bib); rect(10, 16, 2, 2, C.bib);   // seat, thigh up to the knee
       rect(11, 18, 2, 2, C.bibDark); rect(11, 20, 3, 2, C.boots); rect(11, 21, 3, 1, C.bootsDark);   // shin and boot
       rect(8, 17, 2, 1, C.shirtDark); rect(10, 17, 2, 1, C.skin);   // the arm resting on the knee
       head(); return;
     }
     if (dir === 'up') {   // from behind: the back, the seat, the boots out to the sides
-      rect(4, 17, 8, 3, C.shirt); rect(11, 17, 1, 3, C.shirtDark); rect(5, 20, 6, 2, C.bib); rect(5, 21, 6, 1, C.bibDark);
+      rect(4, 17, 8, 3, C.shirt); rect(11, 17, 1, 3, C.shirtDark); if (C.knit) for (const x of [4, 6, 8, 10]) px(x, 17, C.knit); rect(5, 20, 6, 2, C.bib); rect(5, 21, 6, 1, C.bibDark);
       rect(3, 17, 1, 2, C.shirt); rect(12, 17, 1, 2, C.shirtDark); rect(2, 20, 3, 2, C.boots); rect(11, 20, 3, 2, C.boots); rect(2, 21, 3, 1, C.bootsDark); rect(11, 21, 3, 1, C.bootsDark);
       head(); return;
     }
     // from the front: knees up under the chin, hands clasped round them, the boots below
-    rect(4, 17, 8, 3, C.shirt); rect(11, 17, 1, 3, C.shirtDark);
+    rect(4, 17, 8, 3, C.shirt); rect(11, 17, 1, 3, C.shirtDark); if (C.knit) { px(7, 17, C.knit); px(8, 19, C.knit); }
     rect(4, 17, 3, 3, C.bib); rect(9, 17, 3, 3, C.bib); rect(6, 19, 1, 1, C.bibDark); rect(9, 19, 1, 1, C.bibDark); px(4, 17, C.strap); px(11, 17, C.strap);   // knees
     rect(3, 17, 1, 2, C.shirt); rect(12, 17, 1, 2, C.shirtDark); rect(6, 18, 4, 1, C.skin); px(6, 18, C.skinDark); px(9, 18, C.skinDark);   // arms, hands clasped
     rect(4, 20, 3, 2, C.boots); rect(9, 20, 3, 2, C.boots); rect(4, 21, 3, 1, C.bootsDark); rect(9, 21, 3, 1, C.bootsDark);
     head();
   }, 'rgba(40,25,15,0.95)');
 }
-export function figureSprite(C, key, dir, frame, pose = 'idle') {
-  return sprite(`${key}${dir}${frame}${pose}`, 16, PLAYER_H, P => {
+export const figureSprite = (C, key, dir, frame, pose = 'idle') => sprite(`${key}${dir}${frame}${pose}`, 16, PLAYER_H, figureDraw(C, dir, frame, pose), 'rgba(40,25,15,0.95)');
+function figureDraw(C, dir, frame, pose) {
+  return P => {
     const step = frame === 1 ? 1 : frame === 3 ? -1 : 0;      // which leg is forward
     const bob = frame % 2 ? -1 : 0;
     const side = dir === 'left' || dir === 'right';
@@ -2065,7 +2048,7 @@ export function figureSprite(C, key, dir, frame, pose = 'idle') {
     else drawHead(px, rect, C, dir, 4 + bob + (pose === 'bow1' || pose === 'facepalm' || pose === 'hoe1' ? 1 : 0), pose === 'doze' || pose === 'bow1' || pose === 'facepalm', step);   // head (rows 4–9), hair and hat; the hoe's stroke and the pour lean it a pixel (Build 572)
     if (pose === 'facepalm') { rect(7, 7 + bob, 4, 2, C.skin); px(11, 9 + bob, C.skin); px(12, 9 + bob, C.skin); }   // Build 508: the hand over the face
     if (pose === 'salute') { rect(9, 6 + bob, 3, 1, C.skin); rect(12, 6 + bob, 1, 2, C.skin); }   // Build 508: the hand at the brow, under the hat's brim
-  }, 'rgba(40,25,15,0.95)');
+  };
 }
 
 // ---------- icons ----------
