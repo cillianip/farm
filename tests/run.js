@@ -8031,6 +8031,11 @@ await test('Build 813: info cards in the bigger reading font, and one too tall f
   const fs = await import('node:fs'), rd = f => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8'), css = rd('style.css'), ui = rd('src/ui.js');
   assert.match(css, /#hover-card \{ font-family: "VT323", monospace; font-size: 20px/); assert.ok(css.includes('#hover-card.two { width: 780px')); assert.equal(ui.split('this.fitCard(card, gh)').length - 1, 4, 'every place that sets a card down fits it first');
 });
+await test('Build 814: the stove in the bigger font, its tips behind the ?, and egg in a soup read as good', async () => {
+  const fs = await import('node:fs'), rd = f => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8'), ui = rd('src/ui.js'), st = ui.slice(ui.indexOf('  openStove(x, y) {'), ui.indexOf('  openSugarWorks(x, y) {'));
+  assert.match(rd('style.css'), /\[data-key="stove"\] #panel-body \{ font-family: "VT323", monospace; font-size: 20px/); assert.ok(st.includes('this.help(soup ?') && st.includes('Low cooks slowly and a little better') && st.includes('A slice for two tubs'.toLowerCase()), 'nothing said before is lost');
+  assert.ok(st.includes("w.endsWith('ribbons')")); assert.ok(S.bitWord({ egg: 1, soft: 1 }).endsWith('ribbons'));
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

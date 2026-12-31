@@ -1353,3 +1353,17 @@ html, body { overscroll-behavior: none; touch-action: manipulation; -webkit-text
 #hover-card .pc-fresh, #hover-card .pc-hint, #hover-card .pc-help, #hover-card .pc-help-head { font-size: 18px; line-height: 1.05; }
 #hover-card .pc-info { font-size: 8px; } #hover-card .pc-part-head { font-size: 20px; line-height: 1.05; } #hover-card .kt-g { font-size: 16px; line-height: 1; letter-spacing: 0; }
 #hover-card.two { width: 780px; max-width: calc(100vw - 32px); column-count: 2; column-gap: 24px; } #hover-card.two .pc-title { column-span: all; } #hover-card.two > * { break-inside: avoid; }
+/* Build 814: the stove in the reading font: wider, taller, its headings closer */
+#panel-box[data-key="stove"] { width: 880px; max-height: 88vh; }
+[data-key="stove"] #panel-body { font-family: "VT323", monospace; font-size: 20px; line-height: 1.05; padding-top: 10px; }
+[data-key="stove"] .pc-sec { font-size: 18px; line-height: 1; letter-spacing: 0; margin: 8px 0 4px; }
+[data-key="stove"] .kt-left > .pc-sec:first-child, [data-key="stove"] .kt-right .pc-sec { margin-top: 0; }
+[data-key="stove"] :is(.kt-sugar, .kt-state, .kt-note, .kt-score, .kt-m, .kt-bit, .kt-brow, .pc-note, .ui-help) { font-size: 20px; line-height: 1.05; }
+[data-key="stove"] :is(.kt-m em, .kt-bit em, .chip) { font-size: 18px; line-height: 1; }
+[data-key="stove"] .kt-m { grid-template-columns: 62px 1fr 40px; } [data-key="stove"] .kt-bit { grid-template-columns: 210px 1fr 110px; } [data-key="stove"] .kt-meters { gap: 2px; margin-bottom: 6px; }
+[data-key="stove"] .kt-ban { font-family: "Press Start 2P", monospace; margin-bottom: 8px; } [data-key="stove"] .kt-ban > span:last-child { font: 20px/1 "VT323", monospace; }
+[data-key="stove"] .kt-set { margin-bottom: 20px; } [data-key="stove"] .kt-set span { font-size: 16px; line-height: 1; top: 14px; }
+[data-key="stove"] .kt-ladder span { font-size: 18px; padding: 2px 0; } [data-key="stove"] .kt-g { font-size: 16px; letter-spacing: 0; line-height: 1; }
+[data-key="stove"] .kt-heat { margin-bottom: 2px; } .kt-lbl { flex: none; width: 70px; font-weight: normal; }
+[data-key="stove"] .pslot { font-family: "Press Start 2P", monospace; } [data-key="stove"] summary { font-size: 20px; } [data-key="stove"] .kt-ban .kt-g { font: 18px/1 "VT323", monospace; }
+[data-key="stove"] .kt-acts { flex-flow: row wrap; gap: 8px; } [data-key="stove"] .kt-bit { grid-template-columns: 200px 1fr 136px; }

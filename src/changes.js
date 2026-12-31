@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 814, lines: ['The stove has bigger words and needs less scrolling. The tips are behind its ?.', 'Eggs in a soup no longer show red, as if they were wrong.'] },
   { build: 813, lines: ['Info cards are far easier to read: the words are twice as tall.', 'A card too tall for the screen opens in two columns.'] },
   { build: 812, lines: ['Crops from old saves no longer say "undefined" on their card.', 'Words that were cut off in the filter, the finds and Root war now fit.'] },
   { build: 811, lines: ['Eggs go in soup: stir a few in, by hand or by belt, for an egg drop soup.', 'Co-op words: it works on any connection now, not only the same Wi-Fi.'] },
