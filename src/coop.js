@@ -60,7 +60,7 @@ const CZ_MOVES = new Set(['spinWheel', 'wheelLog', 'basketStart', 'basketDraw', 
 export const COOP_BACKUP_KEY = 'farm-coop-backup';
 const NO_LINK = 'Could not reach the other device. Check you are both on the same Wi-Fi, and turn off any VPN on both. Then the host makes a new code and you swap again.';
 // Build 659: online, the code reached the friend but the link never opened: the networks between would not let it through
-const NO_LINK_NET = 'The link did not open: the two networks would not let the game through to each other. Mobile data and public Wi-Fi (a hotel, a café) often will not; a home Wi-Fi at each end does. Turn off any VPN, then try again with a new code.';
+const NO_LINK_NET = 'The link did not open. You do not need the same Wi-Fi, but you both need internet: check that, turn off any VPN, both refresh the page, then try again with a new code.';
 const FARM_EVERY = 2000, ME_EVERY = 66, QUICK_EVERY = 100, BACKUP_EVERY = 30000, FULL_EVERY = 30000;   // Build 746: the whole farm at least this often, the changes between
 // where each player stands when they come in, beside the host by the house door
 export const SPOTS = [[0, 0], [1, 0.1], [-1, 0.1], [0, 1], [2, 0.2], [-2, 0.2]];   /* Build 745: six */

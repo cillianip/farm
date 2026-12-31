@@ -8009,6 +8009,18 @@ await test('Build 810: races by the clock: each at its hour whoever is there; a 
   { const { s, rode, at } = play(), M = RA.meeting(s); Object.assign(s.market, { at: true, room: 'course' }); at(11.05); assert.deepEqual(rode[0], [M[0].id, null, null, false, RC.offLead], 'someone there: it is run live'); }
   function r2(v) { return Math.round(v * 100) / 100; }
 });
+await test('Build 811: eggs in soup: stirred in, silky in the right share, too many is too many; not in jam or a pie; off a belt into the soup kettle; the fridge does not claim eggs', async () => {
+  const F = await import('../src/factory.js'), fs = await import('node:fs'), s = newFarm(5), id = n => Object.values(s.species).find(q => q.name === 'Wild ' + n || q.name === n)?.id, grain = Object.values(s.species).find(q => q.genome.family === 'grain').id, root = Object.values(s.species).find(q => q.genome.family === 'root').id;
+  const soup = eggs => S.judgeSoup(s, { dish: 'soup', pot: [{ species: root, q: 0, qty: 12, cut: 1, soft: 1 }, { species: grain, q: 0, qty: 6, cut: 1, soft: 1 }, ...(eggs ? [{ species: grain, q: 0, qty: eggs, egg: 1, soft: 1 }] : [])], water: 14, salt: 2, done: 0, allMins: 60, slowMins: 0 });
+  const A = soup(0), B = soup(3), D = soup(16); assert.ok(B.pairs.some(p => p.k === 'silky') && /Egg Drop Soup$/.test(B.name), B.name); assert.ok(!/Egg/.test(A.name)); assert.ok(D.pairs.some(p => p.k === 'eggy') && D.balance < B.balance, 'more egg than soup'); for (const J of [A, B, D]) assert.ok(Number.isFinite(J.each) && J.each > 0);
+  const x = 20, y = 20, t = s.world.tiles[y * s.world.w + x]; Object.assign(t, { t: 'grass', obj: { kind: 'stove', heat: 0, pot: [] }, crop: null, tilled: false }); s.player.x = x + 0.5; s.player.y = y + 1.5; s.inventory.slots[0] = { kind: 'egg', species: grain, q: 0, qty: 2 };
+  const r = S.addToPot(s, x, y, 0, Infinity); assert.ok(r.ok, r.msg); assert.ok(t.obj.pot[0].egg && t.obj.pot[0].qty === 2 && !s.inventory.slots[0]); assert.match(S.setHeat(s, x, y, 1).msg, /soup, not jam/); assert.ok(S.takeFromPot(s, x, y, 0).ok); assert.equal(s.inventory.slots.find(i => i?.kind === 'egg').qty, 2, 'out again an egg');
+  assert.deepEqual(S.partsOf([{ species: grain, qty: 2, egg: 1 }, { species: grain, qty: 1 }]).map(p => p[3]), ['egg', undefined], 'written down as an egg');
+  const o = { kind: 'stockpot', pot: [] }, load = [{ product: 'egg', species: grain, q: 0, qty: 2 }]; assert.ok(F.stockpotTake(s, o, load) > 0, 'off a belt'); assert.ok(o.pot.some(p => p.egg)); const k = { kind: 'kettle', pot: [] }; assert.equal(F.kettleTake(s, k, [{ product: 'egg', species: grain, q: 0, qty: 2 }]), 0, 'never in jam');
+  const mix = { crops: [[root, 20, 1], [grain, 4, 0, 'egg']] }; assert.deepEqual(F.recipeWants({ kind: 'stockpot' }, { mix }).map(p => [p[0], p[1], p[3]]), [[root, 20, undefined], [grain, 4, 'egg']], 'a saved recipe asks for eggs, not their grain');
+  const bt = s.world.tiles[(y - 1) * s.world.w + x]; Object.assign(bt, { obj: null, crop: null, belt: true, bdir: 2, load: [{ product: 'egg', species: grain, q: 0, qty: 1 }] }); assert.equal(F.beltCrop(s, x, y, 0, true), 'egg', 'and knows the belt they come on'); assert.equal(F.beltCrop(s, x, y, 0), null, 'an egg is no crop to a jam kettle');
+  const rd = f => fs.readFileSync(new URL('../src/' + f, import.meta.url), 'utf8'); assert.ok(!rd('catalog.js').includes('Keeps eggs')); assert.ok(!rd('ui.js').includes("'Co-op, same Wi-Fi'"));
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
