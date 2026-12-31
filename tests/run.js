@@ -8033,8 +8033,14 @@ await test('Build 813: info cards in the bigger reading font, and one too tall f
 });
 await test('Build 814: the stove in the bigger font, its tips behind the ?, and egg in a soup read as good', async () => {
   const fs = await import('node:fs'), rd = f => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8'), ui = rd('src/ui.js'), st = ui.slice(ui.indexOf('  openStove(x, y) {'), ui.indexOf('  openSugarWorks(x, y) {'));
-  assert.match(rd('style.css'), /\[data-key="stove"\] #panel-body \{ font-family: "VT323", monospace; font-size: 20px/); assert.ok(st.includes('this.help(soup ?') && st.includes('Low cooks slowly and a little better') && st.includes('A slice for two tubs'.toLowerCase()), 'nothing said before is lost');
+  assert.match(rd('style.css'), /\.big #panel-body \{ font-family: "VT323", monospace; font-size: 20px/); assert.ok(st.includes('this.help(soup ?') && st.includes('Low cooks slowly and a little better') && st.includes('A slice for two tubs'.toLowerCase()), 'nothing said before is lost');
   assert.ok(st.includes("w.endsWith('ribbons')")); assert.ok(S.bitWord({ egg: 1, soft: 1 }).endsWith('ribbons'));
+});
+await test('Build 815: every kitchen panel wears the bigger font, on a co-op guest too, and the tall ones stand in two columns', async () => {
+  const fs = await import('node:fs'), rd = f => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8'), ui = rd('src/ui.js'), css = rd('style.css'), part = (a, b) => ui.slice(ui.indexOf(a), ui.indexOf(b, ui.indexOf(a)));
+  const keys = [...ui.match(/const BIG_TEXT = new Set\(\[(.*?)\]\)/)[1].matchAll(/'(\w+)'/g)].map(m => m[1]); for (const k of ['stove', 'bowl', 'oven', 'cutboard', 'mill', 'churn', 'crock', 'cold', 'cheesevat']) { assert.ok(keys.includes(k), k); assert.ok(ui.includes(`    }, '${k}');`), k + ' is a panel'); }
+  assert.ok(part('  show(title, builder', '  help(text').includes('this.boxKey(key)')); assert.ok(part('  showRemote(m) {', 'const body').includes('this.boxKey(m.key)')); assert.ok(!/#panel-box\[data-key="(stove|bowl|cutboard|cold)"\] \{ width/.test(css), 'no old width left to win over the new');
+  for (const [a, b] of [['  openMill(x, y) {', "'mill');"], ['  openChurn(x, y) {', "'churn');"]]) assert.ok(part(a, b).includes("'kt-parts even'")); assert.ok(part('  pieBoard(body', '  // Build 248').includes("'kt-row pie'")); assert.ok(part('  openBowl(x, y) {', "'bowl');").includes('this.recipeBook(left,'));
 });
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);

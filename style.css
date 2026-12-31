@@ -738,7 +738,7 @@ canvas.lp.glow { box-shadow: 0 0 0 2px #ffe27a, 0 0 10px #ffe27a; }
 #panel-box[data-key="dryer"] { width: 720px; max-width: 96vw; } #panel-box[data-key="dryer"] .station-row > div:first-child { flex: 1; min-width: 0; } #panel-box[data-key="dryer"] .station-row > .details { flex: 0 0 240px; }
 .facts { display: flex; flex-direction: column; gap: 7px; margin: 6px 0 8px; } .facts > div { display: flex; flex-direction: column; gap: 2px; } .facts i { font-style: normal; font-size: 7px; letter-spacing: 1px; text-transform: uppercase; color: #8a6a3a; } .facts b { font-weight: normal; font-size: 9px; color: #3b2314; } .facts small { font-size: 7px; color: #6b5b4a; }
 /* Build 242: the kitchen */
-#panel-box[data-key="stove"] { width: 760px; max-width: 96vw; } #panel-box[data-key="bowl"] { width: 820px; max-width: 96vw; } #panel-box[data-key="oven"], #panel-box[data-key="crock"], #panel-box[data-key="mill"] { width: 620px; max-width: 96vw; }
+
 .kt-ban { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: #3b2314; color: #f5e6c3; padding: 8px 12px; margin-bottom: 10px; font-size: 10px; border: 2px solid #1f120a; }
 .kt-ban > span:last-child { margin-left: auto; font-size: 8px; color: #e8d4a8; } .kt-ban b { font-weight: normal; }
 .kt-row { display: flex; gap: 16px; align-items: flex-start; } .kt-left { flex: 1; min-width: 0; } .kt-right { flex: 0 0 300px; background: #efdcb0; border: 2px solid #c9a86c; padding: 8px 10px; }
@@ -790,7 +790,6 @@ canvas.lp.glow { box-shadow: 0 0 0 2px #ffe27a, 0 0 10px #ffe27a; }
 #panel-box[data-key="bowl"] .kt-m { grid-template-columns: 68px 1fr 46px; } .kt-parts { display: grid; grid-template-columns: 3fr 2fr; gap: 12px; }
 
 /* Build 251: the cutting board */
-#panel-box[data-key="cutboard"] { width: 800px; max-width: 96vw; }
 .fault-cv { display: block; width: 100%; aspect-ratio: 200 / 116; image-rendering: pixelated; border: 3px solid #3b2314; box-sizing: border-box; touch-action: none; cursor: grab; } .fault-say { font-size: 11px; line-height: 1.5; margin-top: 8px; min-height: 3em; } .fault-say b { color: #9a3324; font-weight: 400; }
 #panel-box[data-key="fault"] { width: 640px; }
 .kt-cut { display: block; width: 100%; aspect-ratio: 176 / 84; image-rendering: pixelated; border: 3px solid #3b2314; cursor: none; margin-bottom: 8px; }
@@ -800,7 +799,6 @@ canvas.lp.glow { box-shadow: 0 0 0 2px #ffe27a, 0 0 10px #ffe27a; }
 /* Build 252: shelf life, the fridge and the freezer */
 .pslot .fresh { position: absolute; left: 3px; top: 3px; width: 6px; height: 6px; background: #6fae3e; border: 2px solid #2a1a10; } .pslot .fresh.old { background: #e9a93a; } .pslot .fresh.bad { background: #c8503a; } .pslot .fresh.ice { background: #8fd0f5; }   /* Build 326: a dot, not a bar */
 .pc-fresh { font-size: 8px; margin: 3px 0; padding: 2px 5px; background: #e3efd2; color: #3f7a1f; } .pc-fresh.old { background: #f7e6c0; color: #8a5a14; } .pc-fresh.bad { background: #f6dcd2; color: #a0462f; } .pc-fresh.ice { background: #d8ecf7; color: #2f6a96; }
-#panel-box[data-key="cold"] { width: 640px; max-width: 96vw; }
 .kt-shelves { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px 6px; justify-items: center; padding: 12px 10px; background: linear-gradient(#e9f3f5, #cfe2e8); border: 3px solid #a39268; margin-bottom: 8px; } .kt-shelves.freezer { background: linear-gradient(#dcecf7, #aecbe0); border-color: #4d6a80; }
 .kt-shelves .pslot { background: #f6fbfc; box-shadow: 0 5px 0 -1px #9fb8c2; border-color: #8aa6b2; }
 .kt-dough { display: grid; grid-template-columns: 150px 1fr 210px; gap: 8px; align-items: center; font-size: 8px; margin: 4px 0; } .kt-dough > b { font-weight: normal; } .kt-dough .kt-done { margin: 0; }
@@ -1353,17 +1351,24 @@ html, body { overscroll-behavior: none; touch-action: manipulation; -webkit-text
 #hover-card .pc-fresh, #hover-card .pc-hint, #hover-card .pc-help, #hover-card .pc-help-head { font-size: 18px; line-height: 1.05; }
 #hover-card .pc-info { font-size: 8px; } #hover-card .pc-part-head { font-size: 20px; line-height: 1.05; } #hover-card .kt-g { font-size: 16px; line-height: 1; letter-spacing: 0; }
 #hover-card.two { width: 780px; max-width: calc(100vw - 32px); column-count: 2; column-gap: 24px; } #hover-card.two .pc-title { column-span: all; } #hover-card.two > * { break-inside: avoid; }
-/* Build 814: the stove in the reading font: wider, taller, its headings closer */
-#panel-box[data-key="stove"] { width: 880px; max-height: 88vh; }
-[data-key="stove"] #panel-body { font-family: "VT323", monospace; font-size: 20px; line-height: 1.05; padding-top: 10px; }
-[data-key="stove"] .pc-sec { font-size: 18px; line-height: 1; letter-spacing: 0; margin: 8px 0 4px; }
-[data-key="stove"] .kt-left > .pc-sec:first-child, [data-key="stove"] .kt-right .pc-sec { margin-top: 0; }
-[data-key="stove"] :is(.kt-sugar, .kt-state, .kt-note, .kt-score, .kt-m, .kt-bit, .kt-brow, .pc-note, .ui-help) { font-size: 20px; line-height: 1.05; }
-[data-key="stove"] :is(.kt-m em, .kt-bit em, .chip) { font-size: 18px; line-height: 1; }
-[data-key="stove"] .kt-m { grid-template-columns: 62px 1fr 40px; } [data-key="stove"] .kt-bit { grid-template-columns: 210px 1fr 110px; } [data-key="stove"] .kt-meters { gap: 2px; margin-bottom: 6px; }
-[data-key="stove"] .kt-ban { font-family: "Press Start 2P", monospace; margin-bottom: 8px; } [data-key="stove"] .kt-ban > span:last-child { font: 20px/1 "VT323", monospace; }
-[data-key="stove"] .kt-set { margin-bottom: 20px; } [data-key="stove"] .kt-set span { font-size: 16px; line-height: 1; top: 14px; }
-[data-key="stove"] .kt-ladder span { font-size: 18px; padding: 2px 0; } [data-key="stove"] .kt-g { font-size: 16px; letter-spacing: 0; line-height: 1; }
-[data-key="stove"] .kt-heat { margin-bottom: 2px; } .kt-lbl { flex: none; width: 70px; font-weight: normal; }
-[data-key="stove"] .pslot { font-family: "Press Start 2P", monospace; } [data-key="stove"] summary { font-size: 20px; } [data-key="stove"] .kt-ban .kt-g { font: 18px/1 "VT323", monospace; }
-[data-key="stove"] .kt-acts { flex-flow: row wrap; gap: 8px; } [data-key="stove"] .kt-bit { grid-template-columns: 200px 1fr 136px; }
+/* Builds 814-815: the kitchen's panels in the reading font (.big, set by boxKey in ui.js): wider, taller, headings closer */
+#panel-box.big { width: 880px; max-width: 96vw; max-height: 88vh; }
+.big #panel-body { font-family: "VT323", monospace; font-size: 20px; line-height: 1.05; padding-top: 10px; }
+.big .pc-sec { font-size: 18px; line-height: 1; letter-spacing: 0; margin: 8px 0 4px; }
+.big .kt-left > .pc-sec:first-child, .big .kt-right .pc-sec { margin-top: 0; }
+.big :is(.kt-sugar, .kt-state, .kt-note, .kt-score, .kt-m, .kt-bit, .kt-brow, .pc-note, .ui-help) { font-size: 20px; line-height: 1.05; }
+.big :is(.kt-m em, .kt-bit em, .chip) { font-size: 18px; line-height: 1; }
+.big .kt-m { grid-template-columns: 62px 1fr 40px; } .big .kt-bit { grid-template-columns: 210px 1fr 110px; } .big .kt-meters { gap: 2px; margin-bottom: 6px; }
+.big .kt-ban { font-family: "Press Start 2P", monospace; margin-bottom: 8px; } .big .kt-ban > span:last-child { font: 20px/1 "VT323", monospace; }
+.big .kt-set { margin-bottom: 20px; } .big .kt-set span { font-size: 16px; line-height: 1; top: 14px; }
+.big .kt-ladder span { font-size: 18px; padding: 2px 0; } .big .kt-g { font-size: 16px; letter-spacing: 0; line-height: 1; }
+.big .kt-heat { margin-bottom: 2px; } .kt-lbl { flex: none; width: 70px; font-weight: normal; }
+.big .pslot { font-family: "Press Start 2P", monospace; } .big summary { font-size: 20px; } .big .kt-ban .kt-g { font: 18px/1 "VT323", monospace; }
+.big .kt-acts { flex-flow: row wrap; gap: 8px; } .big .kt-bit { grid-template-columns: 200px 1fr 136px; }
+.big :is(.muted, .pc-row, .ui-empty, .kt-step, .kt-pinch, .kt-dough, .kt-card, .coop-row, .cat-price) { font-size: 20px; line-height: 1.05; } .big .ui-stat span { font-size: 18px; line-height: 1; letter-spacing: 0; } .big .ui-stat b { font: 12px/1.5 "Press Start 2P", monospace; }
+.big .ui-empty { padding: 8px; } .big .pslot .hint { font: 16px/1 VT323, monospace; } .big .kt-top { margin-bottom: 4px; } .big .kt-top .grow { line-height: 1.05; } .big .pslots { margin: 4px 0; }
+.big .kt-pinch { grid-template-columns: 56px 30px 30px 30px 1fr; margin: 3px 0; } .big .kt-pinch b { font-size: 22px; } .big .kt-dough { grid-template-columns: 190px 1fr 250px; }
+.big .kt-parts.even { grid-template-columns: 1fr 1fr; gap: 20px; } .big .kt-parts .pc-sec { margin-top: 0; } .big .kt-step { padding: 4px 8px; line-height: 1; } .big .kt-steps { gap: 3px; }
+.big .kt-card { max-width: none; padding: 8px 12px; } .big .pie-wet i { font: 16px/1 VT323, monospace; }
+#panel-box.big[data-key="bowl"] .kt-m { grid-template-columns: 68px 1fr 56px; } #panel-box.big[data-key="cheesevat"] .kt-cut, #panel-box.big[data-key="cutboard"] .kt-cut { width: 100%; }
+#panel-box.big:is([data-key="oven"], [data-key="crock"], [data-key="mill"], [data-key="churn"], [data-key="cold"], [data-key="cheesevat"]) { width: 760px; }
