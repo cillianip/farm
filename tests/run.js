@@ -7305,7 +7305,7 @@ await test('Build 535: the race call reads the running', async () => {
 });
 await test('Build 534: the view is told which horses carry your bets', async () => {
   const fs = await import('node:fs'), g = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8'), r = fs.readFileSync(new URL('../src/render/race.js', import.meta.url), 'utf8');
-  assert.ok(g.includes('bets: this.betRefs(SV)') && g.includes('bets: this.betRefs(Rc.R)'), 'both views get the bets'); assert.ok(r.includes("opts.bets?.includes(h.ref)"), 'the view marks them');
+  assert.ok(g.includes('bets: this.betRefs(SV)') && g.includes('bets: this.betRefs(Rc.R)'), 'both views get the bets'); assert.ok(r.includes("opts.bets?.includes(h.ref || h.own)"), 'the view marks them');
 });
 await test('Build 533: up from a seat, back where you went in from', async () => {
   const CRm = await import('../src/course.js'), s = arm(newFarm(5)), M = await import('../src/market.js'); M.ensureMarket(s); s.market.at = true; s.market.room = 'square'; CRm.goConcourse(s); CRm.toTerrace(s);
@@ -8112,6 +8112,17 @@ await test('Build 827: up and down she strides in eight pictures: a hoof always 
     for (const m of F) { assert.equal(m.length, 26 + pad); assert.ok(m.every(r => r.length === 14 && /^[.owsmken]+$/.test(r))); }
     const head = F.map((m, f) => m.slice(pad - horseBob(g, f), pad - horseBob(g, f) + 14).join()); assert.equal(new Set(head).size, 1, `${v} ${g}: her head and body never change, only rise`);
     const low = (m, a, b) => m.reduce((q, r, y) => /k/.test(r.slice(a, b)) && y > 17 ? y : q, 0), L = F.map(m => low(m, 1, 5)), R = F.map(m => low(m, 9, 13)); assert.ok(Math.max(...L) >= 22 + pad && Math.max(...R) >= 22 + pad, 'both come down'); assert.ok(L.some((q, i) => q > R[i]) && L.some((q, i) => q < R[i]), `${v} ${g}: they take turns`); }
+});
+await test('Build 828: a horse of yours entered is on the tote: paid if she wins, the stake back if she never runs, the others priced as before; favourites are not free money; each race leg on its own beat', async () => {
+  const RA = await import('../src/races.js'), M = await import('../src/market.js'), RC = CONFIG.races, s = newFarm(828); s.minutes = 600; while (!RA.meetingOn(s)) s.minutes += 1440; M.ensureMarket(s); s.market.at = true; s.market.room = 'square'; s.money = 50000;
+  const h = { look: 0, born: 0, cls: 'town', name: 'Biscuit', tag: 'hb', genes: { speed: 1, stamina: 1, temper: 0 }, fed: { species: Object.keys(s.species)[0], q: 2 } }; s.market.parked = [{ h, x: 10, y: 10 }]; const C = RA.meeting(s)[0], before = C.field.map(f => f.odds).join(); assert.equal(C.yours, null); assert.ok(!RA.placeBet(s, 0, -1, 0).ok, 'not before she is entered');
+  assert.ok(RA.enterHorse(s, C.id, 'hb').ok); const r = RA.meeting(s)[0]; assert.equal(r.yours.name, 'Biscuit'); assert.equal(r.field.map(f => f.odds).join(), before, 'the others keep their prices'); assert.ok(r.yours.oddsNum <= Math.min(...r.field.map(f => f.oddsNum)), 'the best horse, the shortest price');
+  const m0 = s.money, b = RA.placeBet(s, 0, -1, 2); assert.ok(b.ok, b.msg); assert.match(b.msg, /Biscuit/); assert.equal(s.money, m0 - RC.stakes[2]);
+  const t = structuredClone(s), run = RA.startRace(s, C.id, 'hb', null, true, 0); let n = 0; while (!run.race.done && n++ < 20000) { const me = run.race.horses[run.race.you]; RA.stepRace(run.race, run.race.len - me.x < 220, 0.05); } const m1 = s.money, res = RA.settleRace(s, run.race), first = run.race.order[0].you; assert.equal(res.betPay, first ? Math.round(RC.stakes[2] * (r.yours.oddsNum + 1) * 100) / 100 : 0); assert.equal(res.betBack, 0); assert.ok(first, 'a perfect horse wins a town race'); assert.ok(s.money > m1);
+  const m2 = t.money, away = RA.runAway(t, RA.meeting(t)[0]); assert.equal(away.res.betBack, RC.stakes[2]); assert.equal(t.money, Math.round((m2 + C.fee + RC.stakes[2]) * 100) / 100, 'the entry and the stake back'); assert.ok(away.lines.some(l => /came back/.test(l)) && !away.lines.some(l => /went down/.test(l)), away.lines.join());
+  assert.equal(RA.oddsText(0.2), '1/5'); assert.equal(RA.oddsText(0.5), '1/2'); assert.equal(RA.oddsWord(0.95), '1/5'); assert.equal(RA.oddsWord(0.45), '1/1');
+  let laid = 0, back = 0; for (let q = 0; q < 14; q++) { const z = newFarm(9000 + q); for (let d = 1; d < 40; d += 2) { z.minutes = (d - 1) * 1440 + 600; for (const c of RA.meeting(z)) { const f = c.field.reduce((a, x) => x.oddsNum < a.oddsNum ? x : a), g = RA.startRace(z, c.id, null, null, true, 0); let k = 0; while (!g.race.done && k++ < 4000) RA.stepRace(g.race, false, 0.1); laid++; if (g.race.order[0].ref === f.id) back += f.oddsNum + 1; } } } assert.ok(back / laid > 0.75 && back / laid < 1.12, `the favourite every time gives back ${(back / laid).toFixed(2)}`);
+  const fs = await import('node:fs'), sp = fs.readFileSync(new URL('../src/render/sprites.js', import.meta.url), 'utf8'); assert.ok(sp.includes('of [[9, 0, 0], [9, 1, 0.2], [24, 0, 0.45], [24, 1, 0.65]]'), 'four legs, four beats');
 });
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);

@@ -1180,9 +1180,13 @@ export const TOP_FRAMES = 8;
 export function topHorseSprite(look = 0, frame = 0, silks = '#f0c040') {
   const pal = HORSE_PAL[look % HORSE_LOOKS], f = frame % TOP_FRAMES;
   return sprite(`tophorse${look}:${f}:${silks}`, 40, 16, P => {
-    const { w, s, m, k, b } = pal, reach = [0, 2, 4, 5, 3, 1, -1, -1][f], push = [4, 3, 1, 0, 0, 2, 4, 5][f], nod = [0, 0, 1, 1, 1, 0, 0, 0][f], sway = [0, 1, 1, 0, 0, -1, -1, 0][f];
-    P.rect(23 + reach, 3, 6, 1, s); P.rect(25 + reach, 2, 4, 1, s); P.rect(28 + reach, 2, 2, 2, k); P.rect(22 + reach, 12, 6, 1, s); P.rect(24 + reach, 13, 4, 1, s); P.rect(27 + reach, 12, 2, 2, k);   // the forelegs
-    P.rect(7 - push, 3, 6, 1, s); P.rect(7 - push, 2, 4, 1, s); P.rect(5 - push, 2, 2, 2, k); P.rect(8 - push, 12, 6, 1, s); P.rect(8 - push, 13, 4, 1, s); P.rect(6 - push, 12, 2, 2, k);   // the hind legs
+    const { w, s, m, k, b } = pal, nod = [0, 0, 1, 1, 1, 0, 0, 0][f], sway = [0, 1, 1, 0, 0, -1, -1, 0][f];
+    // Build 828 (Cillian: all four legs moved at once): each leg on its own beat, as in the gallop from the side: the hind ones, then the fore. A
+    // planted hoof goes back under her, wide of her side; lifted, it swings forward tucked in close, the leg folded short
+    for (const [hip, near, at] of [[9, 0, 0], [9, 1, 0.2], [24, 0, 0.45], [24, 1, 0.65]]) {
+      const p = (f / TOP_FRAMES + 1 - at) % 1, down = p < 0.45, k = down ? p / 0.45 : (p - 0.45) / 0.55, off = Math.round(down ? 8 - 15 * k : -7 + 15 * k), fold = !down && k > 0.15 && k < 0.7, x = hip + (fold ? Math.round(off * 0.6) : off), y = near ? 12 : 3, out = near ? 1 : -1, a = Math.min(hip, x), w0 = Math.abs(x - hip) + 1;
+      P.rect(a, y, w0 + 1, 1, s); if (!fold) { P.rect(a + (x < hip ? 0 : Math.floor(w0 / 2)), y + out, Math.ceil(w0 / 2) + 1, 1, s); P.rect(x, Math.min(y, y + out), 2, 2, pal.k); } else P.rect(x, y, 2, 1, pal.k);
+    }
     P.rect(3, 7 + (sway > 0 ? 1 : 0), 5, 2, m); P.rect(0, 7 + sway, 4, 2, m); P.px(1, 8 + sway, s);   // the tail
     P.rect(8, 4, 6, 8, w); P.rect(7, 5, 8, 6, w); P.rect(14, 5, 6, 6, w); P.rect(19, 4, 5, 8, w); P.rect(23, 5, 3, 6, w);   // the quarters, the waist, the shoulders
     P.rect(8, 11, 6, 1, s); P.rect(7, 10, 8, 1, s); P.rect(14, 10, 6, 1, s); P.rect(19, 11, 5, 1, s); P.rect(8, 7, 5, 2, s);   // the shade along one side, the spine

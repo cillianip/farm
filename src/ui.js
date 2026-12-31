@@ -4144,22 +4144,22 @@ export class UI {
   openBookie() {
     // Build 492: one race at a time (tabs), the odds as the board writes them everywhere, the form as words, your bets
     // on a line of their own with what they bring back, the horse you backed marked
-    const s = this.state, g = this.game, M = RA.meeting(s), on = RA.meetingOn(s), open = M.filter(r => !r.ran);
-    if (!M.some(r => r.id === this.toteTab)) this.toteTab = (open[0] || M[0])?.id;
+    const s = this.state, g = this.game;
     this.show('The tote', body => {
+      const M = RA.meeting(s), on = RA.meetingOn(s), open = M.filter(r => !r.ran); if (!M.some(r => r.id === this.toteTab)) this.toteTab = (open[0] || M[0])?.id;   // Build 828: read afresh each time it is drawn: the first bet on a race did not show until it was opened again
       this.help(`"To win, at the odds on the board. Paid on the winner when the race is run: at its hour, whether you are there or not." Up to ${CONFIG.races.betsPerRace} bets a race. The price is the board's: 5/1 pays five on the stake, and the stake back. Form is her last runs, newest last; the going is the ground today.`, ['racing', 'machine']);   /* Build 563 */
       if (!RA.ownsHorse(s)) { body.appendChild(el('div', 'pc-note warn', `"Owners only at this window." Bets are laid once you have a horse of your own${(s.lifetime || 0) < CONFIG.horses.gate ? `: stables come into the catalogue once the farm has sold ${formatMoney(CONFIG.horses.gate)} (so far ${formatMoney(s.lifetime || 0)})` : ': a stable and a horse are in the catalogue'}. The stand is open to all: take a seat and watch.`)); return; }   // Build 496
       if (!on) { body.appendChild(el('div', 'pc-note warn', `No meeting today: the book opens ${RA.nextMeetingIn(s) === 1 ? 'tomorrow' : `in ${RA.nextMeetingIn(s)} days`}.`)); return; }
       { const row = el('div', 'coop-tabs'); for (const r of M) { const b = el('button', (this.toteTab === r.id ? 'primary ' : '') + 'small', `${r.name}${r.ran ? ' (run)' : r.bets.length ? ` (${r.bets.length})` : ''}`); b.onclick = () => { this.toteTab = r.id; this.refresh(); }; row.appendChild(b); } body.appendChild(row); }
       const r = M.find(q => q.id === this.toteTab); if (!r) return;
       body.appendChild(el('div', 'pc-sec', `Race ${RA.raceNo(s, r.id)} of ${M.length} · ${r.when} · ${r.name} · ${r.len} lengths · ${r.going} · purse ${formatMoney(r.purse)}`));
-      if (r.bets.length) { const wrap = el('div', 'rc-slips'); for (const b of r.bets) { const f = r.field.find(q => q.id === b.ref); wrap.appendChild(el('div', 'rc-slip', `<b>${formatMoney(b.stake)}</b> on <b>${esc(b.name)}</b> at ${RA.oddsText(b.odds)} · <span class="muted">${formatMoney(b.stake * (b.odds + 1))} back if ${f ? 'she' : 'it'} wins</span>`)); } body.appendChild(wrap); }
+      if (r.bets.length) { const wrap = el('div', 'rc-slips'); for (const b of r.bets) { const f = r.field.find(q => q.id === b.ref) || (r.yours?.id === b.ref ? r.yours : null); wrap.appendChild(el('div', 'rc-slip', `<b>${formatMoney(b.stake)}</b> on <b>${esc(b.name)}</b> at ${RA.oddsText(b.odds)} · <span class="muted">${formatMoney(b.stake * (b.odds + 1))} ${f ? 'back if she wins' : 'back if she wins; the stake back if she does not run'}</span>`)); } body.appendChild(wrap); }
       if (r.ran) { body.appendChild(el('div', 'muted', 'Run. Bets on it are settled.')); return; }
       const full = r.bets.length >= CONFIG.races.betsPerRace; if (full) body.appendChild(el('div', 'muted', `${CONFIG.races.betsPerRace} bets laid on this race: the limit.`));
-      const bets = el('div', 'rc-bets'); r.field.forEach((f, fi) => { const mine = r.bets.some(b => b.ref === f.id), line = el('div', 'rc-bet' + (mine ? ' mine' : ''));
+      const bets = el('div', 'rc-bets'); [...(r.yours ? [[r.yours, -1]] : []), ...r.field.map((f, k) => [f, k])].forEach(([f, fi]) => { const mine = r.bets.some(b => b.ref === f.id), line = el('div', 'rc-bet' + (mine ? ' mine' : '') + (f.own ? ' own' : ''));
         { const nm = el('span', 'rc-name', `${mine ? '★ ' : ''}${esc(f.name)} <small>${esc(f.stable.name)}</small>`); nm.title = `${f.stable.name}${f.form.length ? ' · form ' + RA.formWord(f.form) : ''}`; line.appendChild(nm); const od = el('b', 'rc-odds', f.odds); od.title = `${f.odds}: ${RA.paysWord(f.oddsNum)} on the stake`; line.appendChild(od); line.appendChild(el('small', 'rc-pays', RA.paysWord(f.oddsNum).replace('pays ', ''))); }   /* Build 531: the price and what it pays outside the name, which is the part that shrinks */
         CONFIG.races.stakes.forEach((st, si) => { const b = el('button', 'small', formatMoney(st)); b.disabled = s.money < st || full; b.title = `${formatMoney(st)} on ${f.name} to win at ${f.odds}: ${formatMoney(st * (f.oddsNum + 1))} back`; b.onclick = () => this.cz('placeBet', [M.indexOf(r), fi, si], r2 => { if (r2?.msg) this.toastRes(r2); if (r2?.ok) { g.sound.play('coin'); g.save(); } this.refresh(); }, 'S'); line.appendChild(b); }); bets.appendChild(line); }); body.appendChild(bets);
-      body.appendChild(el('div', 'muted', 'The stake buttons: hover one for what it brings back. Odds are a price, not a tip: the short ones win more often, and pay less.'));
+      body.appendChild(el('div', 'muted', `${r.yours ? '' : 'Enter a horse of yours at the office and she is on this list too. '}Odds are a price, not a tip: the short ones win more often, and pay less.`));
     }, 'bookie');
   }
   // Build 485: pies and ale for the crowd (499: the bar sells one thing, a mug of ale, as an item in your pocket: drink it where you like)
@@ -4193,7 +4193,7 @@ export class UI {
     this.show(`${R.name} · the result`, body => {
       const list = el('div', 'rc-result'); for (const o of res.order) { const row = el('div', 'rc-row' + (o.you ? ' you' : '')); const sw = el('span', 'rc-silks'); sw.style.background = o.silks; row.append(el('span', 'rc-place', RA.placeWord(o.place)), sw, el('span', 'rc-name', `${esc(o.name)}${o.you ? ' <small>you</small>' : ''}`), el('span', 'rc-odds', `${o.time.toFixed(1)}s`)); list.appendChild(row); } body.appendChild(list);
       if (res.place) body.appendChild(el('div', 'pc-sec', res.pay ? `${res.place === 1 ? 'Won' : 'Placed ' + RA.placeWord(res.place)} · ${formatMoney(res.pay)}${res.jockey ? ` after ${res.jockey}'s cut` : ''}` : R.purse ? `${RA.placeWord(res.place)} · nothing won` : `${RA.placeWord(res.place)} · nothing to win`));
-      if (res.betPay) body.appendChild(el('div', 'pc-sec', `Your bet came in · ${formatMoney(res.betPay)}`)); else if (res.won?.length === 0 && !res.place) body.appendChild(el('div', 'muted', 'Your bet went down.'));
+      if (res.betPay) body.appendChild(el('div', 'pc-sec', `Your bet came in · ${formatMoney(res.betPay)}`)); else if (res.won?.length === 0 && !res.place && !res.betBack) body.appendChild(el('div', 'muted', 'Your bet went down.')); if (res.betBack) body.appendChild(el('div', 'muted', `Your horse did not run: ${formatMoney(res.betBack)} staked on her is back.`));
       body.appendChild(el('div', 'pc-note', esc(res.line)));
       const b = el('button', 'primary', g.race ? 'Back to the office' : 'Close'); b.onclick = () => { this.closePanel(); g.endRace(); }; body.appendChild(b);
     }, 'raceres');

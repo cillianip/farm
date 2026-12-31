@@ -1411,3 +1411,5 @@ html, body { overscroll-behavior: none; touch-action: manipulation; -webkit-text
 /* Build 826: smaller again, for a tablet: a crop's card is one width, and two columns are narrower */
 #hover-card:not(.two):has(.pc-who) { width: 330px; box-sizing: border-box; } #hover-card.two:has(.pc-who) { width: 660px; column-gap: 20px; } #hover-card:has(.pc-who) .pc-row { gap: 8px; } #hover-card:has(.pc-who) .pc-row > span:first-child { white-space: nowrap; }
 #hover-card:has(.pc-who) .pc-who { margin-top: 6px; padding-top: 6px; border-top: 2px dotted #c9a86c; } #hover-card:has(.pc-who) .pc-hint { margin-top: 3px; }
+/* Build 828: your own horse on the tote's list */
+.rc-bet.own { background: #fbe9b0; }
