@@ -1441,6 +1441,7 @@ export const EMOTES = [
   // Build 319: goofier ones, the whole body
   { id: 'dance', name: 'Dance', body: true, ms: 2400 }, { id: 'jump', name: 'Jump for joy', body: true, ms: 1400 }, { id: 'spin', name: 'Spin', body: true, ms: 1300 }, { id: 'flex', name: 'Flex', body: true, ms: 1800 },
   { id: 'flop', name: 'Faceplant', body: true, ms: 1800 }, { id: 'facepalm', name: 'Facepalm', body: true, ms: 1600 }, { id: 'clap', name: 'Clap', body: true, ms: 1600 }, { id: 'chicken', name: 'Chicken', body: true, ms: 2200 },
+  { id: 'fall', name: 'Fall over', body: true, ms: 1600, hidden: true },   // Build 830: drunk: not on the wheel, it happens to you
   { id: 'shrug', name: 'Shrug', body: true, ms: 1500 }, { id: 'salute', name: 'Salute', body: true, ms: 1400 },   // Build 508: the bow is gone (Cillian: it wasn't good); a facepalm in its place, a shrug and a salute besides
 ];
 export function emoteIcon(id) {

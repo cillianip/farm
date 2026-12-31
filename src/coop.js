@@ -32,6 +32,7 @@ export const savedLook = () => { try { const v = localStorage.getItem(LOOK_KEY) 
 // Build 282: what is each farmer's own, not the farm's (Build 350: listed in farmer.js). A guest keeps theirs across each
 // copy of the farm the host sends; the host's own are kept aside to draw the host by.
 import { OWN_KEYS, dress } from './farmer.js';
+import { roadFalls, roadNow } from './tipsy.js'; import { tipsyOf } from './food.js';   // Build 830
 export { OWN_KEYS };
 // a friend arrives with their own hoe and watering can: the rack's pair is the host's
 const freshOwn = () => ({ inventory: { ...makeInventory(CONFIG.inventory.slots), slots: [{ kind: 'tool', tool: 'hoe', qty: 1 }, { kind: 'tool', tool: 'can', qty: 1 }, ...new Array(Math.max(0, CONFIG.inventory.slots - 2)).fill(null)], pocket: true, basket: 0 }, carrying: null, carriedCrate: null, carriedThing: null, carriedChest: null, energy: CONFIG.energy.max, energyMax: CONFIG.energy.max, hunger: 100, thirst: 100, effects: {}, can: { water: 0 } });
@@ -39,6 +40,8 @@ const freshOwn = () => ({ inventory: { ...makeInventory(CONFIG.inventory.slots),
 // rest. The host keeps a set for each guest and swaps it in to run their clicks (game.asGuest)
 export const GUEST_HANDS = ['selected', 'action', 'press', 'hit', 'mouse', 'mouseHeld', 'holdFrom', 'holdPath', 'holdLift', 'lastHoldKey', 'holdT', 'dropAgain', 'drag', 'forkAnim', 'rollV', 'jolt', 'moving', 'walkT', 'landMode', 'heldKey', 'heldLabel', 'wasTired', 'wasHeavy', 'hotbarHover', 'playerFx', 'trip', 'travelling', 'stairs'];
 const hands = () => ({ selected: 0, action: null, press: null, hit: null, mouse: { x: 0, y: 0, tx: 0, ty: 0, inside: true }, mouseHeld: false, holdFrom: null, holdPath: false, holdLift: false, lastHoldKey: null, holdT: 0, dropAgain: false, drag: null, forkAnim: null, rollV: 0, jolt: 0, moving: false, walkT: 0, landMode: false, heldKey: '', heldLabel: null, wasTired: false, wasHeavy: false, hotbarHover: -1, playerFx: null, trip: null, travelling: false, stairs: null });
+// how far along the road, and face down on it or not (830)
+const roadWord = (dest, falls, t, s) => { const N = roadNow(falls, t - 0.35), w = { home: dest === 'farm', k: +Math.max(0, Math.min(1, (N.walked + 0.35) / (s || 1))).toFixed(4), s }; if (N.down != null) w.down = +N.down.toFixed(2); return w; };
 // how a farmer looks this moment, for every screen: where, which way, at what, what in hand, what overhead, what they ate
 function pose(base, own, g, extra) {
   const a = g.action, slots = own.inventory?.slots || [], held = a ? slots[a.slot] : slots[g.selected];
@@ -132,7 +135,7 @@ export class Coop {
   // Build 283: looks. Nobody shares one: a look someone else wears is skipped
   // Build 769: a guest's own field work, shown at once (guess.js). `doing` is the stroke now, `guesses` what it came to, till the host's farm has it
   guessDown(hold = false) {
-    const g = this.game, s = g.state; if (!this.visiting || this.doing || g.trip || g.stairs || g.sleeping || g.ui.openPanel || g.landMode || g.pondMode) return false; const F = s.forklift, B = s.barrow; if ((F && F.by === this.slot) || (B && B.by === this.slot) || this.self?.ride) return false;
+    const g = this.game, s = g.state; if (!this.visiting || this.doing || g.trip || g.stairs || g.sleeping || g.ui.openPanel || g.landMode || g.pondMode) return false; const F = s.forklift, B = s.barrow; if ((F && F.by === this.slot) || (B && B.by === this.slot) || this.self?.ride || tipsyOf(s) > 1) return false;   /* 830: drunk, only the host knows where a stroke lands */
     const G = (hold ? guessHold : guessPress)(s, g.hotbarItem(), g.mouse.tx, g.mouse.ty, g.hit); if (!G || (this.guesses || []).some(q => q.x === G.x && q.y === G.y)) return false;
     const now = performance.now(), wait = (this.rtt || 100) + GUESS_KEEP; g.facePoint(G.x + 0.5, G.y + 0.5); this.guessKey = `${g.mouse.tx},${g.mouse.ty}`;
     if (!G.dur) { this.guessed(G, now); g.sound.play('harvest'); g.applyFx('burst', { x: G.x + 0.5, y: G.y + 0.55 }); this.echo('harvest', now + wait); this.echo('burst', now + wait); return true; }
@@ -335,7 +338,7 @@ export class Coop {
   get together() { return (this.role === 'host' && this.phase === 'play' && this.guests.length > 0) || this.visiting; }
   walk(dest) {
     const g = this.game, C = g.guest, secs = S.roadMinutes(g.state) /* 805: a friend on horseback had the hour's walk; as them, their own horse and cart */ * CONFIG.time.dayRealSeconds / 1440;   /* Build 751: a load makes it longer (as them, a guest's own pockets and barrow) */   // Build 666: a trot is quicker
-    if (C) { C.trip = { dest, secs, until: performance.now() + secs * 1000 }; C.g.action = null; C.g.press = null; C.player.sit = null; C.link.send({ t: 'trip', dest, secs }); this.panelClose(C); return; }
+    if (C) { const s0 = g.state; C.trip = { dest, secs, until: performance.now() + secs * 1000, falls: C.own.riding || s0.barrow?.by === C.slot || s0.hcart?.by === C.slot ? [] : roadFalls(tipsyOf({ effects: C.own.effects, minutes: s0.minutes }), secs - 0.8) };   /* 830: falls and all, the same on every screen */ C.g.action = null; C.g.press = null; C.player.sit = null; C.link.send({ t: 'trip', dest, secs, falls: C.trip.falls }); this.panelClose(C); return; }
     g.travelling = true; g.ui.hideHover(); g.ui.closePanel(); g.action = null; g.press = null; g.state.player.sit = null; g.spectate = null; g.trip = { t: 0, dest, walk: secs, moved: false, at: performance.now() };
   }
   // the host reaches the market or home: the market's day goes on as it is if a friend is there
@@ -450,8 +453,8 @@ export class Coop {
   // everyone's pose, for the 15-a-second message: the host, then each guest
   poses() {
     const g = this.game, s = g.state, p = s.player, own = {}; for (const k of OWN_KEYS) own[k] = s[k];
-    const out = [pose({ slot: 0, name: p.name || 'Host', look: playerLook(), x: +p.x.toFixed(3), y: +p.y.toFixed(3), dir: p.dir, sit: p.sit || null, emo: g.emote ? { id: g.emote.id, n: g.emote.n } : null, moving: !!g.moving, place: g.trip || this.inRun(0) ? 'road' : this.placeOf(s), road: g.trip ? { home: g.trip.dest === 'farm', k: +Math.min(1, g.trip.t / (g.trip.walk || 1)).toFixed(4), s: g.trip.walk || 0 } : null, run: this.inRun(0) }, own, g, { fork: !!s.forklift?.mounted, bar: !!s.barrow?.held, crt: !!s.hcart?.held })];
-    for (const l of this.guests) { const C = l.C; if (!C) continue; out.push(pose({ slot: l.slot, name: l.name, look: l.look, x: +C.player.x.toFixed(3), y: +C.player.y.toFixed(3), dir: C.player.dir, sit: C.player.sit || null, emo: this.peers.get(l.slot)?.emo || null, moving: !!C.g.moving, place: this.placeOfC(C), run: this.inRun(l.slot), road: C.trip ? { home: C.trip.dest === 'farm', k: +Math.max(0, Math.min(1, 1 - (C.trip.until - performance.now()) / ((C.trip.secs || 1) * 1000))).toFixed(4), s: C.trip.secs || 0 } : null }, C.own, C.g, { fork: s.forklift?.by === C.slot, bar: s.barrow?.by === C.slot, crt: s.hcart?.by === C.slot })); }
+    const out = [pose({ slot: 0, name: p.name || 'Host', look: playerLook(), x: +p.x.toFixed(3), y: +p.y.toFixed(3), dir: p.dir, sit: p.sit || null, emo: g.emote ? { id: g.emote.id, n: g.emote.n } : null, moving: !!g.moving, place: g.trip || this.inRun(0) ? 'road' : this.placeOf(s), road: g.trip ? roadWord(g.trip.dest, g.trip.falls, g.trip.t, g.trip.walk || 0) : null, run: this.inRun(0) }, own, g, { fork: !!s.forklift?.mounted, bar: !!s.barrow?.held, crt: !!s.hcart?.held })];
+    for (const l of this.guests) { const C = l.C; if (!C) continue; out.push(pose({ slot: l.slot, name: l.name, look: l.look, x: +C.player.x.toFixed(3), y: +C.player.y.toFixed(3), dir: C.player.dir, sit: C.player.sit || null, emo: this.peers.get(l.slot)?.emo || null, moving: !!C.g.moving, place: this.placeOfC(C), run: this.inRun(l.slot), road: C.trip ? roadWord(C.trip.dest, C.trip.falls, (C.trip.secs || 0) - (C.trip.until - performance.now()) / 1000, C.trip.secs || 0) : null }, C.own, C.g, { fork: s.forklift?.by === C.slot, bar: s.barrow?.by === C.slot, crt: s.hcart?.by === C.slot })); }
     return out;
   }
   // a float over someone's head, and a sound somewhere on the farm: everyone sees it, whoever is near hears it
@@ -626,7 +629,7 @@ export class Coop {
     if (m.t === 'podium') { if (this.visiting && ['course', 'concourse'].includes(this.game.state.market?.room)) this.game.startPodium({ ...m.c, owner: m.owner, ownerLook: m.look }, true); return; }   // Build 543: a friend at the course sees the Cup presented too
     if (m.t === 'bed') { const p = this.game.state.player; if (this.visiting) Object.assign(p, { x: m.x, y: m.y, dir: 'down', sit: 'bed' }); if (this.me) Object.assign(this.me, { x: m.x, y: m.y, sit: 'bed' }); return; }
     if (m.t === 'mk') { const mk = this.game.state.market; if (this.visiting && mk) Object.assign(mk, { npcs: m.npcs || [], haggle: m.haggle || null, caller: m.caller || null, artSold: m.artSold || null, open: !!m.open, counter: m.counter || mk.counter }); return; }
-    if (m.t === 'trip') { if (!this.visiting) return; const g = this.game; g.ui.closePanel(); g.ui.hideHover?.(); g.travelling = true; g.spectate = null; g.trip = { t: 0, dest: m.dest, walk: m.secs, remote: true, moved: false, at: performance.now() }; return; }
+    if (m.t === 'trip') { if (!this.visiting) return; const g = this.game; g.ui.closePanel(); g.ui.hideHover?.(); g.travelling = true; g.spectate = null; g.trip = { t: 0, dest: m.dest, walk: m.secs, falls: Array.isArray(m.falls) ? m.falls : [], remote: true, moved: false, at: performance.now() }; return; }
     if (m.t === 'nudge') { if (this.visiting) this.game.nudgeMe(+m.dx || 0, +m.dy || 0); return; }   // Build 753: a friend's garlic breath
     if (m.t === 'door') { if (this.visiting && typeof m.dir === 'string') this.game.useStairs(m.dir); return; }   // Build 756: E at a door
     if (m.t === 'pond') { if (this.visiting) this.game.startPondPlan(); return; }   // Build 756

@@ -18,6 +18,7 @@ import { pondTile, pondPegs, inletSpout, inletNose, inletRipple, drainSprite, dr
 const RDR = { nightAlpha };
 import { drawRace } from './render/race.js';   // Build 479
 import { friendPages, pageLine, tipsyScreen } from './prefs.js';   // Build 818
+import { roadFalls, roadNow, clumsy } from './tipsy.js'; import { drawFallen } from './render/tumble.js';   // Build 830
 import { fx, tipsyLevel, tipsyOf } from './food.js';   // Build 545: tipsy
 import { drawPodium, PODIUM_LEN } from './render/podium.js';   // Build 542
 import * as RA from './races.js';
@@ -57,8 +58,9 @@ import { caveProp, caveRockField, caveFloorTile, caveRockTile, caveWallFace, cav
 import { CAVE, FARM_H, STORE } from './world.js';
 import { WAREHOUSE, WH_DOORS, WH_RACKS, WH_DESK, inWarehouse, isWhWall, whDockAt, inDispatch, WH_COLD, WH_COLD_DOOR, inColdRoom, isColdWall } from './world.js';
 import { drawText, textWidth } from './render/font.js';
+const CLUMSY = new Set(['hoe', 'water', 'plant', 'pull', 'clear', 'flatten', 'wither', 'drain', 'tend']);   // Build 830: what drunk hands get wrong
 const EMOTE_BY = Object.fromEntries(EMOTES.map(e => [e.id, e]));   // Build 310
-const WHEEL_RINGS = [EMOTES.filter(e => !e.body), EMOTES.filter(e => e.body)], WHEEL_R = [22, 44];   // Build 319: the wheel's rings and their radii, in art pixels
+const WHEEL_RINGS = [EMOTES.filter(e => !e.body), EMOTES.filter(e => e.body && !e.hidden)], WHEEL_R = [22, 44];   // Build 319: the wheel's rings and their radii, in art pixels
 import { formatMoney, birdValue, salePrice } from './economy.js';
 import { fertLook } from './fertiliser.js';
 import { catalogueFlag, markCatalogueSeen, kitchenFlag, markKitchenSeen } from './catalog.js';
@@ -1200,13 +1202,22 @@ export class Game {
   startAction(type, x, y, dur) {
     { const E = CONFIG.energy, need = { hoe: E.hoe, water: E.water, plant: E.plant, pull: E.harvest, clear: E.clear, flatten: E.clear, wither: E.clear, drain: E.clear, tend: CONFIG.tend.energy }[type];   /* Build 751: too tired: said now, no stroke first */
       if (need != null && this.state.energy < need * S.workMul(this.state)) { const now = performance.now(); if (!(this.tiredSaid > now - 1500)) { this.tiredSaid = now; this.ui.toast('Too tired: eat something or sleep to get your energy back', 'warn'); } this.action = null; return false; } }
-    this.facePoint(x + 0.5, y + 0.5); this.action = { type, x, y, t: 0, dur: dur * S.actionFactor(this.state), slot: this.selected };
+    if ((this.guest ? this.coop?.peers.get(this.guest.slot)?.emo : this.emote)?.id === 'fall') { this.action = null; return false; }   // Build 830: face down
+    let miss = false; if (CLUMSY.has(type)) { const c = clumsy(tipsyOf(this.state), Math.random()), q = c === 'aside' ? this.bedBeside(type, x, y) : null; if (q) [x, y] = q; else miss = !!c; }
+    this.facePoint(x + 0.5, y + 0.5); this.action = { type, x, y, miss, t: 0, dur: dur * S.actionFactor(this.state), slot: this.selected };
     { const p = ACTION_PERIOD[type]; if (p) { this.action.period = p; this.action.nextSound = p; } }   // the sound keeps time with the animation: a stroke every period until it is done
     this.sound.play(ACTION_SOUND[type]);
+  }
+  // Build 830: tipsy III, a stroke lands on a bed beside the one you meant: one it does no harm to, or none
+  bedBeside(type, x, y) {
+    if (!['hoe', 'water', 'plant'].includes(type)) return null; const s = this.state, w = s.world, L = [];
+    for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const X = x + a, Y = y + b, t = tileAt(w, X, Y); if ((!a && !b) || !t || t.obj || !S.inReach(s, X, Y)) continue; if (type === 'water' ? t.tilled : type === 'plant' ? t.tilled && !t.crop : t.t === 'grass' && !t.tilled && !t.crop && !t.track && !t.path && !t.kfloor && !t.pipe && !t.line && !t.belt && !isTree(w, X, Y) && isOwnedFarmland(w, X, Y)) L.push([X, Y]); }
+    return L.length ? L[Math.floor(Math.random() * L.length)] : null;
   }
   actionItem() { return this.action ? this.state.inventory.slots[this.action.slot] : null; }
   finishAction() {
     const a = this.action, s = this.state; this.action = null; this.coop?.markDirty();
+    if (a.miss) { this.lastHoldKey = null; this.addFloat(['Missed', 'Whoops', 'Hic!'][Math.floor(Math.random() * 3)], a.x + 0.5, a.y, '#f0b8a0'); return; }   // Build 830: nothing spent, nothing done; held, it tries again
     if (a.type === 'fill' && a.cistern) { const r = S.fillCanAt(s, a.x, a.y); if (r.msg) this.ui.toastRes(r); if (r.float) this.addFloat(r.float, s.player.x, s.player.y - 1.6, '#8cc6f0'); return; }   // Build 349
     if (a.type === 'fill') { S.fillCan(s); this.addFloat('FULL', s.player.x, s.player.y - 1.6, '#8cc6f0'); return; }
     if (a.type === 'sip') { const r = S.sip(s, a.slot); if (r.msg) this.ui.toastRes(r); else this.addFloat(r.float, s.player.x, s.player.y - 1.6, '#8cc6f0'); this.ui.updateHud(); return; }
@@ -1732,7 +1743,8 @@ export class Game {
     { const tp = fx(this.state, 'tipsy'); if (tp) {   // Build 545: tipsy: the feet wander (652, Cillian: random: a drifting sway, stronger with every drink, and a stumble now and then past two)
       const D = CONFIG.brew.drink; this.tipsyA = Math.max(-1.6, Math.min(1.6, (this.tipsyA || 0) + (Math.random() - 0.5) * dt * (2.5 + tp * 1.5))); if (Math.random() < dt * 0.3) this.tipsyA *= 0.6;   /* Build 753: a wider, wilder wander */
       if ((dx || dy)) { const w = this.tipsyA * (0.35 + 0.3 * Math.min(6, tp)) + (tipsyLevel(tp) === 3 ? Math.sin(performance.now() / 520) * 0.6 : 0), ox = dx;   /* 819: and a zigzag at III */ dx += -dy * w; dy += ox * w; }
-      if (tp >= D.stumbleAt && (dx || dy) && Math.random() < dt * D.stumble * (tp - D.stumbleAt + 1) && !(this.hicStop > performance.now())) { const Q = CONFIG.food.quirks; this.hicStop = performance.now() + Q.hicStop * 1000; this.hicKick = (Math.random() < 0.5 ? -1 : 1) * Q.hicKick; } } else this.tipsyA = 0; }
+      if (tp >= D.stumbleAt && (dx || dy) && Math.random() < dt * D.stumble * (tp - D.stumbleAt + 1) && !(this.hicStop > performance.now())) { const Q = CONFIG.food.quirks; this.hicStop = performance.now() + Q.hicStop * 1000; this.hicKick = (Math.random() < 0.5 ? -1 : 1) * Q.hicKick; }
+      { const f = D.fall, now = performance.now(), V = this.coop?.visiting, s = this.state, on = q => !!q && (V ? q.by === this.coop.slot : !!(q.held || q.mounted)); if ((dx || dy) && now > (this.fallNext || 0) && !(this.hicStop > now) && !s.riding && !s.carrying && !p.sit && !this.action && !on(s.barrow) && !on(s.forklift) && Math.random() < dt * f.walk[tipsyLevel(tp)]) { this.fallNext = now + (f.secs + f.gap) * 1000; this.hicStop = now + f.secs * 1000; this.hicKick = 0; if (dx) p.dir = dx < 0 ? 'left' : 'right'; this.emote = { id: 'fall', at: now, n: (this.emoteN = (this.emoteN || 0) + 1) }; this.sound.play('drop'); this.addFloat(['Oof', 'Hic!', 'Whoops'][Math.floor(Math.random() * 3)], p.x, p.y - 1.4, '#f6c453'); this.walkT = 0; this.rollV = 0; return; } }   /* Build 830 (Cillian): flat on your face; nothing is dropped, and never on wheels, on horseback or with your arms full */ } else this.tipsyA = 0; }
     this.jolt = Math.max(0, (this.jolt || 0) - dt);
     const V = this.coop?.visiting, F0 = this.state.forklift, B0 = this.state.barrow, fork = V ? !!F0 && F0.by === this.coop.slot : !!F0?.mounted, barrowOn = V ? !!B0 && B0.by === this.coop.slot : !!B0?.held, H0 = this.state.hcart, cartOn = !!H0 && (V ? H0.by === this.coop.slot : !!H0.held) && !!this.state.riding, wheels = fork || barrowOn || cartOn;   // Build 281/287: a guest drives only what they drive, never the host's wheels
     if (p.sit === 'bed') { if (!dx && !dy) return; p.sit = null; p.y += 0.8; this.coop?.wakeVote(); }   // Build 286: a guest gets up off the porch step
@@ -1974,7 +1986,7 @@ export class Game {
     if (this.trip?.moved && this.trip.t >= 2.95) this.trip.settle = (this.realDt || 0) < 0.05 ? (this.trip.settle || 0) + 1 : 0;   // Build 187: smooth frames under the dark, counted
     if (this.trip?.moved && !this.trip.warm && this.state.market?.at && this.trip.t < 2.95) { this.trip.warm = true; try { this.renderMarket(now); } catch {} }   // Build 174: the square drawn once under the road, so its sprites are made before it fades in
     if (this.trip?.walk && !this.inWatch) { const T0 = this.trip, mid = T0.t >= 0.35 && T0.t < T0.walk - 0.45; if (mid && this.spectate != null) return this.renderWatch(now); if (mid) return this.drawWalk(now); }   // Build 289: the co-op walk, or a look at the farm
-    if (this.trip && !this.trip.walk && this.trip.t >= 0.35 && this.trip.t < 2.95) {   /* 788: the walk alone; it covered the first seconds of a look at the farm */ const wx = S.weatherToday(this.state); drawIntro(this.ctx, this.vw, this.vh, 0, this.state.player.name, { key: 'walk', d: 2.6, lt: this.trip.t - 0.35, home: this.trip.dest === 'farm', barrow: this.myBarrowLook(), cart: this.myCartLook(), rain: !!this.state.rainToday || !!wx?.storm, storm: !!wx?.storm, snow: !!wx?.snow, winter: S.seasonIndex(this.state) === 3, hour: S.hourOf(this.state), season: S.lookSeason(S.seasonLook(this.state)), heat: !!wx?.heat, frost: !!wx?.frost, blizzard: wx?.closed === 'blizzard', horse: this.state.riding?.h ? { look: this.state.riding.h.look || 0 } : null }); return; }   // Build 126: on the road (694: on horseback)
+    if (this.trip && !this.trip.walk && this.trip.t >= 0.35 && this.trip.t < 2.95) {   /* 788: the walk alone; it covered the first seconds of a look at the farm */ const wx = S.weatherToday(this.state); drawIntro(this.ctx, this.vw, this.vh, 0, this.state.player.name, { key: 'walk', d: 2.6, ...this.roadLook(2.6), home: this.trip.dest === 'farm', barrow: this.myBarrowLook(), cart: this.myCartLook(), rain: !!this.state.rainToday || !!wx?.storm, storm: !!wx?.storm, snow: !!wx?.snow, winter: S.seasonIndex(this.state) === 3, hour: S.hourOf(this.state), season: S.lookSeason(S.seasonLook(this.state)), heat: !!wx?.heat, frost: !!wx?.frost, blizzard: wx?.closed === 'blizzard', horse: this.state.riding?.h ? { look: this.state.riding.h.look || 0 } : null }); return; }   // Build 126: on the road (694: on horseback)
     if (this.intro) { const cap = drawIntro(this.ctx, this.vw, this.vh, this.intro.t, this.state.player.name, null, this.coop?.visiting ? this.coop.look : null, this.crewLooks(), this.intro.seed); if (cap !== this.intro.cap) { this.intro.cap = cap; this.ui.caption(cap); } return; }   // Build 123
     if (this.title) { drawTitleScene(this.ctx, this.vw, this.vh, now, this.title.hasSave ? S.seasonIndex(this.state) : 0, this.state.species); return; }   // Build 119: the title's own scene
     if (this.state.market?.at) return this.renderMarket(now);
@@ -2666,6 +2678,7 @@ export class Game {
     if (E.id === 'facepalm') { const k = t / 1600, on = k > 0.1 && k < 0.85, shake = k > 0.3 && k < 0.6 ? Math.round(Math.sin(t / 70)) * u : 0; shadow(20); at(playerSprite('down', 0, on ? 'facepalm' : 'idle'), shake, 0); return; }   // Build 508: the hand up to the face, a shake of the head
     if (E.id === 'shrug') { const k = t / 1500, up = k > 0.15 && k < 0.75; shadow(20); at(playerSprite('down', 0, up ? 'shrug' : 'idle'), 0, up ? -u : 0); return; }   // Build 508: the shoulders up with the hands
     if (E.id === 'salute') { const k = t / 1400; shadow(20); at(playerSprite('down', 0, k > 0.1 && k < 0.85 ? 'salute' : 'idle')); return; }   // Build 508
+    if (E.id === 'fall') { const L = p.dir === 'left', tt = t / 1000; shadow(26); drawFallen(ctx, playerSprite(L ? 'left' : 'right', 0, 'idle'), px + T / 2, feet, u, L, tt, CONFIG.brew.drink.fall.secs); return; }   // Build 830
     if (E.id === 'flop') { const L = p.dir === 'left', s0 = L ? -1 : 1, fall = Math.min(1, t / 260), ang = (t < 1300 ? fall * fall : Math.max(0, 1 - (t - 1300) / 220)) * Math.PI / 2 * s0; shadow(ang ? 26 : 20);
       ctx.save(); ctx.translate(px + T / 2, feet); ctx.rotate(ang); ctx.drawImage(playerSprite(L ? 'left' : 'right', 0, 'idle'), -T / 2, -PLAYER_H * u, T, PLAYER_H * u); ctx.restore();
       if (t > 240 && t < 760) { const k = (t - 240) / 520; ctx.fillStyle = `rgba(225,214,190,${(0.9 * (1 - k)).toFixed(2)})`; for (const [dx, dy] of [[0, 0], [3, -2], [-2, -3]]) ctx.fillRect(px + T / 2 + s0 * (PLAYER_H - 2 + dx + k * 3) * u, feet + (dy - k * 3) * u, 2 * u, 2 * u); }   // a puff of dust where the face lands
@@ -3037,17 +3050,19 @@ export class Game {
   // with what you can do on the way along the bottom: the map, the plan, the settings, and a look at the farm
   myBarrowLook() { const B = this.state.barrow, mine = this.coop?.visiting ? !!B && B.by === this.coop.slot : !!B?.held; return mine ? { full: B.slots.slots.some(Boolean) } : null; }   // Build 331: pushed along the road
   myCartLook() { const H = this.state.hcart; return H && (this.coop?.visiting ? H.by === this.coop.slot : H.held) ? { level: S.hcartLevel(H) } : null; }   // Build 805
+  // Build 830: your falls on this walk, laid out the first time it is asked (a guest's come from the host)
+  roadLook(d) { const T0 = this.trip, s = this.state; if (!T0.falls) T0.falls = s.riding?.h || this.myBarrowLook() ? [] : roadFalls(tipsyOf(s), d); const N = roadNow(T0.falls, T0.t - 0.35); return { lt: N.walked, down: N.down }; }
   walkLook(lt, d, home) { const wx = S.weatherToday(this.state); return { key: 'walk', d, lt, home, barrow: this.myBarrowLook(), cart: this.myCartLook(), rain: !!this.state.rainToday || !!wx?.storm, storm: !!wx?.storm, snow: !!wx?.snow, winter: S.seasonIndex(this.state) === 3, hour: S.hourOf(this.state), season: S.lookSeason(S.seasonLook(this.state)), heat: !!wx?.heat, frost: !!wx?.frost, blizzard: wx?.closed === 'blizzard', long: true, horse: this.state.riding?.h ? { look: this.state.riding.h.look || 0 } : null }; }   /* Build 694: on horseback on the road too */
   // Build 690: the day's wind, 0 still to 1 a gale: a storm blows hard; otherwise each day has its own breeze (rain adds to it),
   // swelling and easing in slow gusts
   wind(now) { const s = this.state, wx = S.weatherToday(s), d = S.dayOf(s), h = ((d * 2654435761) >>> 0) % 100, base = wx?.storm ? 0.95 : 0.12 + h / 100 * 0.42 + (s.rainToday ? 0.15 : 0); return Math.max(0, Math.min(1, base * (0.78 + 0.22 * Math.sin(now / 1900) + 0.08 * Math.sin(now / 530)))); }
   drawWalk(now) {
-    const T0 = this.trip, ctx = this.ctx, k = T0.t / (T0.walk || 1), home = T0.dest === 'farm';
+    const T0 = this.trip, ctx = this.ctx, me = this.roadLook(T0.walk - 0.8), k = (me.lt + 0.35) / (T0.walk || 1), home = T0.dest === 'farm';
     // Build 338: friends on the road too: one going your way walks beside you, ahead or behind by how far apart you set off; one
     // coming the other way meets you and passes when your two walks add up to the whole road
     const at = performance.now(), pals = this.roadPals || (this.roadPals = new Map()), kOf = P => { let M = pals.get(P.slot); if (!M || at - M.at > 1500) pals.set(P.slot, M = {}); return roadK(M, P.road, at); }, still = (P, dx) => { const M = pals.get(P.slot); return M.dx = Math.abs(dx - (M.dx ?? 1e9)) < 0.8 ? M.dx : dx; };   /* 821: side by side, they keep their place to the pixel */
-    const others = (this.coop?.others() || []).filter(P => P.road).map(P => ({ look: P.look, ride: P.ride ? (P.ride.look || 0) : null, home: P.road.home, barrow: P.bar ? { full: !!this.state.barrow?.slots?.slots.some(Boolean) } : null, cart: P.crt && this.state.hcart ? { level: S.hcartLevel(this.state.hcart) } : null, dx: P.road.home === home ? still(P, (kOf(P) - k) * 900) : (1 - k - kOf(P)) * 1400 })).filter(o => Math.abs(o.dx) < 400);
-    drawIntro(ctx, this.vw, this.vh, 0, this.state.player.name, { ...this.walkLook(T0.t - 0.35, T0.walk - 0.8, home), others }, this.coop?.visiting ? this.coop.look : null);
+    const others = (this.coop?.others() || []).filter(P => P.road).map(P => ({ look: P.look, down: P.road.down ?? null, ride: P.ride ? (P.ride.look || 0) : null, home: P.road.home, barrow: P.bar ? { full: !!this.state.barrow?.slots?.slots.some(Boolean) } : null, cart: P.crt && this.state.hcart ? { level: S.hcartLevel(this.state.hcart) } : null, dx: P.road.home === home ? still(P, (kOf(P) - k) * 900) : (1 - k - kOf(P)) * 1400 })).filter(o => Math.abs(o.dx) < 400);
+    drawIntro(ctx, this.vw, this.vh, 0, this.state.player.name, { ...this.walkLook(me.lt, T0.walk - 0.8, home), down: me.down, others }, this.coop?.visiting ? this.coop.look : null);
     const left = Math.max(0, Math.ceil(T0.walk - T0.t)), canWatch = this.coop?.watchList().length, txt = `${left}s to ${T0.dest === 'farm' ? 'the farm' : 'the market'} · M map · P plan${canWatch ? ' · Tab: look at the farm' : ''}`;
     const sc = 2, tw = textWidth(txt, sc), x = Math.round((this.vw - tw) / 2), y = this.vh - 7 * sc - 18; ctx.fillStyle = 'rgba(28,20,14,0.72)'; ctx.fillRect(x - 8, y - 6, tw + 16, 5 * sc + 12); drawText(ctx, txt, x, y, '#f5e6c3', sc, null);
   }

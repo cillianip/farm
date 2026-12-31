@@ -8132,6 +8132,16 @@ await test('Build 829: a race says what it came to, entry and bets counted; spee
   assert.equal(RA.takeLine({ place: 2, pay: 300, take: { net: 100, staked: 0, back: 0 } }), '2nd place: you won $300. Up $100 in all'); assert.equal(RA.takeLine({ place: 5, pay: 0, take: { net: -200, staked: 0, back: 0 } }), '5th place: no prize money. Down $200 in all'); assert.equal(RA.takeLine({ place: 0, take: { net: 0, staked: 0 } }), ''); assert.equal(RA.takeLine({ place: 0, betPay: 0, take: { net: -50, staked: 50, back: 0 } }), 'Your bet lost. Down $50.00 in all');
   const g = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8'); assert.ok(g.includes("this.hit = { kind: 'horse',") && g.includes("if (!s.market?.at && !s.riding) for (const [k, p] of (s.loose"), 'outlined, whatever is in hand');
 });
+await test('Build 830: drunk: falls on the road laid out once, time face down not walked; strokes miss by level, or land beside at III; a miss changes nothing', async () => {
+  const T = await import('../src/tipsy.js'), D = CONFIG.brew.drink, f = D.fall; let n = 7; const rnd = () => (n = (n * 16807) % 2147483647) / 2147483647;
+  assert.deepEqual(T.roadFalls(0, 60, rnd), []); assert.deepEqual(T.roadFalls(1, 60, rnd), []); const two = [], three = []; for (let i = 0; i < 400; i++) { two.push(T.roadFalls(2, 60, rnd)); three.push(T.roadFalls(3, 60, rnd)); }
+  const mean = L => L.reduce((a, q) => a + q.length, 0) / L.length; assert.ok(mean(two) > 1 && mean(two) < 4 && mean(three) > mean(two) * 1.8, `${mean(two)} ${mean(three)}`);
+  for (const L of [...two, ...three]) for (let i = 0; i < L.length; i++) { assert.ok(L[i] + f.secs < 60, 'up before the end'); if (i) assert.ok(L[i] - L[i - 1] > f.secs, 'up before the next'); }
+  const short = Array.from({ length: 400 }, () => T.roadFalls(3, 2.6, rnd)); assert.ok(short.every(L => L.length <= 1 && (!L.length || L[0] + f.secs < 2.6)) && mean(short) > 0.8);
+  assert.deepEqual(T.roadNow([2], 1), { walked: 1, down: null }); assert.deepEqual(T.roadNow([2], 2.5), { walked: 2, down: 0.5 }); assert.ok(Math.abs(T.roadNow([2], 5).walked - (5 - f.secs)) < 1e-9); assert.deepEqual(T.roadNow(undefined, 3), { walked: 3, down: null });
+  const share = (lv, w) => { let c = 0; for (let i = 0; i < 6000; i++) if (T.clumsy(lv, i / 6000) === w) c++; return c / 6000; }; assert.equal(share(0, 'miss') + share(1, 'miss'), 0); assert.ok(Math.abs(share(2, 'miss') - 1 / 8) < 0.01 && share(2, 'aside') === 0); assert.ok(Math.abs(share(3, 'miss') + share(3, 'aside') - 1 / 3) < 0.01 && share(3, 'aside') > 0.15);
+  const fs = await import('node:fs'), g = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8'), i = g.indexOf('if (a.miss)'); assert.ok(i > 0 && i < g.indexOf("if (a.type === 'fill' && a.cistern)"), 'a miss ends before anything is done'); assert.ok(g.includes('e.body && !e.hidden'), 'not on the wheel');
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
