@@ -309,15 +309,17 @@ export class UI {
     card.classList.remove('hidden');
     const gw = $('game').clientWidth, gh = $('game').clientHeight;
     // Build 150: beside the cursor, never over it: to the right, or to the left when there's no room
-    const cw = card.offsetWidth, chh = card.offsetHeight;
+    this.fitCard(card, gh); const cw = card.offsetWidth, chh = card.offsetHeight;
     card.style.left = (screenX + 24 + cw <= gw - 8 ? screenX + 24 : Math.max(8, screenX - 24 - cw)) + 'px';
     card.style.top = Math.min(gh - chh - 8, Math.max(8, screenY - 12)) + 'px';
   }
+  // Build 813: a card taller than the screen goes in two columns (measured again only when its words or the screen change)
+  fitCard(card, gh) { const k = gh + card.innerHTML; if (k === this.fitKey) return; this.fitKey = k; card.classList.remove('two'); if (card.offsetHeight > gh - 16) card.classList.add('two'); }
   hideHover() { $('hover-card').classList.add('hidden'); this.panelHover = false; this.hoverGuide = null; }
   // Build 369: a short card of its own (an effect by the bars), placed as the others are
   hoverNote(title, text, screenX, screenY, good = true) {
     const card = $('hover-card'), html = `<div class="pc-title">${esc(title)}</div><div class="pc-note${good ? '' : ' warn'}">${esc(text)}</div>`; if (html !== this.lastCard) { card.innerHTML = html; this.lastCard = html; } card.classList.remove('hidden');
-    const gw = $('game').clientWidth, gh = $('game').clientHeight, cw = card.offsetWidth, chh = card.offsetHeight;
+    const gw = $('game').clientWidth, gh = $('game').clientHeight; this.fitCard(card, gh); const cw = card.offsetWidth, chh = card.offsetHeight;
     card.style.left = (screenX + 24 + cw <= gw - 8 ? screenX + 24 : Math.max(8, screenX - 24 - cw)) + 'px'; card.style.top = Math.min(gh - chh - 8, Math.max(8, screenY - 12)) + 'px';
   }
   // the hotbar card: what the thing in your hand is and the few numbers that matter
@@ -454,7 +456,7 @@ export class UI {
     { const way = S.shipWay(it); if (way) html += `<div class="pc-row"><span>Goes out</span><span>${way === 'cold' && !S.shopOpen(s) ? 'in a crate, by truck (once the online shop opens: the cold room, then the refrigerated truck)' : S.SHIP_WORDS[way]}</span></div>`; }   // Build 473: milk's card read as if the refrigerated truck were needed now   // Build 401: how it leaves the farm
     if (html !== this.lastCard) { card.innerHTML = html; this.lastCard = html; } card.classList.remove('hidden');
     const gw = $('game').clientWidth, gh = $('game').clientHeight;
-    card.style.left = Math.min(gw - card.offsetWidth - 8, Math.max(8, screenX - card.offsetWidth / 2)) + 'px';
+    this.fitCard(card, gh); card.style.left = Math.min(gw - card.offsetWidth - 8, Math.max(8, screenX - card.offsetWidth / 2)) + 'px';
     card.style.top = (screenY - card.offsetHeight - 28 >= 8 ? screenY - card.offsetHeight - 28 : Math.min(gh - card.offsetHeight - 8, screenY + 28)) + 'px';   // above the cursor, or below it near the top
   }
 
@@ -1349,7 +1351,7 @@ export class UI {
     card.innerHTML = html; this.lastCard = null; card.classList.remove('hidden'); this.panelHover = true; this.placeRemoteHover();
   }
   placeRemoteHover() {
-    const card = $('hover-card'), at = this.remoteAt; if (!at) return; const r = $('game').getBoundingClientRect(), x = at[0] - r.left, y = at[1] - r.top, gw = r.width, gh = r.height, cw = card.offsetWidth, ch = card.offsetHeight;
+    const card = $('hover-card'), at = this.remoteAt; if (!at) return; const r = $('game').getBoundingClientRect(), x = at[0] - r.left, y = at[1] - r.top, gw = r.width, gh = r.height; this.fitCard(card, gh); const cw = card.offsetWidth, ch = card.offsetHeight;
     card.style.left = (x + 24 + cw <= gw - 8 ? x + 24 : Math.max(8, x - 24 - cw)) + 'px'; card.style.top = Math.min(gh - ch - 8, Math.max(8, y - 12)) + 'px';
   }
   // the line under the screen while a farm is shared or visited

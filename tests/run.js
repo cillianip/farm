@@ -8027,6 +8027,10 @@ await test('Build 812: a crop from an old save, with no skin written down, shows
   for (const [k, [d, m]] of Object.entries(S.HOWTO)) assert.ok(HT.howCard(d, m) || HT.howCard(d, 'hand'), `how-to for ${k}`);
   const e = CONFIG.kitchen.egg.soup; assert.equal(Math.ceil(20 * e[0] / (1 - e[0])), 2); assert.equal(Math.floor(20 * e[1] / (1 - e[1])), 6); assert.ok(rd('src/guide.js').includes('eggs for every 20 crops'));
 });
+await test('Build 813: info cards in the bigger reading font, and one too tall for the screen goes in two columns', async () => {
+  const fs = await import('node:fs'), rd = f => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8'), css = rd('style.css'), ui = rd('src/ui.js');
+  assert.match(css, /#hover-card \{ font-family: "VT323", monospace; font-size: 20px/); assert.ok(css.includes('#hover-card.two { width: 780px')); assert.equal(ui.split('this.fitCard(card, gh)').length - 1, 4, 'every place that sets a card down fits it first');
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

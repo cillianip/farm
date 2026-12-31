@@ -1345,3 +1345,11 @@ html, body { overscroll-behavior: none; touch-action: manipulation; -webkit-text
 .rc-tr.yours { background: #fbe9b0; border-color: #c8962e; }   /* Build 809: your own horse in the standings */
 /* Build 812: long words wrap instead of being cut */
 .kt-sugar button { white-space: nowrap; }
+/* Build 813: the info card's words in the reading font, twice as tall and no wider; its title keeps the game's own */
+#hover-card { font-family: "VT323", monospace; font-size: 20px; line-height: 1.05; }
+#hover-card .pc-title, #hover-card .pc-name { font-family: "Press Start 2P", monospace; font-size: 11px; line-height: 1.5; }
+#hover-card .pc-note { font-size: 20px; line-height: 1.05; }
+#hover-card .pc-sec { font-size: 18px; line-height: 1.05; letter-spacing: 0; }
+#hover-card .pc-fresh, #hover-card .pc-hint, #hover-card .pc-help, #hover-card .pc-help-head { font-size: 18px; line-height: 1.05; }
+#hover-card .pc-info { font-size: 8px; } #hover-card .pc-part-head { font-size: 20px; line-height: 1.05; } #hover-card .kt-g { font-size: 16px; line-height: 1; letter-spacing: 0; }
+#hover-card.two { width: 780px; max-width: calc(100vw - 32px); column-count: 2; column-gap: 24px; } #hover-card.two .pc-title { column-span: all; } #hover-card.two > * { break-inside: avoid; }
