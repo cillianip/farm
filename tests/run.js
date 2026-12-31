@@ -6741,7 +6741,7 @@ await test('Build 788: the barrow comes with whoever took it, whoever arrives fi
   const eat = (gaps, roll) => { const q = newFarm(5); q.minutes = 600; for (const g of gaps) { q.minutes += g; F.quirksOf(q, { gain: 10 }, () => roll); } return F.fx(q, 'hiccup') > 0; };
   assert.ok(eat([0, 4], 0.2)); assert.ok(!eat([0, 4], 0.8)); assert.ok(eat([0, 4, 4], 0.8)); assert.ok(!eat([0, 20], 0)); assert.ok(!eat([0, 50, 50, 50], 0));
   const game = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
-  assert.ok(game.includes("if (P.place === 'road') continue;")); assert.ok(/this\.movePlayer\(dt\); this\.quirkTick\(/.test(game), 'a friend\'s hiccups run'); assert.ok(ui.includes("'cat-fold'"));
+  assert.ok(game.includes("if (P.place === 'road') continue;")); assert.ok(/this\.movePlayer\(dt\); this\.quirkTick\(/.test(game), 'a friend\'s hiccups run'); assert.ok(ui.includes("'cat-side'"), 'the kinds, beside the list (folds until 817)');
 });
 await test('Build 787: a farm saved on the market road keeps its barrow; fish things wait for the gate', async () => {
   const M = await import('../src/market.js'), { catalog } = await import('../src/catalog.js'), SV = await import('../src/save.js'), s = newFarm(2);
@@ -8046,6 +8046,12 @@ await test('Build 816: the animals\' panels in the bigger font, their standing t
   const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), big = ui.match(/const BIG_TEXT = new Set\(\[(.*?)\]\)/)[1];
   for (const [fn, key, by] of [['openHenhouse', 'henhouse', 'by3'], ['openStable', 'stable', 'by4'], ['openBarn', 'barn', 'by2']]) { const i = ui.indexOf(`  ${fn}(x, y) {`), s = ui.slice(i, ui.indexOf(`    }, '${key}');`, i)), h = s.slice(s.indexOf('this.help(`')); assert.ok(big.includes(`'${key}'`)); assert.ok(s.includes(`'hen-row ${by}'`)); assert.equal(s.split('Grain, two ways').length, 2, 'said once'); assert.ok(h.includes('Grain, two ways') && h.includes('an arrow marks it'), 'in the help'); assert.ok(s.includes('either is enough'), 'and short, when there is none'); }
   for (const k of ['pond', 'stock']) assert.ok(big.includes(`'${k}'`) && ui.includes(`    }, '${k}');`)); assert.ok(ui.includes('lift it with the forklift and drive to the market'), 'how to sell one is still said');
+});
+await test('Build 817: the catalogue: a search, the kinds beside it, no folders; a friend\'s list follows as they type', async () => {
+  const fs = await import('node:fs'), ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'), i = ui.indexOf('  openCatalogue('), s = ui.slice(i, ui.indexOf("    }, 'catalogue');", i));
+  assert.ok(!s.includes('cat-fold') && !s.includes('catSort')); assert.ok(s.includes("inp.oninput = () => { this.catQ = inp.value; render();"), 'typing redraws the list, never the box'); assert.ok(s.includes("x.includes(' ' + w)"), 'from the start of a word'); for (const t of ['drawDeed(list)', 'this.ladderStrip(list)', 'drawCart(list)', 'seed merchant at the market']) assert.ok(s.includes(t), t);
+  assert.ok(ui.includes("finding = typing && focus.matches('.cat-find')") && ui.includes('if (typing && !finding && !fresh) return;'));
+  const { catalog, kitchenItems } = await import('../src/catalog.js'), g = newFarm(817), kinds = new Set([...s.matchAll(/\['(?:Kitchen|Tools)'.*?\]/g)].flatMap(m => [...m[0].matchAll(/'([^']+)'/g)].map(q => q[1]))); for (const it of [...catalog(g), ...kitchenItems(g)]) assert.ok(kinds.has(it.group), `${it.name}: ${it.group} has its place`);
 });
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);

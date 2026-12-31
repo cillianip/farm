@@ -948,7 +948,6 @@ button.small.done { background: #cfe6a8; }
 .lm-val { flex: 1; text-align: center; font-size: 9px; display: flex; align-items: center; justify-content: center; gap: 6px; }
 .lm-val i { display: inline-block; width: 14px; height: 14px; border: 2px solid #3b2314; }
 /* Build 321: the catalogue's order, and a row's group on its tag in the cheapest-first list */
-.cat-sort { display: flex; gap: 6px; margin: 6px 0 2px; }
 .cat-chip { margin-left: 6px; font-size: 7px; padding: 2px 4px; background: #e6d2a4; border: 1px solid #b08a54; color: #6b4a24; vertical-align: middle; }
 /* Build 323: the notebook's goals */
 .goal-list { display: flex; flex-direction: column; gap: 3px; margin: 4px 0 2px; }
@@ -1328,7 +1327,6 @@ html, body { overscroll-behavior: none; touch-action: manipulation; -webkit-text
 /* ---------- Build 770: the breeding bench keeps one shape: slots, glass and pockets on the left, one card of a fixed size on the right ---------- */
 #panel-box[data-key="bench"] { width: 800px; max-width: 96vw; max-height: 88vh; } #panel-box[data-key="bench"] .station-row > div:first-child { flex: 1; min-width: 0; } #panel-box[data-key="bench"] .station-row > .details { flex: 0 0 330px; height: 480px; box-sizing: border-box; overflow-y: auto; } #panel-box[data-key="bench"] .bench-go { min-width: 200px; } #panel-box[data-key="bench"] .info-btn { position: static; float: none; margin: 0 0 0 8px; }
 /* Build 788: the catalogue's kinds, folded */
-#panel-body .cat-fold { display: flex; align-items: center; gap: 10px; width: 100%; margin: 6px 0 0; padding: 10px; text-align: left; font-size: 10px; background: #ecdcb0; } #panel-body .cat-fold:hover { background: #f6e7bf; } .cat-fold i { width: 12px; font-style: normal; color: #8c5a2b; } .cat-fold b { flex: 1; font-weight: normal; } .cat-fold span { font-size: 8px; color: #6b4e2e; } #panel-body .cat-fold.on { background: #f6c453; margin-bottom: 6px; }
 .ao-seen .ao-wait { color: #8a6a44; }
 /* Build 789: the crop offer in the reading font, dark on cream */
 .haggle-card { font: 22px/1.1 VT323, monospace; color: #3b2314; } .haggle-card .haggle-say { font: 24px/1.1 VT323, monospace; color: #3b2314; } .haggle-card .haggle-pat, .haggle-card .muted { font: 20px/1.15 VT323, monospace; color: #6b4e2e; } .haggle-card b { font-weight: normal; color: #3b2314; }
@@ -1379,3 +1377,14 @@ html, body { overscroll-behavior: none; touch-action: manipulation; -webkit-text
 .big .sb-row .sb-c { width: 84px; } .big .sb-row .sb-f { width: 84px; } .big .sb-row .sb-st { width: 190px; } .big .sb-an .sb-w { min-height: 18px; } .big .pc-note { margin: 5px 0; } .big .ui-stats { margin-bottom: 6px; }
 .big .pf-card { gap: 2px; padding: 4px 6px; } .big .pond-fish { margin: 4px 0; } .big .pf-row { white-space: nowrap; }
 #panel-box.big[data-key="stock"] { width: 760px; }
+/* Build 817: the catalogue: a search on top, the kinds down the left, both stay as the list scrolls; a long description shows two lines until it is clicked */
+#panel-box.big[data-key="catalogue"] { width: 960px; } #panel-box.big[data-key="catalogue"]:has(.cat-side) { height: 88vh; } .big[data-key="catalogue"] #panel-body { padding: 0; flex: 1; }
+.cat-top { position: sticky; top: 0; z-index: 4; display: flex; align-items: center; gap: 12px; height: 54px; box-sizing: border-box; padding: 0 14px; background: #ecdcb0; border-bottom: 3px solid #3b2314; }
+.cat-find { flex: 1; min-width: 0; font: 22px/1 VT323, monospace; padding: 6px 10px; border: 2px solid #3b2314; background: #fffbe8; color: #3b2314; } .cat-find:focus { outline: none; box-shadow: 0 0 0 2px #f6c453; } .cat-find::placeholder { color: #8a7a5a; }
+.cat-wrap { display: grid; grid-template-columns: 190px 1fr; min-height: calc(100% - 54px); } .cat-wrap.one { grid-template-columns: 1fr; } .cat-list { min-width: 0; padding: 6px 12px 12px; border-left: 3px solid #3b2314; } .cat-wrap.one .cat-list { border-left: none; }
+.cat-side { position: sticky; top: 54px; align-self: start; padding: 6px 0; } #panel-body .cat-kind { display: flex; justify-content: space-between; width: 100%; margin: 0; padding: 7px 12px; font: 22px/1 VT323, monospace; text-align: left; background: none; border: none; box-shadow: none; color: #3b2314; transform: none; }
+#panel-body .cat-kind:hover { background: #e6d3a0; } #panel-body .cat-kind.none { color: #8a7a5a; } #panel-body .cat-kind.on { background: #3b2314; color: #f6e7bf; } .cat-kind i { font-style: normal; color: #3f7a1f; } .cat-kind.on i { color: #a8d88a; }
+.cat-list .cat-row { display: grid; grid-template-columns: 52px 1fr auto auto; gap: 2px 10px; margin: 5px 0; padding: 5px 8px; align-items: center; } .cat-list .cat-row > canvas { grid-row: 1 / span 3; align-self: start; } .cat-list .cat-row.small { display: flex; } .cat-list .cat-row b { font: 22px/1 VT323, monospace; } .cat-list .cat-row .grow { line-height: 1; }
+.cat-list .cat-desc { grid-column: 2 / -1; margin: 0; font-size: 19px; line-height: 1; } .cat-list .cat-desc .muted { font-size: 19px; line-height: 1; } .cat-list .cat-desc.long { cursor: pointer; } .cat-list .cat-desc.long:not(.more) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.cat-list :is(.gap, .why) { font-size: 18px; } .cat-list .cat-desc.why { color: #3f7a1f; } .cat-list .cat-chip { font: 16px/1 VT323, monospace; } .cat-list .kt-rung { font-size: 18px; line-height: 1; }
+.big .cat-money { font: 24px/1 VT323, monospace; } .cat-list .cat-row { grid-auto-rows: min-content; align-content: start; } .cat-list .cat-desc.long:not(.more) { max-height: 38px; }

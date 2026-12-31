@@ -166,7 +166,7 @@ const CONTROLS = [
 // Build 765: what the plant earns: a bed's worth, or a tree's with its beds said (Cillian: a tree takes four and read as poor)
 const earnsRows = (s, sp, beds) => { const r = S.bedRatePerDay(s, sp); return beds > 1 ? `<div class="pc-row"><span>Tree earns</span><span>${perDay(r * beds)}</span></div><div class="pc-row"><span>Each of its ${beds} beds</span><span>${perDay(r)}</span></div>` : `<div class="pc-row"><span>Bed earns</span><span>${perDay(r)}</span></div>`; };
 if (typeof document !== 'undefined' && document.addEventListener) watchZoom();
-const BIG_TEXT = new Set(['stove', 'bowl', 'oven', 'cutboard', 'mill', 'churn', 'crock', 'cold', 'cheesevat', 'henhouse', 'barn', 'stable', 'pond', 'stock']);   // Builds 815-816
+const BIG_TEXT = new Set(['stove', 'bowl', 'oven', 'cutboard', 'mill', 'churn', 'crock', 'cold', 'cheesevat', 'henhouse', 'barn', 'stable', 'pond', 'stock', 'catalogue']);   // Builds 815-817
 export class UI {
   constructor(game) {
     this.game = game; this.root = ROOT;   // Build 289
@@ -712,6 +712,7 @@ export class UI {
   }
   // The cart catalogue at the delivery sign: order now, pay now, it arrives tonight.
   openCatalogue(which = 'farm') {   // Build 242: 'kitchen' is the Kitchen supplies sign's own
+    this.catQ = ''; this.catCart = false; this.catKind = this.catKind || {};   // Build 817: the search and the cart start fresh; the kind you were on is kept
     const s = this.state, kit = which === 'kitchen', fr = which === 'freight';   // Build 373: 'freight' is the freight bay's own
     const icon = item => {
       const c = document.createElement('canvas'); c.width = 48; c.height = 48; const ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = false;
@@ -720,28 +721,10 @@ export class UI {
       return c;
     };
     this.show(fr ? 'Freight bay' : kit ? 'Kitchen supplies' : 'Cart catalogue', body => {
-      const head = el('div', 'cat-head', `<span>${kit ? `For the kitchen, labelled ${esc(S.labelOf(s))}. Pay now; the cart brings it overnight.` : 'Pay now. The cart brings it overnight.'}</span><span class="cat-money">${formatMoney(s.money)}</span>`); body.appendChild(head);
-      // tonight's cart
-      const cart = el('div', 'cart-box');
-      if (s.orders.length) {
-        cart.appendChild(el('div', 'pc-sec', `Your orders · arrive tomorrow morning · ${formatMoney(s.orders.reduce((v, o) => v + o.price, 0))}`));
-        s.orders.forEach((o, i) => { const r = el('div', 'cat-row small' + (this.justOrdered === o.id && i === s.orders.length - 1 ? ' slide-in' : '')); r.appendChild(el('div', 'grow', esc(o.name))); r.appendChild(el('div', 'cat-price', formatMoney(o.price))); const b = el('button', null, 'Cancel'); b.onclick = () => { const res = cancelOrder(s, i); if (!res.ok) { this.toastRes(res); return; } b.disabled = true; r.classList.add('fade-out'); setTimeout(() => { this.toastRes(res); this.refresh(); }, 260); }; r.appendChild(b); cart.appendChild(r); });   // Build 632: the row fades out before the cart redraws
-      } else cart.appendChild(el('div', 'muted', kit || fr ? 'No orders yet. They share the cart with the farm\'s catalogue.' : `No orders yet. Everything below is always available; the seed packets change every ${CONFIG.catalogSeedDays} days.`));
-      body.appendChild(cart);
-      if (s.deeds > 0 && !kit) {   // a deed in hand: claim first, shop after
-        const r = el('div', 'cat-row afford deed-row'); r.appendChild(icon({ id: 'deed' }));
-        r.appendChild(el('div', 'grow', `<b>Land deed ${s.deeds > 1 ? '×' + s.deeds : ''}</b><br><span class="muted">Claim one 4×4 plot next to your land. The trees on it come down.</span>`));
-        const b = el('button', 'primary', 'Claim'); b.onclick = () => { this.game.landMode = true; this.closePanel(); this.toast('Click a highlighted plot to claim it (Esc = later)'); }; r.appendChild(b); body.appendChild(r);
-      }
-      if (kit && S.ensureKitchen(s).on) this.ladderStrip(body);   // Build 258
       // the catalogue by group
-      if (!kit && !fr) body.appendChild(el('div', 'pc-note', 'Seeds are not in the catalogue: the seed merchant at the market sells them, an hour down the track. You can haggle.'));   // Build 129
       const items = fr ? freightItems(s) : kit ? kitchenItems(s) : [...catalog(s), ...bankItems(s).filter(i => i.id.startsWith('repay:') || (i.id.startsWith('loan:') && +i.id.slice(5) <= CONFIG.loan.catalogMax)).map(i => ({ ...i, afford: !i.blocked && (i.id.startsWith('loan:') || s.money > 0) }))], groups = fr ? ['Freight'] : kit ? ['Kitchen', 'Bakery', 'Ice cream', 'Soup', 'Pie', 'Brewery', 'Machines'] : ['Tools', 'Market', 'Stations', 'Online', 'Water', 'Power', 'Processing', 'Livestock', 'Fish', 'Land', 'Decorations', 'Christmas', 'Bank'];   /* Build 747: Fish was missing, so its things never showed */   /* Build 701: Brewery and Christmas were missing from the lists, so their rows never showed */   // Build 222: the Bank and the Treasury are in the Exchange; Build 239: small loans (and paying back) here too
       const subs = { Market: 'your stall, the pawnshop, and stands for your pictures; the computer in the square is free to use', Water: `the well gives ${CONFIG.pump.wellHead} tiles of flow; a pump adds tiles from where it stands; a split gives each branch what it asks for`, Power: 'line carries power, belt carries crops', Processing: 'turns crops into goods worth more', Fish: 'the water meadow, its ponds, and the fish to stock them', Brewery: 'malt and hops into ale, bottled for the van', Christmas: 'a look and a laugh, while the theme is on; what you set up stays', Bank: `small loans, one at a time, ${pct(loanRate(s))} a night on what you owe (your name in town: ${creditWord(s)}); bigger loans and bonds at the Bank in the Exchange` };
-      // Build 321: by kind (each group cheapest first) or by price (one list, cheapest first, its group on a tag): the way up
-      if (!kit) { const sw = el('div', 'cat-sort'); for (const [k, w] of [['kind', 'By kind'], ['price', 'By price']]) { const t = el('button', 'small' + ((this.catSort || 'kind') === k ? ' primary' : ''), w); t.onclick = () => { this.catSort = k; this.refresh(); }; sw.appendChild(t); } body.appendChild(sw); }
-      const byPrice = !kit && this.catSort === 'price', units = [], haves = new Map();
-      this.catTier = this.catTier || {};
+      const units = [], haves = new Map(); this.catTier = this.catTier || {}; this.catMore = this.catMore || new Set();
       for (const gname of groups) {
         const list = items.filter(i => i.group === gname); if (!list.length) continue;
         const seen = new Set();
@@ -780,23 +763,49 @@ export class UI {
             setTimeout(() => { fl.remove(); this.refresh(); }, 900);   // Build 632: the price floats for most of a second before the panel redraws (Cillian: it looked rushed)
           };
           row.appendChild(b);
-          row.appendChild(el('div', 'cat-desc', `${first.family ? `<span>${esc(item.name)}</span> · ` : ''}<span class="muted">${esc(item.blocked || item.effect)}</span>${item.why && !item.blocked ? `<br><span class="why">${esc(item.why)}</span>` : ''}`));
+          const more = this.catMore.has(item.id), d = el('div', 'cat-desc' + (more ? ' more' : ''), `${first.family ? `<span>${esc(item.name)}</span> · ` : ''}<span class="muted">${esc(item.blocked || item.effect)}</span>`);
+          if ((item.blocked || item.effect || '').length > 150) { d.classList.add('long'); d.title = more ? 'Click to fold it' : 'Click for the rest'; d.onclick = () => { if (more) this.catMore.delete(item.id); else this.catMore.add(item.id); this.refresh(); }; } row.appendChild(d);   // Build 817
+          if (item.why && !item.blocked) row.appendChild(el('div', 'cat-desc why', esc(item.why)));
           to.appendChild(row);
       };
-      if (byPrice) {   // the bank's loans and bonds keep their own place at the end
-        const shop = units.filter(u => !money(u)).sort((x, y) => cost(x) - cost(y));
-        body.appendChild(el('div', 'pc-sec', 'Cheapest first <span class="muted">· what you can\'t buy yet waits at the end</span>'));
-        for (const u of shop) drawRow(u, body, u.gname);
-        const bank = units.filter(money); if (bank.length) { body.appendChild(el('div', 'pc-sec', 'Bank')); for (const u of bank) drawRow(u, body); }
-      } else for (const gname of groups) {
-        const list = units.filter(u => u.gname === gname), have = haves.get(gname) || []; if (!list.length && !have.length) continue;
-        if (groups.length > 1) {   // Build 788 (Cillian: too long): each kind folds to its name; click to open or shut it
-          const F = this.catOpen = this.catOpen || {}, k = which + gname, n = list.filter(u => u.fam.some(f => f.afford && !f.blocked)).length, h = el('button', 'cat-fold' + (F[k] ? ' on' : ''), `<i>${F[k] ? '-' : '+'}</i><b>${gname}</b><span>${list.length ? `${n} of ${list.length} you can ${gname === 'Bank' ? 'take' : 'buy'} now` : 'you have it all'}</span>`);
-          h.onclick = () => { F[k] = !F[k]; this.game.sound.play('ui'); this.refresh(); }; body.appendChild(h); if (!F[k]) continue; if (subs[gname]) body.appendChild(el('div', 'pc-note', subs[gname][0].toUpperCase() + subs[gname].slice(1) + '.'));
-        } else body.appendChild(el('div', 'pc-sec', gname));
-        for (const u of gname === 'Bank' ? list : [...list].sort((x, y) => cost(x) - cost(y))) drawRow(u, body);
-        if (have.length) body.appendChild(el('div', 'pc-note', `You have ${have.map(esc).join(' · ')}`));
-      }
+      // tonight's cart, behind its button
+      const drawCart = to => { const cart = el('div', 'cart-box');
+      if (s.orders.length) {
+        cart.appendChild(el('div', 'pc-sec', `Your orders · arrive tomorrow morning · ${formatMoney(s.orders.reduce((v, o) => v + o.price, 0))}`));
+        s.orders.forEach((o, i) => { const r = el('div', 'cat-row small' + (this.justOrdered === o.id && i === s.orders.length - 1 ? ' slide-in' : '')); r.appendChild(el('div', 'grow', esc(o.name))); r.appendChild(el('div', 'cat-price', formatMoney(o.price))); const b = el('button', null, 'Cancel'); b.onclick = () => { const res = cancelOrder(s, i); if (!res.ok) { this.toastRes(res); return; } b.disabled = true; r.classList.add('fade-out'); setTimeout(() => { this.toastRes(res); this.refresh(); }, 260); }; r.appendChild(b); cart.appendChild(r); });   // Build 632: the row fades out before the cart redraws
+      } else cart.appendChild(el('div', 'pc-note', 'No orders yet. What you order is paid for now, and the cart brings it in the morning.'));
+      to.appendChild(cart); };
+      const drawDeed = to => { if (!(s.deeds > 0) || kit) return;   // a deed in hand: claim first, shop after
+        const r = el('div', 'cat-row afford deed-row'); r.appendChild(icon({ id: 'deed' }));
+        r.appendChild(el('div', 'grow', `<b>Land deed ${s.deeds > 1 ? '×' + s.deeds : ''}</b><br><span class="muted">Claim one 4×4 plot next to your land. The trees on it come down.</span>`));
+        const b = el('button', 'primary', 'Claim'); b.onclick = () => { this.game.landMode = true; this.closePanel(); this.toast('Click a highlighted plot to claim it (Esc = later)'); }; r.appendChild(b); to.appendChild(r);
+      };
+
+      // Build 817 (Cillian: annoying to keep clicking into the folders): a box that finds anything, the kinds always down the left, one click each
+      const able = u => u.fam.some(f => f.afford && !f.blocked), kinds = groups.filter(k => units.some(u => u.gname === k) || haves.has(k)), many = kinds.length > 1, spent = s.orders.reduce((v, o) => v + o.price, 0);
+      if (this.catKind[which] !== 'All' && !kinds.includes(this.catKind[which])) this.catKind[which] = 'All';
+      const top = el('div', 'cat-top'), inp = el('input', 'cat-find'), cb = el('button', 'small cat-cart' + (this.catCart ? ' primary' : ''), s.orders.length ? `Cart: ${s.orders.length} · ${formatMoney(spent)}` : 'Cart: empty'), wrap = el('div', 'cat-wrap' + (many ? '' : ' one')), side = el('div', 'cat-side'), list = el('div', 'cat-list');
+      inp.type = 'text'; inp.placeholder = kit ? 'Find anything: jar, oven, yeast' : fr ? 'Find anything: crane, wagon' : 'Find anything: pump, hen, belt'; inp.value = this.catQ; inp.spellcheck = false; inp.autocomplete = 'off'; cb.title = 'What you have ordered for tomorrow morning';
+      cb.onclick = () => { this.catCart = !this.catCart; this.game.sound.play('ui'); this.refresh(); body.scrollTop = 0; };
+      top.append(inp, cb, el('span', 'cat-money', formatMoney(s.money))); if (many) wrap.append(side); wrap.append(list); body.append(top, wrap);
+      const render = () => {
+        const q = this.catQ.trim().toLowerCase(), words = q.split(/[^a-z0-9]+/).filter(Boolean).map(w => (w.length > 3 ? w.replace(/s$/, '') : w)), kind = this.catKind[which]; inp.setAttribute('value', this.catQ); side.innerHTML = ''; list.innerHTML = ''; wrap.dataset.at = q ? 'find:' + q : kind;
+        const has = (txt, W = words) => { const x = ' ' + txt.toLowerCase().replace(/[^a-z0-9]+/g, ' '); return W.every(w => x.includes(' ' + w)); }, nameOf = u => `${u.first.family || ''} ${u.fam.map(f => `${f.name} ${f.tier || ''}`).join(' ')}`;
+        for (const k of ['All', ...kinds]) { const n = k === 'All' ? 0 : units.filter(u => u.gname === k && able(u)).length, b = el('button', 'cat-kind' + (!q && k === kind ? ' on' : '') + (k !== 'All' && !n ? ' none' : ''), `<span>${k}</span><i>${n || ''}</i>`); if (n) b.title = `${n} you can ${k === 'Bank' ? 'take' : 'buy'} now`; b.onclick = () => { this.catKind[which] = k; this.catQ = ''; inp.value = ''; this.catCart = false; this.game.sound.play('ui'); this.refresh(); body.scrollTop = 0; }; side.appendChild(b); }
+        if (this.catCart) drawCart(list);
+        if (q) {   // whole words from their start (hen is not in kitchen); the ones named so first, then those whose words say it
+          const hit = units.filter(u => has(`${nameOf(u)} ${u.gname} ${u.fam.map(f => f.effect || '').join(' ')}`)).sort((a, b) => has(nameOf(b)) - has(nameOf(a)) || has(b.gname) - has(a.gname) || cost(a) - cost(b)), got = [...haves.values()].flat().filter(h => has(h));
+          if (!kit && !fr && words.some(w => /^seed|^packet/.test(w))) list.appendChild(el('div', 'pc-note', 'Seeds are sold by the seed merchant at the market, an hour down the track. You can haggle.'));
+          for (const u of hit) drawRow(u, list, many ? u.gname : null); if (got.length) list.appendChild(el('div', 'pc-note', `You have ${got.map(esc).join(' · ')}`));
+          if (!hit.length && !got.length) list.appendChild(this.uiEmpty(`Nothing for "${esc(this.catQ.trim())}". Try a shorter word.`)); return;
+        }
+        drawDeed(list); if (kit && S.ensureKitchen(s).on && kind === 'All') this.ladderStrip(list);   // Build 258
+        if (kind === 'All') { list.appendChild(el('div', 'pc-note', `Pay now; the cart brings it in the morning${kit ? `, labelled ${esc(S.labelOf(s))}` : ''}.${kit || fr ? '' : ' Seeds are sold by the seed merchant at the market.'}${many ? ' Everything is here, cheapest first.' : ''}`));   // Build 129; Build 321's list by price is this one
+          for (const u of [...units].sort((a, b) => money(a) - money(b) || cost(a) - cost(b))) drawRow(u, list, many ? u.gname : null); return; }   // the bank's loans at the end
+        if (subs[kind]) list.appendChild(el('div', 'pc-note', subs[kind][0].toUpperCase() + subs[kind].slice(1) + '.'));
+        const mine = units.filter(u => u.gname === kind), have = haves.get(kind) || []; for (const u of kind === 'Bank' ? mine : mine.sort((a, b) => cost(a) - cost(b))) drawRow(u, list); if (have.length) list.appendChild(el('div', 'pc-note', `You have ${have.map(esc).join(' · ')}`));
+      };
+      inp.oninput = () => { this.catQ = inp.value; render(); body.scrollTop = 0; }; render();
     }, 'catalogue');
   }
   // The chest by the porch: your five pockets on top, the chest below. Click moves a stack across, right-click moves
@@ -1289,8 +1298,8 @@ export class UI {
     const fresh = !this.openPanel?.remote || this.openPanel.title !== m.title;
     $('panel-title').textContent = m.title; this.boxKey(m.key);
     { const hp = /^help/.test(m.how || ''); this.guideButton(m.title, m.key); this.headButton('panel-how', m.how ? { text: hp ? '?' : 'How to make it', cls: hp ? (m.how === 'help-on' ? 'on' : '') : 'text', title: hp ? 'How this works' : 'How to make it', go: () => this.game.coop.uiEvent({ type: 'how' }) } : null); }   // Build 290: a kitchen station's how-to, for a guest too (632: in words; 751: the help box's ? as on the host; 775: and this panel's own page of Farm 101)
-    const body = $('panel-body'), focus = document.activeElement, typing = focus && body.contains(focus) && /^(INPUT|TEXTAREA)$/.test(focus.tagName) && focus.type !== 'range', held = !fresh && this.slideHeld && body.contains(this.slideHeld) ? this.slideHeld : null;   /* Build 793: a slider keeps the focus once touched, so nothing the host sent showed until you clicked elsewhere */
-    if (typing && !fresh) return;   // not while they type: the next copy brings it
+    const body = $('panel-body'), focus = document.activeElement, typing = focus && body.contains(focus) && /^(INPUT|TEXTAREA)$/.test(focus.tagName) && focus.type !== 'range', finding = typing && focus.matches('.cat-find'), held = !fresh && this.slideHeld && body.contains(this.slideHeld) ? this.slideHeld : finding && !fresh ? focus : null, at0 = body.querySelector('[data-at]')?.dataset.at;   /* Build 793: a slider keeps the focus once touched, so nothing the host sent showed until you clicked elsewhere */
+    if (typing && !finding && !fresh) return;   // not while they type: the next copy brings it (Build 817: but the catalogue's search shows what it finds as they type)
     const sc = body.scrollTop, before = fresh ? [] : [...body.querySelectorAll('canvas[data-pic]')];
     if (fresh) { body.innerHTML = m.html; body.style.minHeight = ''; }
     else { body.querySelectorAll('.sent').forEach(e => { e.classList.remove('sent'); if (!e.classList.length) e.removeAttribute('class'); });   // Build 478: a copy sent again replaces only the rows that changed: the rest keep their pictures, their place and their size (every row rebuilt blinked its icons and made the bench jump about)
@@ -1299,7 +1308,7 @@ export class UI {
       else if (held) return;   // rows come or go: once they let go of it
       else body.innerHTML = m.html;
     }
-    body.scrollTop = sc;
+    body.scrollTop = body.querySelector('[data-at]')?.dataset.at === at0 ? sc : 0;
     if (this.minePath && performance.now() - (this.mineAt || 0) < 1500) { const mine = pathFrom(body, this.minePath); if (mine && mine.tagName === 'INPUT' && mine.type === 'range') mine.value = this.mineVal; }   // Build 751: a slider you moved in the last moment and a half keeps your value: copies sent while you dragged arrive after it
     const cache = this.picCache || (this.picCache = new Map()); if (cache.size > 400) cache.clear();   // Build 290: pictures kept, so a panel sent again draws at once (no blink)
     const imgs = (m.pics || []).map(u => { let im = cache.get(u); if (!im) { im = new Image(); im.src = u; cache.set(u, im); } return im; });
@@ -1312,7 +1321,7 @@ export class UI {
     if (this.remoteReady) return; this.remoteReady = true; const body = $('panel-body');
     const spot = (c, ev) => { const r = c.getBoundingClientRect(); return r.width && r.height ? { fx: +((ev.clientX - r.left) / r.width).toFixed(4), fy: +((ev.clientY - r.top) / r.height).toFixed(4) } : {}; };   // Build 290: where on a canvas, as a share of it
     const send = (type, e, value) => { const p = pathTo(body, e); if (p) this.game.coop.uiEvent({ type, path: p, value, ...(e.tagName === 'CANVAS' && window.event ? spot(e, window.event) : {}), shift: !!window.event?.shiftKey, text: e.closest('button') ? (e.textContent || '').trim().slice(0, 40) : '', sig: e.closest('.pslot')?.dataset.k ?? null }); if (p && (type === 'click' || type === 'contextmenu')) { const b = e.closest('button, .pslot:not(.empty)'); if (b) { b.classList.add('sent'); setTimeout(() => b.classList.remove('sent'), 1200); } } };   /* 798: it looks pressed until the host's answer redraws it */   // Build 290: words checked on buttons only: a slot's count changes as it is clicked
-    body.addEventListener('click', e => { if (!this.openPanel?.remote) return; e.preventDefault(); e.stopPropagation(); if (dragged) return; if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && e.target.type !== 'checkbox' && e.target.type !== 'radio') return; send('click', e.target); }, true);
+    body.addEventListener('click', e => { if (!this.openPanel?.remote) return; e.preventDefault(); e.stopPropagation(); if (dragged) return; if (e.target.closest('button') && document.activeElement?.matches?.('.cat-find')) document.activeElement.blur(); if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && e.target.type !== 'checkbox' && e.target.type !== 'radio') return; send('click', e.target); }, true);
     body.addEventListener('contextmenu', e => { if (!this.openPanel?.remote) return; e.preventDefault(); e.stopPropagation(); send('contextmenu', e.target); }, true);   // right-click moves one
     body.addEventListener('change', e => { if (this.openPanel?.remote) send('change', e.target, e.target.type === 'checkbox' || e.target.type === 'radio' ? e.target.checked : e.target.value); }, true);
     body.addEventListener('input', e => { if (!this.openPanel?.remote) return; send('input', e.target, e.target.value); this.mineAt = performance.now(); this.minePath = pathTo(body, e.target); this.mineVal = e.target.value; }, true);   /* Build 751: what you just set, kept over late copies */
