@@ -30,7 +30,12 @@ const effs = state => state.effects || (state.effects = {});
 // how strong an effect is now (0 when it isn't on you)
 export const fx = (state, k) => { const e = state.effects?.[k]; return e && e.until > state.minutes ? e.power : 0; };
 // what is on you, in order: { k, name, good, says, power, left (minutes), share (of its time still to run) }
-export const activeEffects = state => ORDER.filter(k => fx(state, k) > 0).map(k => { const e = state.effects[k], left = e.until - state.minutes; return { k, ...EFFECTS[k], power: e.power, from: e.from, left, share: Math.max(0, Math.min(1, left / Math.max(1, e.until - e.from))) }; });
+// Build 819 (Cillian: stronger drinks another kind of tipsy): small beer I, ale and the bar's mug II, strong III; drinks add up
+export const tipsyLevel = p => { const L = CONFIG.brew.drink.levels; return !(p > 0) ? 0 : p >= L[1] - 1e-9 ? 3 : p >= L[0] - 1e-9 ? 2 : 1; };
+export const tipsyOf = state => tipsyLevel(fx(state, 'tipsy'));
+export const tipsyWord = state => ['', 'Tipsy I', 'Tipsy II', 'Tipsy III'][tipsyOf(state)];
+const TIPSY_SAYS = ['', 'Rosy cheeks, and your feet wander a little', 'You stumble now and then, and the edges go soft', 'Seeing double. Was that tree always a cow?'];
+export const activeEffects = state => ORDER.filter(k => fx(state, k) > 0).map(k => { const e = state.effects[k], left = e.until - state.minutes; return { k, ...EFFECTS[k], ...(k === 'tipsy' ? { name: tipsyWord(state), says: TIPSY_SAYS[tipsyOf(state)] } : {}), power: e.power, from: e.from, left, share: Math.max(0, Math.min(1, left / Math.max(1, e.until - e.from))) }; });
 // a fresh dose: as long again from now, and the stronger of the two
 export function addEffect(state, k, mins, power = 1) {
   if (!(mins > 0) || !(power > 0)) return; const E = effs(state), now = state.minutes, was = fx(state, k) ? E[k] : null;
@@ -41,6 +46,7 @@ export function effectsTick(state) {
   const E = state.effects; if (!E) return;
   for (const k of Object.keys(E)) { if (E[k].until > state.minutes) continue; const p = E[k].power; delete E[k];
     if (k === 'sugar') { addEffect(state, 'dip', F().dip.mins, p); state.energy = Math.max(0, state.energy - F().dip.energy * p); }
+    if (k === 'tipsy') { const D = CONFIG.brew.drink, lv = tipsyLevel(p); if (lv > 1) addEffect(state, 'tipsy', D.stepMins, D.stepTo[lv - 2]); }   // Build 819: a level at a time
     if (k === 'fed') state.energy = Math.min(state.energy, state.energyMax); }   // Build 431: the bigger bar goes with it
 }
 // Build 431: the energy bar's top: bigger while you are well fed

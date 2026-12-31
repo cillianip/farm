@@ -2,6 +2,8 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 819, lines: ['Tipsy comes in three levels. A small beer: rosy cheeks and wandering feet.', 'An ale: you stumble, and the edges go soft. A strong one: you see double,', 'and was that tree always a cow? It wears off a level at a time.', 'The screen sways less than before, and Settings turns those effects off.',
+    'Fixed: you can drink your own ale, wine, cider and mead: click yourself.'] },
   { build: 818, lines: ['Co-op: a friend\'s order no longer draws the catalogue over the host\'s screen.', 'Buy the kitchen, the bakery or a truck and its page opens for you, not the', 'host. The others get a short line, or the page too: Settings, Co-op.'] },
   { build: 817, lines: ['The catalogue has a search: type pump, hen or belt and there it is.', 'Its kinds are always down the left, one click each, with how many you can', 'afford. No more folders. What you ordered is behind the Cart button.'] },
   { build: 816, lines: ['Bigger words for the animals: coop, barn, stable, pond and stock board. The', 'animals show without scrolling; the long tips are behind the ?.'] },

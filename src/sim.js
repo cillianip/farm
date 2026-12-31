@@ -67,7 +67,7 @@ export * from './factory.js';   // Build 254
 export * from './ladder.js';   // Build 258
 export * from './sugar.js';   // Build 796
 export * from './problems.js';   // Build 260
-import { effectsTick, hungerMul, thirstMul, walkMul, workMul, badOf, goodOf, rawOf, dishFood, isEatenDish, addEffect, energyCap, actMul, quirksOf } from './food.js';
+import { effectsTick, hungerMul, thirstMul, walkMul, workMul, badOf, goodOf, rawOf, dishFood, isEatenDish, addEffect, energyCap, actMul, quirksOf, tipsyWord } from './food.js';
 export * from './food.js';   // Build 270
 import { vanNight, vanPusherPass, foodCrate, produceCrate, isFoodItem, foodRefusal, vanStop, parkVan, inVanPadOf, vanFood } from './van.js';
 export * from './van.js';   // Build 275
@@ -789,6 +789,7 @@ export function drink(state, clean = false) {
   if (!clean) { const D = CONFIG.clean.drink; addEffect(state, 'salty', D.mins, D.power); return { ok: true, msg: '', float: `Brackish${energy > 0 ? `  +${energy} energy` : ''} · you'll be thirsty again sooner` }; }   // Build 349: the well's water
   return { ok: true, msg: '', float: energy > 0 ? `Refreshing  +${energy} energy` : 'Refreshing' };
 }
+export const drinkWord = it => (it.brewKind && it.brewKind !== 'ale' ? it.brewKind : it.strength === 'small' ? 'small beer' : 'ale');
 export function eat(state, slotIndex) {
   const it = state.inventory.slots[slotIndex];
   if (it?.kind === 'milk') {   // Build 468: a bottle of milk, drunk from the pocket: most of a drink of water and a little food
@@ -801,13 +802,13 @@ export function eat(state, slotIndex) {
     const D = CONFIG.brew.drink, th = state.thirst ?? 100; if (th >= 95 && state.hunger >= 97) return fail('Not thirsty');
     const dt = Math.min(100 - th, D.thirst), df = Math.min(100 - state.hunger, D.food), energy = Math.round(CONFIG.needs.drinkEnergy * dt / 100 + df * CONFIG.needs.eatEnergyPerHunger), power = D.power[it.strength] ?? D.power.session; removeFromSlot(state.inventory, slotIndex, 1);
     state.thirst = th + dt; state.hunger += df; state.energy = Math.min(energyCap(state), state.energy + energy); addEffect(state, 'tipsy', D.mins, Math.min(D.max, tipsyNow(state) + power));
-    return { ok: true, msg: '', float: `Drank the ${it.strength === 'small' ? 'small beer' : 'ale'}${energy > 0 ? `  +${energy} energy` : ''} · tipsy`, gain: df, energy };
+    return { ok: true, msg: '', float: `Drank the ${drinkWord(it)}${energy > 0 ? `  +${energy} energy` : ''} · ${tipsyWord(state)}`, gain: df, energy };
   }
   if (it?.kind === 'ale') {   // Build 499: a mug of ale from the racecourse bar: a long drink and a bite
     const A = RACECOURSE.ale, th = state.thirst ?? 100; if (th >= 95 && state.hunger >= 97) return fail('Not thirsty');
     const dt = Math.min(100 - th, A.thirst), df = Math.min(100 - state.hunger, A.food), energy = Math.round(CONFIG.needs.drinkEnergy * dt / 100 + df * CONFIG.needs.eatEnergyPerHunger); removeFromSlot(state.inventory, slotIndex, 1);
     state.thirst = th + dt; state.hunger += df; state.energy = Math.min(energyCap(state), state.energy + energy); { const D = CONFIG.brew.drink; addEffect(state, 'tipsy', D.mins, Math.min(D.max, tipsyNow(state) + D.mug)); }   // Build 545: and an hour's wander in the legs (652: each drink adds to it)
-    return { ok: true, msg: '', float: `A long pull of ale${energy > 0 ? `  +${energy} energy` : ''}`, gain: df, energy };
+    return { ok: true, msg: '', float: `A long pull of ale${energy > 0 ? `  +${energy} energy` : ''} · ${tipsyWord(state)}`, gain: df, energy };
   }
   if (it?.kind === 'slice') {   // Build 251: bread off the cutting board
     if (state.hunger >= 97) return fail('Not hungry'); const frozen = isFrozen(it, state.minutes); if (isSpoiled(it, state.minutes)) return fail('It has gone mouldy: that is for the compost');   // Build 431: frozen bread is eaten anyway, with a brain freeze

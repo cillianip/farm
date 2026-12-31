@@ -1094,6 +1094,11 @@ export const henHatOverlay = (fat = false, rooster = false) => sprite(`henhat2${
   const x0 = fat ? 10 : 8;   // the hen: the brim over her comb's base, the cone where the comb was, the bobble forward
   P.rect(x0, 4, 6, 1, white); P.rect(x0 + 1, 3, 4, 1, red); P.rect(x0 + 2, 2, 3, 1, red); P.rect(x0 + 3, 1, 2, 1, red); P.px(x0 + 1, 3, redLo); P.px(x0 + 2, 2, redLo); P.px(x0 + 4, 0, redLo); P.px(x0 + 5, 0, white);
 });
+// Build 819: what a hen seems to wear at Tipsy III: a striped cone with a bobble, on the hat's own sheet
+export const henPartyOverlay = (fat = false, rooster = false, v = 0) => sprite(`henparty${fat ? 'f' : ''}${rooster ? 'r' : ''}${v}`, fat ? 17 : 15, (rooster ? 16 : 15) + 5, P => {
+  const [a, b] = [['#e0483e', '#f6c453'], ['#4a86d8', '#fff6d8'], ['#9a58c0', '#8ad06a']][v % 3], x = (rooster ? 9 : fat ? 10 : 8), d = rooster ? 2 : 0;
+  P.rect(x, 6 + d, 5, 1, a); P.rect(x + 1, 5 + d, 3, 1, b); P.rect(x + 1, 4 + d, 3, 1, a); P.px(x + 2, 3 + d, b); P.px(x + 2, 2 + d, a); P.px(x + 2, 1 + d, '#fff6d8');
+});
 export const cowAntlersOverlay = () => sprite('cowantlers', 26, 21, P => {
   const br = '#6b4a2c', brHi = '#8a6540';
   for (const bx of [21, 24]) { P.rect(bx, 3, 1, 4, br); P.px(bx, 2, brHi); P.px(bx - 1, 1, br); P.px(bx - 1, 0, brHi); P.px(bx + 1, 3, br); P.px(bx + 2, 2, brHi); }

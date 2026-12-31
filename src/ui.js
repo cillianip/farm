@@ -38,7 +38,7 @@ import { CHAPTERS, entries as guideEntries, find as guideFind, panelLink, tileLi
 import { webLogo } from './render/web.js';   // Build 408   // Build 399 (407: the cold room's)
 import * as DIAG from './diag.js';
 import { CHANGES } from './changes.js';   // Build 365
-import { friendPages, setFriendPages } from './prefs.js';
+import { friendPages, setFriendPages, tipsyScreen, setTipsyScreen } from './prefs.js';
 import { festive, festivePref, setFestive } from './festive.js';   // Build 622
 import { drawStand, drawOffer, drawPictures } from './render/offer.js';   // Build 761
 import * as DL from './dealer.js';
@@ -4430,6 +4430,7 @@ export class UI {
       for (const [label, sc] of [['Close', 4], ['Wide', 3]]) { const b = el('button', CONFIG.scale === sc ? 'primary small' : 'small', label); b.onclick = () => { try { localStorage.setItem('farm-scale', String(sc)); } catch {} g.save(); location.reload(); }; vrow.appendChild(b); }
       vrow.appendChild(el('span', 'muted', 'reloads the page'));
       body.appendChild(vrow);
+      { const row = el('label', 'set-row'), xb = el('input'); xb.type = 'checkbox'; xb.className = 'set-tipsy'; xb.checked = tipsyScreen(); xb.onchange = () => setTipsyScreen(xb.checked); row.append(xb, el('span', null, 'Tipsy: soft edges and seeing double')); body.append(row, el('div', 'pc-note', 'Off: you still stumble about, but the screen stays clear and still.')); }   // Build 819
       const rrow = el('div', 'set-row'); rrow.appendChild(el('span', null, 'Drawing'));
       for (const [label, mode] of [['Sharp', 'sharp'], ['Fast', 'fast']]) { const b = el('button', CONFIG.render === mode ? 'primary small' : 'small', label); b.onclick = () => { try { localStorage.setItem('farm-render', mode); } catch {} g.save(); location.reload(); }; rrow.appendChild(b); }
       rrow.appendChild(el('span', 'muted', 'Fast helps an old machine'));
