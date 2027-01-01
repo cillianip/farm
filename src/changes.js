@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 835, lines: ['More work in the kitchen. Still nothing to see yet.'] },
   { build: 834, lines: ['Getting the kitchen ready for something new. Nothing to see yet.'] },
   { build: 833, lines: ['Bigger text at the Exchange, the Bank and the Treasury.', 'They fit without the long scroll: tabs for orders, numbers and your bonds.', 'How the Exchange works is behind its ? button now.'] },
   { build: 832, lines: ['Bigger text at the casino tables and the racecourse, same size panels.', 'Rotten Egg and the standings fit without scrolling.'] },

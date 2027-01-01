@@ -1,6 +1,7 @@
 // The kitchen's art (Build 242): quarry-tile floor, the iron range with its copper pot, jam jars under your label, the
 // dispatch crate and the grocer's van. 1 unit = 1 pixel, cached by what they show.
 import { CONFIG } from '../config.js';   /* Build 834 */
+import { cakeBoxIcon, cakeTones } from './cakeart.js';   /* Build 835 */
 import { wheelIcon, wheelTones, cshelfSprite } from './cave.js';   // Build 436
 import { pixelDrawer, makeCanvas, hsl, ownOutline, LABEL } from './palette.js';   /* 603: the label shared; 605: the shadows gone */
 import { drawText, textWidth } from './font.js';
@@ -629,6 +630,19 @@ export function pieTrayIcon(c = [38, 0.4, 0.82], fill = null, lid = null) {
     for (const cx of [4, 12]) drawPieTop(P, cx, 8, 4, 2, c, fill, fill ? lid || 'closed' : null, fill ? 1 : 0, true, 1);
   });
 }
+// Build 835: the decorating table (16×22): a painted bench with a steel turning stand, the cake on it as it stands, piping bags on a rail
+export function cakeTableSprite(n = 0, icing = null, edge = null) {
+  return sprite(`caketable${n}${icing}${edge}`, 16, 22, P => {
+    const w = '#8fb3ad', wl = '#b9d4cf', wd = '#64877f', dk = '#3f5b55', hue = k => CONFIG.kitchen.cake.colours[k].c; P.rect(1, 20, 14, 2, 'rgba(30,20,10,0.28)');
+    P.rect(0, 12, 16, 3, '#e2bf88'); P.rect(0, 12, 16, 1, '#f3dcb0'); P.rect(0, 14, 16, 1, '#a87f49'); P.rect(1, 15, 14, 6, w); P.rect(1, 15, 14, 1, wd); P.rect(1, 16, 1, 5, wl); P.rect(14, 15, 1, 6, dk); P.rect(7, 16, 1, 5, wd); P.rect(8, 16, 1, 5, wl); P.px(5, 18, '#f3dcb0'); P.px(10, 18, '#f3dcb0'); P.rect(1, 20, 14, 1, dk);
+    P.rect(6, 11, 4, 1, '#8b93a0'); P.rect(2, 10, 12, 1, '#dfe5ee'); P.rect(3, 11, 10, 1, '#8b93a0');
+    const c = icing ? hue(icing) : [34, 0.58, 0.62], W = [10, 7, 4], h = n === 3 ? 3 : n === 2 ? 3 : 4; for (let i = 0; i < n; i++) { const q = W[i], x = 8 - Math.ceil(q / 2), y = 10 - h * (i + 1); P.rect(x, y, q, h, tint(c)); P.rect(x, y, 1, h, tint(c, 0.05)); P.rect(x + q - 2, y, 2, h, tint(c, -0.11)); P.rect(x, y, q, 1, icing ? tint(c, 0.06) : tint(c, 0.1)); if (edge) for (let a = 0; a < q; a += 2) { P.px(x + a, y, tint(hue(edge), 0.03)); P.px(x + a, y + h - 1, tint(hue(edge), -0.06)); } }
+  }, 'own');
+}
+// a cake box, flat side up and empty (16×16): card with a clear front, no ribbon yet
+export function emptyCakeBoxIcon() {
+  return sprite('cakeboxempty', 16, 16, P => { const c = '#ead9b4', l = '#f8ecd0', d = '#c2a674'; P.rect(1, 5, 14, 10, c); P.rect(1, 5, 14, 1, l); P.rect(14, 6, 1, 9, d); P.rect(1, 14, 14, 1, d); P.rect(3, 7, 10, 6, '#8f7448'); P.rect(3, 7, 10, 1, '#6f5733'); P.rect(4, 8, 1, 3, '#d8ccb0'); P.rect(5, 8, 1, 1, '#d8ccb0'); P.rect(2, 2, 12, 3, l); P.rect(2, 4, 12, 1, d); P.rect(3, 1, 10, 1, c); }, 'own');
+}
 // Build 834: cake tins (16×16): round and straight-sided, steel, one behind the other; batter in them when they are filled
 export function cakeTinIcon(n = 3, c = null) {
   return sprite(`caketin${n}${ckey(c)}`, 16, 16, P => {
@@ -1081,6 +1095,7 @@ export function bakeryLook(S, state, o, frame = 0) {
   if (o.kind === 'cheesevat') { const ph = S.vatPhase(state, o); return cheeseVatSprite(ph === 'fill' ? ((o.milk || []).length ? 'milk' : 'empty') : ph, o.cuts || 0, frame); }   // Build 436
   if (o.kind === 'mill') return millSprite(S.grainIn(o) > 0, S.flourIn(o) ? S.mixTint(state, o.out) : null, frame);
   if (o.kind === 'crock') { const st = S.crockStage(o); return crockSprite(st === 'empty' ? ((o.pressed || 0) >= 2 ? 'pulp' : o.fruit?.length ? 'fruit' : 'empty') : st, st === 'live' ? Math.min(3, Math.ceil((o.yeast || 0) / 13)) : 0, frame % 2); }
+  if (o.kind === 'caketable') { const n = S.cakeOn(o), q = n && o.cake.ops.length ? cakeTones(o.cake) : null; return cakeTableSprite(n, q?.icing, q && o.cake.ops.some(p => p.t === 'shell' || p.t === 'rose') ? q.edge : null); }   /* Build 835 */
   if (o.kind === 'bowl' && o.mix) { const M = o.mix, ic = M.type === 'icing', n = S.mixIn(o), c = ic ? S.icingHue(S.icingColour(state, M)).c : n && M.flour?.length ? S.mixTint(state, M.flour) : null; return bowlSprite(!n ? 'empty' : ic ? (M.stir ? 'dough' : 'flour') : M.stir ? 'wet' : 'flour', 0, ic || !M.stir || !c ? c : [46, 0.7, 0.72]); }   /* Build 834 */
   if (o.kind === 'bowl') { const n = S.doughIn(o), c = n ? S.mixTint(state, o.flour) : null, p = o.proof || 0; return bowlSprite(!n ? 'empty' : (o.knead || 0) >= 100 ? 'rise' : o.knead ? 'dough' : o.water ? 'wet' : 'flour', (o.knead || 0) >= 100 ? (p > 125 ? 1 : p > 110 ? 2 : Math.min(4, 1 + Math.floor(p / 28))) : 0, c); }
   return ovenSprite(o.heat || 0, o.ready ? o.ready.colours?.[0] : o.tray ? S.breadColours(state, o.tray)[0] : null, !!o.burnt, S.isCakeTray(o.tray) ? null : o.ready?.dish === 'pie' ? o.ready.colours?.[1] || [350, 0.6, 0.4] : o.tray?.pie ? o.tray.pie.hue || [350, 0.6, 0.4] : null, S.isCakeTray(o.tray) ? o.tray.layers : 0);
@@ -1120,6 +1135,7 @@ export function kitchenIcon(it) {
     case 'salt': return saltIcon();
     case 'breadbag': return breadBagIcon();
     case 'tray': return it.dough?.shape === 'pastry' ? pieTrayIcon(it.tint, it.dough.pie ? pieFill(it.dough.pie) : null, it.dough.pie?.lid) : trayIcon(it.dough?.shape, it.tint);   // Build 294: pastry, and pies to bake
+    case 'caketable': return square('caketable', cakeTableSprite(2, 'pink', 'cream')); case 'cakebox': case 'cakeboxes': return emptyCakeBoxIcon(); case 'cake': return cakeBoxIcon(it);   /* Build 835 */
     case 'caketin': case 'caketins': return cakeTinIcon(it.cake?.layers || 3, it.tint || null); case 'layer': return cakeLayerIcon(it.tint); case 'icing': return icingIcon(CONFIG.kitchen.cake.colours[it.colour]?.c);   /* Build 834 */
     case 'piebox': return pieBoxIcon();
     case 'mill': return square('mill', millSprite(true, [38, 0.5, 0.85]));

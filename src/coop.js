@@ -56,9 +56,10 @@ const QUIET = new Proxy({}, { get: () => () => {} });
 const quick = (l, m) => l.quick ? l.quick(m) : l.behind ? false : l.send(m);
 
 // Build 291: the cellar's games a guest plays on their own screen (drawn there, smoothly), and the moves they may ask of the host
-export const LOCAL_GAMES = ['openWheel', 'openBasket', 'openRace', 'openEgg', 'openClock', 'openCrash', 'openBlackjack', 'openPachinko', 'openPlinko', 'openCutboard', 'openRoots', 'openComputer', 'openOffer', 'openPictures', 'openEasel', 'openFault'];   /* Build 738: Root war was left off: a guest's bets never went on */
-export const LOCAL_KEYS = new Set(['stand', 'raceres', 'wheel', 'basket', 'roots', 'egg', 'crash', 'bj', 'pk', 'plinko', 'cutboard', 'computer', 'artoffer', 'pictures', 'easel', 'fault']);
-const S_MOVES = new Set(['layOutLots', 'takeBackLots', 'sellFishLot', 'nameHorse', 'buyAle', 'sellCask', 'toRidingSchool', 'placeBet', 'addHorse', 'feedStable', 'mountHorse', 'dismountHorse', 'sellCow', 'cutCow', 'markForButcher', 'takeMilk', 'addCow', 'feedBarn', 'takeEggs', 'takeEgg', 'pickHen', 'addHen', 'crateBird', 'setHatch', 'sellBirds', 'cutBirds', 'releaseBirds', 'crateToBarrow', 'chopAt', 'cutBread', 'cutCheese', 'takeChopped', 'takeSlices', 'offBoard', 'putOnBoard', 'fillPie', 'unfillPie', 'setLid', 'closePie']);   // Build 294: and filling a pie   // Build 292: the cutting board's, at (x, y)
+export const LOCAL_GAMES = ['openWheel', 'openBasket', 'openRace', 'openEgg', 'openClock', 'openCrash', 'openBlackjack', 'openPachinko', 'openPlinko', 'openCutboard', 'openCakeTable', 'openRoots', 'openComputer', 'openOffer', 'openPictures', 'openEasel', 'openFault'];   /* Build 738: Root war was left off: a guest's bets never went on */
+export const LOCAL_KEYS = new Set(['stand', 'raceres', 'wheel', 'basket', 'roots', 'egg', 'crash', 'bj', 'pk', 'plinko', 'cutboard', 'caketable', 'computer', 'artoffer', 'pictures', 'easel', 'fault']);
+const CAKE_MOVES = new Set(['putLayer', 'takeLayer', 'saveDeco', 'boxCake', 'binCake']);   /* Build 835: the decorating table */
+const S_MOVES = new Set([...CAKE_MOVES, 'layOutLots', 'takeBackLots', 'sellFishLot', 'nameHorse', 'buyAle', 'sellCask', 'toRidingSchool', 'placeBet', 'addHorse', 'feedStable', 'mountHorse', 'dismountHorse', 'sellCow', 'cutCow', 'markForButcher', 'takeMilk', 'addCow', 'feedBarn', 'takeEggs', 'takeEgg', 'pickHen', 'addHen', 'crateBird', 'setHatch', 'sellBirds', 'cutBirds', 'releaseBirds', 'crateToBarrow', 'chopAt', 'cutBread', 'cutCheese', 'takeChopped', 'takeSlices', 'offBoard', 'putOnBoard', 'fillPie', 'unfillPie', 'setLid', 'closePie']);   // Build 294: and filling a pie   // Build 292: the cutting board's, at (x, y)
 const CZ_MOVES = new Set(['spinWheel', 'wheelLog', 'basketStart', 'basketDraw', 'basketCash', 'rootsPost', 'rootsNext', 'rootsStart', 'eggStart', 'eggPlay', 'eggCall', 'eggNextRound', 'eggBotStep', 'eggSeen', 'crashStart', 'crashCash', 'crashEnd', 'bjDeal', 'bjHit', 'bjStand', 'bjDouble', 'bjSplit', 'pkShoot', 'pkFeed', 'plinkoDrop']);
 export const COOP_BACKUP_KEY = 'farm-coop-backup';
 const NO_LINK = 'Could not reach the other device. Check you are both on the same Wi-Fi, and turn off any VPN on both. Then the host makes a new code and you swap again.';
@@ -225,7 +226,7 @@ export class Coop {
   czDo(C, m) {
     const g = this.game; let r = { ok: false, msg: '' }, cel = null, tile = null;
     if (m.mod === 'S' ? S_MOVES.has(m.name) && Array.isArray(m.args) && Number.isInteger(m.args[0]) && Number.isInteger(m.args[1]) : CZ_MOVES.has(m.name) && Array.isArray(m.args)) g.asGuest(C, () => {
-      if (m.mod === 'S') { const w = g.state.world, [x, y] = m.args; if (w.tiles[y * w.w + x]?.obj?.kind !== 'cutboard') return; r = S[m.name](g.state, ...m.args) ?? { ok: true, msg: '' }; tile = { i: y * w.w + x, obj: JSON.parse(JSON.stringify(w.tiles[y * w.w + x].obj)) }; }
+      if (m.mod === 'S') { const w = g.state.world, [x, y] = m.args; if (w.tiles[y * w.w + x]?.obj?.kind !== (CAKE_MOVES.has(m.name) ? 'caketable' : 'cutboard')) return; r = S[m.name](g.state, ...m.args) ?? { ok: true, msg: '' }; tile = { i: y * w.w + x, obj: JSON.parse(JSON.stringify(w.tiles[y * w.w + x].obj)) }; }
       else { r = CZ[m.name](g.state, ...m.args) ?? { ok: true, msg: '' }; cel = JSON.parse(JSON.stringify(CZ.ensureCellar(g.state))); } });
     C.link.send({ t: 'czr', id: m.id, r, cel, tile, money: g.state.money }); g.save(); this.touched(C, true);
   }
