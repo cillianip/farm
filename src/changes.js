@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 833, lines: ['Bigger text at the Exchange, the Bank and the Treasury.', 'They fit without the long scroll: tabs for orders, numbers and your bonds.', 'How the Exchange works is behind its ? button now.'] },
   { build: 832, lines: ['Bigger text at the casino tables and the racecourse, same size panels.', 'Rotten Egg and the standings fit without scrolling.'] },
   { build: 831, lines: ['A horse\'s speed bar fills to match its km/h.'] },
   { build: 830, lines: ['Drunk, you fall flat on your face, on the farm and on the road.', 'Drunk hands miss, and at Tipsy III they do the bed beside instead.', 'Nothing is ever dropped or lost by it.'] },

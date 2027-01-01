@@ -8150,6 +8150,12 @@ await test('Build 832: the casino and race panels read in the bigger font, each 
   const W = { wheel: 660, basket: 660, roots: 660, egg: 660, bj: 660, pk: 640, pkc: 560, plinko: 820, crash: 990, cashier: 540, bookie: 540, stand: 540, snacks: 540, raceres: 540, course: 540 };
   for (const [k, w] of Object.entries(W)) { assert.ok(big.includes(`'${k}'`), k); assert.ok(ui.includes(`}, '${k}');`), k + ' is a panel'); assert.ok([...css.matchAll(/#panel-box\.big([^{}]*)\{ width: (\d+)px/g)].some(m => m[1].includes(`[data-key="${k}"]`) && +m[2] === w), `${k} ${w}`); }
 });
+await test('Build 833: the Exchange, Bank and Treasury in the bigger font, as wide as before; tabs keep them in one view', async () => {
+  const fs = await import('node:fs'), rd = f => fs.readFileSync(new URL(f, import.meta.url), 'utf8'), ui = rd('../src/ui.js'), css = rd('../style.css'), big = ui.match(/const BIG_TEXT = new Set\(\[(.*?)\]\)/)[1];
+  for (const [k, w] of [['ex', 820], ['bank', 600], ['treasury', 680]]) { assert.ok(big.includes(`'${k}'`), k); assert.ok(css.includes(`#panel-box.big[data-key="${k}"] { width: ${w}px`), k); }
+  const X = ui.slice(ui.indexOf('  openExchange() {'), ui.indexOf('  exDrawChart(cv')), T = ui.slice(ui.indexOf('  openTreasury() {'), ui.indexOf('  cashDone(delta'));
+  for (const q of ["exT === 'numbers'", "exT === 'orders'", 'left.appendChild(tr)', 'left.appendChild(nw)', 'this.help(`']) assert.ok(X.includes(q), q); for (const q of ['lend', 'bonds', 'rates']) assert.ok(T.includes(`tab === '${q}'`), q);
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
