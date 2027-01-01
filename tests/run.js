@@ -8145,6 +8145,11 @@ await test('Build 830: drunk: falls on the road laid out once, time face down no
 await test('Build 831: the speed bar fills by the km/h beside it', async () => {
   const ui = (await import('node:fs')).readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8'); assert.ok(ui.includes('num(sv) / Math.max(1, num(gv))') && !ui.includes('Math.min(1, sv / gv)'));
 });
+await test('Build 832: the casino and race panels read in the bigger font, each as wide as before', async () => {
+  const fs = await import('node:fs'), rd = f => fs.readFileSync(new URL(f, import.meta.url), 'utf8'), ui = rd('../src/ui.js'), css = rd('../style.css'), big = ui.match(/const BIG_TEXT = new Set\(\[(.*?)\]\)/)[1];
+  const W = { wheel: 660, basket: 660, roots: 660, egg: 660, bj: 660, pk: 640, pkc: 560, plinko: 820, crash: 990, cashier: 540, bookie: 540, stand: 540, snacks: 540, raceres: 540, course: 540 };
+  for (const [k, w] of Object.entries(W)) { assert.ok(big.includes(`'${k}'`), k); assert.ok(ui.includes(`}, '${k}');`), k + ' is a panel'); assert.ok([...css.matchAll(/#panel-box\.big([^{}]*)\{ width: (\d+)px/g)].some(m => m[1].includes(`[data-key="${k}"]`) && +m[2] === w), `${k} ${w}`); }
+});
 if (process.env.TIMING) for (const [ms, n] of TIMES.sort((a, b) => b[0] - a[0]).slice(0, 15)) console.log(String(ms).padStart(7), 'ms ', n.slice(0, 90));   // Build 228: the slowest tests
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
