@@ -2,6 +2,7 @@
 // short lines of every update since then, newest first. Add a line or two here with each build: what a player notices,
 // in a few words, never how it works inside.
 export const CHANGES = [
+  { build: 836, lines: ['Cakes! Open them on the kitchen ladder: 100 bread at Good or better.', 'You also need a stall licence, 500 people who know you, and $75,000.', 'Once a day somebody at your stall asks for a cake. You agree the day.', 'Bake layers, make icing from your crops, and decorate it yourself.', 'Hand it over or leave it at the stall. Neat and fresh earns a tip.'] },
   { build: 835, lines: ['More work in the kitchen. Still nothing to see yet.'] },
   { build: 834, lines: ['Getting the kitchen ready for something new. Nothing to see yet.'] },
   { build: 833, lines: ['Bigger text at the Exchange, the Bank and the Treasury.', 'They fit without the long scroll: tabs for orders, numbers and your bonds.', 'How the Exchange works is behind its ? button now.'] },

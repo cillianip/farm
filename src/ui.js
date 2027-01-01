@@ -40,6 +40,7 @@ import * as DIAG from './diag.js';
 import { CHANGES } from './changes.js';   // Build 365
 import { friendPages, setFriendPages, tipsyScreen, setTipsyScreen } from './prefs.js';
 import { festive, festivePref, setFestive } from './festive.js';   // Build 622
+import { drawCakeAsk, drawCakeOrders } from './render/cakeorders.js';   // Build 836
 import { drawCakeTable } from './render/cakepanel.js';   // Build 835
 import { drawStand, drawOffer, drawPictures } from './render/offer.js';   // Build 761
 import * as DL from './dealer.js';
@@ -168,7 +169,7 @@ const CONTROLS = [
 // Build 765: what the plant earns: a bed's worth, or a tree's with its beds said (Cillian: a tree takes four and read as poor)
 const earnsRows = (s, sp, beds) => { const r = S.bedRatePerDay(s, sp); return beds > 1 ? `<div class="pc-row"><span>Tree earns</span><span>${perDay(r * beds)}</span></div><div class="pc-row"><span>Each of its ${beds} beds</span><span>${perDay(r)}</span></div>` : `<div class="pc-row"><span>Bed earns</span><span>${perDay(r)}</span></div>`; };
 if (typeof document !== 'undefined' && document.addEventListener) watchZoom();
-const BIG_TEXT = new Set(['caketable', 'stove', 'bowl', 'oven', 'cutboard', 'mill', 'churn', 'crock', 'cold', 'cheesevat', 'henhouse', 'barn', 'stable', 'pond', 'stock', 'catalogue', 'wheel', 'basket', 'roots', 'egg', 'crash', 'bj', 'pk', 'pkc', 'plinko', 'cashier', 'bookie', 'stand', 'snacks', 'raceres', 'course', 'ex', 'bank', 'treasury']);   // Builds 815-817, 832-833
+const BIG_TEXT = new Set(['caketable', 'cakeask', 'cakeorders', 'stove', 'bowl', 'oven', 'cutboard', 'mill', 'churn', 'crock', 'cold', 'cheesevat', 'henhouse', 'barn', 'stable', 'pond', 'stock', 'catalogue', 'wheel', 'basket', 'roots', 'egg', 'crash', 'bj', 'pk', 'pkc', 'plinko', 'cashier', 'bookie', 'stand', 'snacks', 'raceres', 'course', 'ex', 'bank', 'treasury']);   // Builds 815-817, 832-833
 export class UI {
   constructor(game) {
     this.game = game; this.root = ROOT;   // Build 289
@@ -1173,7 +1174,7 @@ export class UI {
   }
   // Build 258: the kitchen's ladder: what is open, what is next and how far off it is
   ladderStrip(body) {
-    const s = this.state, box = el('div', 'kt-ladder'); S.rungs().forEach(R => { const st = S.rungState(s, R), [t, n] = Object.entries(R.need || {})[0] || [], have = t ? Math.min(n, S.soldOf(s, t)) : 0, d = el('div', 'kt-rung ' + st); d.onclick = () => { const c = S.RUNG_CARD[R.id]; if (c) this.openHowTo(c[0], c[1]); }; d.title = 'How to make it'; d.innerHTML = `<b>${esc(R.title || R.name)}</b>${st === 'open' ? '<i>open</i>' : st === 'ready' ? `<i>ready: ${formatMoney(R.fee)}</i>` : `<div class="kt-done"><b style="width:${have / n * 100}%"></b></div><i>${have} / ${n} ${{ jam: 'jars', soup: 'tubs', bread: 'bags', pie: 'pies', ale: 'bottles' }[t] || 'sold'}</i>`}`; box.appendChild(d); }); body.appendChild(box);
+    const s = this.state, box = el('div', 'kt-ladder'); S.rungs().forEach(R => { const st = S.rungState(s, R), [t, n] = Object.entries(R.need || {})[0] || [], have = t ? Math.min(n, S.soldOf(s, t)) : 0, d = el('div', 'kt-rung ' + st); d.onclick = () => { const c = S.RUNG_CARD[R.id]; if (c) this.openHowTo(c[0], c[1]); }; d.title = 'How to make it'; d.innerHTML = `<b>${esc(R.title || R.name)}</b>${st === 'open' ? '<i>open</i>' : st === 'ready' ? `<i>ready: ${formatMoney(R.fee)}</i>` : R.people && have >= n ? `<i>${s.unlocks?.stall ? `needs ${R.people} people` : 'needs a stall'}</i>` : `<div class="kt-done"><b style="width:${have / n * 100}%"></b></div><i>${have} / ${n} ${{ jam: 'jars', soup: 'tubs', bread: 'bags', pie: 'pies', ale: 'bottles' }[t] || 'sold'}</i>`}`; box.appendChild(d); }); body.appendChild(box);
     if (!s.kitchen.all) body.appendChild(el('div', 'pc-note', 'Each step opens on what the one before has sold to the van. Every one sold at Good or better counts, to the van or online.'));
   }
   // Build 253: the planting plan: the beds as they stand, every planter's block on them; pick blocks, then pick a seed
@@ -2859,6 +2860,8 @@ export class UI {
   // Build 789: one customer each. Who I am at the market, and why I may not answer this one now (or '')
   meSlot() { const g = this.game; return g.coop?.visiting ? g.coop.slot : g.guest ? g.guest.slot : 0; }
   notMine(kind) { const m = this.state.market, X = m?.[kind], me = this.meSlot(), mine = m ? M.talking(m, me) : null; if (!X) return ''; if (X.by != null && X.by !== me) return `${this.game.coop?.nameOf(X.by) || 'A friend'} is dealing with them`; return mine && mine !== kind ? 'Finish with the one you are talking to first' : ''; }
+  openCakeAsk() { if (!this.state.market?.cake) return this.toast('They have gone'); const no = this.notMine('cake'); if (no) return this.toast(no, 'warn'); this.cz('cakeStay', [], () => {}, 'S'); this.show(`${this.state.market.cake.order.who} would like a cake`, body => drawCakeAsk(this, body), 'cakeask'); }   // Build 836
+  openCakeOrders(id = null) { if (id != null) this.cakeSel = id; this.cakeGave = null; this.show('Cake orders', body => drawCakeOrders(this, body), 'cakeorders'); this.openPanel.watch = () => this.cakeGave ? '' : JSON.stringify([S.cakeOrders(this.state).map(o => [o.id, o.day, !!o.left, S.cakeWaiting(this.state, o)]), this.state.inventory.slots.map(it => it?.kind === 'cake' ? it.made : 0)]); }
   openOffer() { if (!this.state.market?.caller) return this.toast('They have gone'); { const no = this.notMine('caller'); if (no) return this.toast(no, 'warn'); } this.artDo('stay'); const c = this.state.market.caller; this.show(c.buy ? `${c.name} wants to buy` : `${c.name} has ${DL.isGood(c.key) ? 'something' : 'a picture'} to sell`, body => drawOffer(this, body), 'artoffer'); }
   // Build 782: mending what broke, by hand (render/faultart.js); done, the panel closes itself so you see it work again
   openFault(x, y) {
@@ -2907,7 +2910,7 @@ export class UI {
       if (!S.stallOpen(s)) { body.appendChild(el('div', 'pc-note warn', esc(M.STALL_LOCKED() + '.'))); body.appendChild(el('div', 'muted', 'With a licence you set your own prices, bargain with shoppers and sell far more of a kind at a good price than the cart takes. The merchants round the square sell to you either way.')); return; }   // Build 237
       { const ob = el('button', m.open ? 'small' : 'primary', m.open ? 'Close the stall' : M.feePaid(s) ? 'Open the stall' : `Open the stall · ${formatMoney(M.pitchFee(s))} pitch`); ob.title = 'The pitch fee is paid the first time you open each day'; ob.style.marginBottom = '6px';   // Build 132: shut, nobody buys; set out your counter first if you like
         ob.onclick = () => { const r = M.setOpen(s, !m.open); if (!r.ok) { this.toastRes(r); return; } g.sound.play('drop'); this.refresh(); };
-        const top = el('div', 'stall-open'); top.appendChild(el('span', m.open ? 'stall-flag open' : 'stall-flag shut', m.open ? 'OPEN' : 'CLOSED')); top.appendChild(ob); if (DL.pawnOpen(s)) { const pb = el('button', 'small', `Your pawnshop: ${s.art?.own?.length || 0}`); pb.style.marginBottom = '6px'; pb.onclick = () => this.openPictures(); top.appendChild(pb); }   /* Build 761 */
+        const top = el('div', 'stall-open'); top.appendChild(el('span', m.open ? 'stall-flag open' : 'stall-flag shut', m.open ? 'OPEN' : 'CLOSED')); top.appendChild(ob); if (DL.pawnOpen(s)) { const pb = el('button', 'small', `Your pawnshop: ${s.art?.own?.length || 0}`); pb.style.marginBottom = '6px'; pb.onclick = () => this.openPictures(); top.appendChild(pb); } if (S.cakesOpen(s)) { const cb = el('button', 'small', `Cake orders: ${S.cakeOrders(s).length}`); cb.style.marginBottom = '6px'; cb.onclick = () => this.openCakeOrders(); top.appendChild(cb); }   /* Build 761; 836 */
         body.appendChild(top); }
       { // Build 133: reputation and the crowd, and what is drawing it
         body.appendChild(this.knownBar(s));   // Build 757: how many know the farm, in place of the five pips
@@ -3881,12 +3884,14 @@ export class UI {
   // Build 131: a shopper bargaining at your stall: what they want, your price, their offer; accept, counter or refuse.
   // Rebuilt only when the bargain changes (game.js calls this every frame).
   haggleCard() {
-    const s = this.state, road = !!this.game.trip, h = !road && s.market?.at && s.market.haggle && !this.notMine('haggle') ? s.market.haggle : null, c = !h && !road && !this.openPanel && !this.notMine('caller') && s.market?.at && (s.market.room || 'square') === 'square' ? s.market.caller : null, key = h ? `${h.npc}:${h.v}` : c ? `art${c.npc}` : '';
+    const s = this.state, road = !!this.game.trip, h = !road && s.market?.at && s.market.haggle && !this.notMine('haggle') ? s.market.haggle : null, c = !h && !road && !this.openPanel && !this.notMine('caller') && s.market?.at && (s.market.room || 'square') === 'square' ? s.market.caller : null, k = !h && !c && !road && !this.openPanel && !this.notMine('cake') && s.market?.at && (s.market.room || 'square') === 'square' ? s.market.cake : null, key = h ? `${h.npc}:${h.v}` : c ? `art${c.npc}` : k ? `cake${k.npc}` : '';
+    { const q = s.market?.cake; if (this.openPanel?.key === 'cakeask' && (!q || (q.by != null && q.by !== this.meSlot()))) { const no = q ? this.notMine('cake') : ''; this.closePanel(); if (no) this.toast(no, 'warn'); } }   // Build 836
     { const a = s.market?.caller, k = a ? `${a.npc}:${a.v}` : '', w = this.openPanel?.key === 'pictures' ? (s.art?.own || []).map(o => `${o.id}${o.out ? o.out.price : ''}`).join() : ''; if (w !== (this.artOwn || '')) { const was = this.artOwn; this.artOwn = w; if (w && was) this.refresh(); } if (a && this.openPanel?.key === 'artoffer' && a.by != null && a.by !== this.meSlot()) { this.closePanel(); this.toast(this.notMine('caller'), 'warn'); }   /* 789: a friend was quicker */ if (k !== this.artKey) { this.artKey = k; if (this.openPanel?.key === 'artoffer') { if (a) this.refresh(); else this.closePanel(); } } }   // Build 761: the bargain moved on, or they left
     if (key === this.haggleKey) return; this.haggleKey = key;
     let card = document.getElementById('haggle-card');
-    if (!h && !c) { card?.remove(); return; }
+    if (!h && !c && !k) { card?.remove(); return; }
     if (!card) { card = el('div', 'haggle-card'); card.id = 'haggle-card'; document.getElementById('game').appendChild(card); }
+    if (k) { card.innerHTML = ''; card.appendChild(el('div', 'haggle-say ao-card-say', `${esc(k.order.who)} would like a cake for ${esc(k.order.why)}.`)); const row = el('div', 'haggle-row'), b = el('button', 'small primary', 'Hear it'), no = el('button', 'small', 'Not for me'); b.onclick = () => this.openCakeAsk(); no.onclick = () => this.cz('cakeNo', [], r => { if (r?.msg) this.toastRes(r); }, 'S'); row.append(b, no); card.appendChild(row); return; }   // Build 836
     if (c) { card.innerHTML = ''; card.appendChild(el('div', 'haggle-say ao-card-say', `${esc(c.name)} ${c.buy ? `wants to buy ${esc(DL.titleOf(s, c.key))}` : DL.isGood(c.key) ? `has something to sell: ${esc(DL.titleOf(s, c.key).toLowerCase())}` : 'has a picture to sell'}.`)); const row = el('div', 'haggle-row'), b = el('button', 'small primary', 'Look at it'), no = el('button', 'small', 'Not for me'); b.onclick = () => this.openOffer(); if (c.buy) { b.textContent = `Hear the offer`; no.textContent = 'No deal'; } no.onclick = () => this.artDo('no'); row.append(b, no); card.appendChild(row); return; }   // Build 761
     const it = s.market.counter.slots.find(x => x && itemKey(x) === h.key);
     card.innerHTML = '';
@@ -4049,7 +4054,7 @@ export class UI {
         sec('Lifetime sales');
         row('<b>All told</b>', `<b>${formatMoney(s.lifetime || 0)}</b>`);
         // Build 797: every way of selling, the biggest first, with its share: it adds up to the total
-        { const W = { truck: s.truck ? 'By the cart and the truck' : 'By the cart', stall: 'At your stall', kitchen: "By the grocer's van", shop: 'Online', train: 'By train', icecream: 'Ice cream', butcher: 'At the butcher', fish: 'At the fish market', art: 'From the pawnshop', races: 'Race purses', bets: 'Bets at the races', contracts: 'From old contracts' }, all = s.lifetime || 0, L = Object.entries(inc).filter(([k, v]) => v > 0 && W[k]).sort((a, b) => b[1] - a[1]), rest = all - L.reduce((a, [, v]) => a + v, 0);
+        { const W = { truck: s.truck ? 'By the cart and the truck' : 'By the cart', stall: 'At your stall', kitchen: "By the grocer's van", shop: 'Online', train: 'By train', icecream: 'Ice cream', butcher: 'At the butcher', fish: 'At the fish market', art: 'From the pawnshop', cakes: 'Cakes made to order', races: 'Race purses', bets: 'Bets at the races', contracts: 'From old contracts' }, all = s.lifetime || 0, L = Object.entries(inc).filter(([k, v]) => v > 0 && W[k]).sort((a, b) => b[1] - a[1]), rest = all - L.reduce((a, [, v]) => a + v, 0);
           for (const [k, v] of L) row(W[k], `${formatMoney(v)} · ${Math.round(v / Math.max(1, all) * 100)}%`); if (rest > Math.max(1, all * 0.005)) row('Not told apart (older builds)', formatMoney(rest)); }
         if (st.bestTruckNight || st.bestTrain) { sec('Best nights'); if (st.bestTruckNight) row('Most crops on the truck in a night', num(st.bestTruckNight)); if (st.bestTrain) row('Most crates on one train', num(st.bestTrain)); }
         const m = s.market;
@@ -4063,7 +4068,7 @@ export class UI {
   // Build 823 (Cillian: your daily selling as a graph): a bar a day, point at one for where it came from. Only elements and styles, so a guest's copy works too
   dailyGraph(body, sec, row) {
     const s = this.state, L = dailySales(s), by = new Map(L.map(e => [e.d, e])), now = salesDay(s), span = this.dailySpan || 28, SL = CONFIG.seasons.length, v = d => by.get(d)?.v || 0, sum = (a, b) => { let t = 0; for (let d = a; d <= b; d++) t += v(d); return t; };
-    const when = d => { const q = { minutes: (d - 1) * 1440 }; return `${S.seasonName(q)} ${S.seasonDay(q)}`; }, W = { truck: 'Truck', stall: 'Stall', kitchen: "Grocer's van", shop: 'Online', train: 'Train', icecream: 'Ice cream', butcher: 'Butcher', fish: 'Fish market', art: 'Pawnshop', races: 'Race purses', bets: 'Bets', contracts: 'Contracts' };
+    const when = d => { const q = { minutes: (d - 1) * 1440 }; return `${S.seasonName(q)} ${S.seasonDay(q)}`; }, W = { truck: 'Truck', stall: 'Stall', kitchen: "Grocer's van", shop: 'Online', train: 'Train', icecream: 'Ice cream', butcher: 'Butcher', fish: 'Fish market', art: 'Pawnshop', cakes: 'Cakes', races: 'Race purses', bets: 'Bets', contracts: 'Contracts' };
     row('Today so far', formatMoney(v(now))); const best = L.reduce((a, e) => !a || e.v > a.v ? e : a, null); if (best) row('Best day', `${formatMoney(best.v)} · ${when(best.d)}`);
     { const a = sum(now - 7, now - 1), b = sum(now - 14, now - 8); if (a > 0) row('Last 7 days', `${formatMoney(a / Math.min(7, Math.max(1, now - 1)))} a day${b > 0 && now > 14 && by.has(now - 14) ? ` · ${a >= b ? 'up' : 'down'} ${Math.round(Math.abs(a / b - 1) * 100)}%` : ''}`); }
     const tabs = el('div', 'st-tabs dg-tabs'); for (const [n, w] of [[7, '7 days'], [SL * 4, 'A year'], [DAILY_KEEP, 'All']]) { const b = el('button', span === n ? 'primary small' : 'small', w); b.onclick = () => { this.dailySpan = n; this.refresh(); }; tabs.appendChild(b); } body.appendChild(tabs);

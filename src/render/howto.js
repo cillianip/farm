@@ -1,15 +1,16 @@
 // The how-to cards (Build 259): how each kind of dish is made, as a picture: plates joined by dotted arrows, each with
 // the station and what goes into it, lit one after another. By hand and by machine. 1 unit = 1 pixel, drawn big.
 import { cheeseVatSprite } from './kitchen.js';   // Build 437
+import { cakeBoxIcon } from './cakeart.js';   // Build 836
 import { wheelIcon, cshelfSprite } from './cave.js';
 import { makeCanvas, hsl } from './palette.js';
 import { produceSprite } from './crops.js';
 import { WILD_BASES, WILD_NAMES, makeSpecies } from '../genetics.js';
-import { horseIcon, raceGateSprite, chestSprite, pipeSprite, pickerSprite, wellSprite, sprinklerSprite, soilTile, pumpSprite, lineSprite, beltSprite, fuelIcon, stationIcon, seedRackIcon, compostBinIcon, coopIcon, henIcon, henEggIcon, feederIcon, roosterIcon, birdCrateIcon, barnSprite, cowSprite, milkIcon, solarSprite, batterySprite, cableSprite, fenceIcon, forkliftSprite } from './sprites.js';
+import { villagerSprite, horseIcon, raceGateSprite, chestSprite, pipeSprite, pickerSprite, wellSprite, sprinklerSprite, soilTile, pumpSprite, lineSprite, beltSprite, fuelIcon, stationIcon, seedRackIcon, compostBinIcon, coopIcon, henIcon, henEggIcon, feederIcon, roosterIcon, birdCrateIcon, barnSprite, cowSprite, milkIcon, solarSprite, batterySprite, cableSprite, fenceIcon, forkliftSprite } from './sprites.js';
 import { cropSprite } from './crops.js';
 import { freightIcon } from './station.js';   // Build 379
 import { whIcon, whDeskSprite, soldTagSprite } from './warehouse.js';   // Build 424: the shop's cards
-import { stoveSprite, jarSprite, vanSprite, sugarIcon, millSprite, crockSprite, bowlSprite, ovenSprite, breadSprite, flourIcon, yeastIcon, saltIcon, breadBagIcon, trayIcon, cutboardSprite, coldSprite, dispatchSprite, kettleSprite, packerSprite, mixerSprite, prooferSprite, tunnelSprite, vatSprite, chopperSprite, looseIcon, tubSprite, sliceIcon, stockpotSprite, pieSprite, pieTrayIcon, pieFillerSprite, pieBoxIcon, churnSprite, butterIcon, butterPacketIcon, bpaperIcon, tunSprite, copperSprite, caskIcon, aleBottleIcon, drinkBottleIcon } from './kitchen.js';   /* 653: the brewery */
+import { stoveSprite, jarSprite, vanSprite, sugarIcon, millSprite, crockSprite, bowlSprite, ovenSprite, breadSprite, flourIcon, yeastIcon, saltIcon, breadBagIcon, trayIcon, cutboardSprite, cakeTableSprite, cakeLayerIcon, icingIcon, coldSprite, dispatchSprite, kettleSprite, packerSprite, mixerSprite, prooferSprite, tunnelSprite, vatSprite, chopperSprite, looseIcon, tubSprite, sliceIcon, stockpotSprite, pieSprite, pieTrayIcon, pieFillerSprite, pieBoxIcon, emptyCakeBoxIcon, churnSprite, butterIcon, butterPacketIcon, bpaperIcon, tunSprite, copperSprite, caskIcon, aleBottleIcon, drinkBottleIcon } from './kitchen.js';   /* 653: the brewery */
 
 export const HOW_W = 344, HOW_H = 208, HOW_Z = 3;   // drawn at HOW_Z times that, so the words are sharp
 const FONT = '"Press Start 2P", monospace';
@@ -86,6 +87,17 @@ const CARDS = {
       { x: 60, y: 166, label: 'Chopper', opt: true, art: f => chopperSprite([28, 0.7, 0.5], f), tip: 'Optional: set to chunks, diced or fine on the way in.' }],
       edges: [[0, 1], [1, 2], [2, 3], [3, 4], [5, 1, 1], [5, 2, 1], [0, 6, 1], [6, 1, 1]] },
   },
+  // Build 836
+  cake: {
+    hand: { nodes: [
+      { x: 34, y: 88, label: 'Batter', art: () => bowlSprite('wet', 0, CREAM), add: [[henEggIcon, ''], [butterIcon, '']], tip: 'Flour, eggs, butter and sugar: 4 flour a layer.' },
+      { x: 102, y: 88, label: 'Bake', art: f => ovenSprite(2, CRUST, false, RED), steam: true, meter: true, tip: 'In the tins, a medium oven. Out when golden.' },
+      { x: 170, y: 88, label: 'Icing', art: () => icingIcon([342, 0.62, 0.79]), add: [[() => crop('beetroot'), '']], tip: 'Butter, sugar and milk in the bowl. A crop gives it colour.' },
+      { x: 238, y: 88, label: 'Decorate', art: () => cakeTableSprite(2, 'pink', 'cream'), tip: 'Stack, ice, pipe a border, add fruit.' },
+      { x: 306, y: 88, label: 'Box it', art: () => emptyCakeBoxIcon(), tip: 'Once it has all they asked for.' },
+      { x: 306, y: 166, label: 'Stall', big: true, art: () => cakeBoxIcon({ tiers: 2, ops: [{ t: 'spread', c: 'pink', tier: 0, pts: [[0, 0]] }, { t: 'shell', c: 'cream', x: 0, y: 0, a: 0, tier: 0 }] }), tip: 'At your stall from noon on the day: hand it over or leave it.' },
+      { x: 50, y: 166, label: 'Order', opt: true, art: () => villagerSprite(0, 'down', 0), tip: 'Somebody asks at your stall once a day.' }],
+      edges: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [6, 0]] } },
   // Build 294
   pie: {
     hand: { nodes: [
@@ -153,7 +165,7 @@ CARDS.wine = { hand: { nodes: [
   { x: 188, y: 166, label: 'Bottles', big: true, art: () => drinkBottleIcon({ brewKind: 'wine', colours: [WINE] }), tip: 'Tap the cask where it stands for its bottles; the cask is yours again.' },
   { x: 106, y: 166, label: 'Sell', art: van, wide: true, tip: 'The van takes the bottles; the racecourse bar buys a cask whole and hands it back empty.' }],
   edges: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5]] } };   /* 697: centred on the card */
-export const HOW_DISHES = [['jam', 'Jam'], ['bread', 'Bread'], ['soup', 'Soup'], ['pie', 'Pie'], ['butter', 'Butter'], ['cheese', 'Cheese'], ['ale', 'Ale'], ['wine', 'Wine & cider']];
+export const HOW_DISHES = [['jam', 'Jam'], ['bread', 'Bread'], ['soup', 'Soup'], ['pie', 'Pie'], ['cake', 'Cake'], ['butter', 'Butter'], ['cheese', 'Cheese'], ['ale', 'Ale'], ['wine', 'Wine & cider']];
 // Build 339: how the farm runs itself, for a beginner: water, power, picking and sowing, on the same cards as the kitchen's
 const fit = (key, img) => { if (!SP['fit:' + key]) { const [c, x] = makeCanvas(16, 16), k = Math.min(16 / img.width, 16 / img.height), w = Math.round(img.width * k), h = Math.round(img.height * k); x.imageSmoothingEnabled = false; x.drawImage(img, Math.round((16 - w) / 2), 16 - h, w, h); SP['fit:' + key] = c; } return SP['fit:' + key]; };
 const grow = (k, stage) => cropSprite(SP[k] = SP[k] || makeSpecies(WILD_BASES[k], { name: WILD_NAMES[k] }), stage);

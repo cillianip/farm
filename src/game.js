@@ -7,6 +7,7 @@ import { woodSprite, treeKind } from './render/woods.js';   // Build 772
 import { pathTile, LAMPS, LAMP_HEADS, lampSprite, drawString, strings, decoIcon } from './render/deco.js';   // Build 791
 import { drawEasel, easelIcon, EASEL_W, EASEL_H } from './render/easel.js';   // Build 768
 import { CONFIG } from './config.js';
+import { cakeBoxIcon } from './render/cakeart.js';   // Build 836
 import { festive } from './festive.js';   // Build 622
 import * as S from './sim.js';
 import { tileAt, isBlockedAt, BUILDINGS, chunkOrigin, CHUNK, buyableChunks, isTree, buildingAt, MOVABLE, chunkOfTile , inBay, TRUCK_SPOT, isTruckTile , isCleared, PLAYER_START, viewBounds, isOwnedFarmland } from './world.js';
@@ -269,6 +270,8 @@ export class Game {
   // it, on their screen; the others get a line, or the page too if they ticked it in Settings. What sales opened is the host's
   pageFree() { return !this.ui.openPanel && !this.sleeping && !this.kcut && !this.trip && !this.title && !this.state.market?.at; }
   buyerOf(id) { const by = this.state.openBy?.[id]; return by && this.coop?.role === 'host' ? this.coop.ctxs.find(q => q.name === by) || null : null; }
+  // Build 836: a cake collected without you, or missed: said on every screen, a guest's too
+  cakeSays() { const s = this.state; { const N = s.cakes?.news; if (N && this.cakeNews != null && N.n > this.cakeNews) { if (N.kind === 'sold') { this.ui.toast(`${N.who} collected the cake and paid ${formatMoney(N.pay)}.`); this.sound.play('coins'); } else this.ui.toast(`${N.who} came for a cake and there was none. ${N.people} fewer people know your farm.`, 'warn'); } this.cakeNews = N?.n || 0; } }
   openPage(card, mode, fresh) { if (card === 'truck') this.ui.openTruckGuide(); else { this.ui.openHowTo(card, mode, fresh); this.sound.play('win'); } }
   newPage(id, card, mode, fresh, name = '') {
     const s = this.state, C = this.coop, G = this.buyerOf(id), line = pageLine(id, G ? G.name : s.openBy?.[id] != null ? s.player.name || 'The host' : null, name), own = () => this.openPage(card, mode, fresh);
@@ -695,7 +698,7 @@ export class Game {
         if (best) best.open(); return;
       }
       if (this.state.icecream?.truck) { const K = MARKET.icetruck; near({ x: K.x, y: K.y, w: K.w, h: K.h + 1 }, () => this.interact({ kind: 'icetruck' })); }   // Build 545: E at the truck too
-      for (const st of Object.values(MARKET.stalls)) near({ x: st.x, y: st.y, w: st.w, h: 2 }, () => st.key === 'yours' ? (this.state.market.caller && !this.ui.notMine('caller') ? this.ui.openOffer() : this.ui.openStall()) : this.ui.openMerchant(st.key));
+      for (const st of Object.values(MARKET.stalls)) near({ x: st.x, y: st.y, w: st.w, h: 2 }, () => st.key === 'yours' ? (this.state.market.cake && !this.ui.notMine('cake') ? this.ui.openCakeAsk() : this.state.market.caller && !this.ui.notMine('caller') ? this.ui.openOffer() : this.ui.openStall()) : this.ui.openMerchant(st.key));
       M.stallsToday(this.state).forEach((d, i) => near({ x: d.x, y: d.y, w: 2, h: 2 }, () => this.ui.openMerchant('deco' + i)));   // Build 135: every stall sells
       near({ ...MARKET.store, w: 1, h: 1 }, () => this.ui.openChest(this.state.market.store));
       if (barrowHere(this.state)) { const b = this.state.barrow; near({ x: b.x, y: b.y, w: 1, h: 1 }, () => this.ui.openChest(b.slots)); }   // Build 331: the barrow you brought
@@ -1183,6 +1186,8 @@ export class Game {
         s.player.sit = `${seat.x},${seat.y}`; s.player.x = seat.x; s.player.y = seat.y; s.player.dir = 'up'; this.sound.play('drop'); return true;
       }
       case 'fountain': { if (it) { this.ui.toast('Empty hands to drink'); return true; } this.startAction('drink', MARKET.fountain.x, MARKET.fountain.y, CONFIG.actions.drinkSeconds); this.action.clean = true; return true; }   // Build 349: clean water
+      case 'cakeasker': { this.ui.openCakeAsk(); return true; }   // Build 836
+      case 'cakecollect': { this.ui.openCakeOrders(o.id); return true; }
       case 'artcaller': { this.ui.openOffer(); return true; }   // Build 761
       case 'stall': { this.ui.stallPick = M.sellable(it) ? this.selected : null; this.ui.openStall(); return true; }   // Build 180: price it first, then put it out
       case 'merchant': { this.ui.openMerchant(o.key); return true; }
@@ -1511,7 +1516,7 @@ export class Game {
       this.hit = null; if (!this.hushed) { this.hushed = true; for (const k of this.sound.LOOP_NAMES) this.sound.setLoop(k, 0); this.sound.rain(false); }   // Build 280: the farm's machines and rain fall quiet behind the title
       return;
     }
-    if (this.coop?.visiting && !this.kcut && !this.intro && !this.arrive) { this.pageTick(); if (this.trip) this.updateTrip(dt); document.getElementById('game')?.classList.toggle('walking', !!this.trip?.walk); this.moving = false; if (this.stairs) this.updateStairs(dt); else if (!this.ui.openPanel && !this.trip) this.movePlayer(dt); this.quirkTick(performance.now()); this.coop.guessTick(dt); this.coop.beltsRun(); this.footsteps(s, dt); this.followCam(s); this.hoverTick(s); this.updateLoops(dt); this.ui.haggleCard(); this.ui.renderGuide(); for (const f of this.floats) f.t += dt; this.floats = this.floats.filter(f => f.t < 2.2); this.tickSnow(dt); return; }   /* Build 738: a guest's snowballs fly */   // Build 279: a guest watches: no time of their own, the view on the host
+    if (this.coop?.visiting && !this.kcut && !this.intro && !this.arrive) { this.pageTick(); if (this.trip) this.updateTrip(dt); document.getElementById('game')?.classList.toggle('walking', !!this.trip?.walk); this.moving = false; if (this.stairs) this.updateStairs(dt); else if (!this.ui.openPanel && !this.trip) this.movePlayer(dt); this.quirkTick(performance.now()); this.coop.guessTick(dt); this.coop.beltsRun(); this.footsteps(s, dt); this.followCam(s); this.hoverTick(s); this.updateLoops(dt); this.cakeSays(); this.ui.haggleCard(); this.ui.renderGuide(); for (const f of this.floats) f.t += dt; this.floats = this.floats.filter(f => f.t < 2.2); this.tickSnow(dt); return; }   /* Build 738: a guest's snowballs fly */   // Build 279: a guest watches: no time of their own, the view on the host
     if (s.market) { const L = this.coop?.role === 'host' ? this.coop.atMarket() : s.market.at ? [0] : []; if (JSON.stringify(L) !== JSON.stringify(s.market.folk || [])) s.market.folk = L; }   // Build 789: who is there to serve
     if (s.stats && !this.sleeping) s.stats.played = (s.stats.played || 0) + dt;   // Build 202: time on the farm, for the stats panel
     if (this.trip) this.updateTrip(dt);
@@ -1545,7 +1550,7 @@ export class Game {
       for (const ev of (s.market?.events || [])) { if (ev.type === 'sale') { this.addFloat(`+${formatMoney(ev.total)}`, ev.x, ev.y - 0.6, '#f6c453', 'square'); if (s.market?.at) { this.sound.play('coin'); this.coinFly(ev.x, ev.y - 0.6, ev.total); } } }   // Build 289: a sale while only a co-op friend is at the market shows there
       for (const ev of (s.market?.events || [])) if (ev.type === 'haggle' && ev.how === 'walk' && ev.x != null) this.addFloat(ev.line.replace(/"/g, ''), ev.x, ev.y - 1.2, '#f5e6c3', 'square');
       if (s.market?.events?.length) s.market.events = [];
-      this.ui.haggleCard(); this.ui.renderGuide();   // Build 166
+      this.cakeSays(); this.ui.haggleCard(); this.ui.renderGuide();   // Build 166
       // Build 164: down in the cellar, a word now and then about the farm, if anything up there needs you
       if (CZ.inCellar(s)) { if (this.nudgeAt == null) this.nudgeAt = s.minutes + 120;
         else if (s.minutes >= this.nudgeAt) { this.nudgeAt = s.minutes + 120; const n = CZ.farmNeeds(s), bits = [];
@@ -3510,6 +3515,7 @@ export class Game {
     if (barrowHere(s)) out.push(this.barrowHit(s, it));   // Build 331
     if (forkHere(s)) out.push(this.forkHit(s));   // Build 664
     for (const [k, p] of (s.market.parked || []).entries()) out.push({ kind: 'phorse', k, x: Math.round(p.x), y: Math.round(p.y), near: { x: p.x - 0.5, y: p.y - 0.5, w: 1, h: 1 }, rect: [Math.round((p.x - 1) * 16), Math.round(p.y * 16) - 28, 32, 30], label: `${S.horseRef(s, p.h)} waits here. Get on` });   // Build 666
+    { const c = s.market.cake, n = c && s.market.npcs.find(q => q.id === c.npc), R = n => [Math.round(n.x * 16) - 8, Math.round(n.y * 16) - 29, 16, 32]; if (n) out.push({ kind: 'cakeasker', near: { x: 9, y: 4, w: 3, h: 3 }, rect: R(n), label: `${c.order.who} would like a cake made  (E: hear it)` }); for (const q of s.market.npcs) { const w = q.cakeFor && q.phase === 'do' && S.cakeOrder(s, q.cakeFor); if (w) out.push({ kind: 'cakecollect', id: w.id, near: { x: 8, y: 4, w: 5.5, h: 3 }, rect: R(q), label: `${w.who} is here for the cake  (E: hand it over)` }); } }   // Build 836
     { const c = s.market.caller, n = c && s.market.npcs.find(q => q.id === c.npc); if (n) out.push({ kind: 'artcaller', near: { x: 9, y: 4, w: 3, h: 3 }, rect: [Math.round(n.x * 16) - 8, Math.round(n.y * 16) - 29, 16, 32], label: c.buy ? `${c.name} wants to buy ${isGood(c.key) ? `your ${titleOf(s, c.key).toLowerCase()}` : 'a picture'}  (E: hear the offer)` : `${c.name} has ${isGood(c.key) ? 'something' : 'a picture'} to sell  (E: look at it)` }); }   // Build 761
     for (const st of Object.values(MARKET.stalls)) {
       const near = { x: st.x, y: st.y, w: st.w, h: 2 };
@@ -3840,6 +3846,7 @@ export class Game {
           outNow(s).forEach((o, i) => { const px = sx + (5 + i * 13) * u, py = st.y * T - cy - 13 * u; if (isGood(o.key)) { const im = goodSmall(o.key); ctx.drawImage(im, sx + Math.round(11 + i * 13 - im.width / 2) * u, st.y * T - cy + (1 - im.height) * u, im.width * u, im.height * u); return; }   /* 774: standing on the counter, in the farm's own pixels */ ctx.fillStyle = '#3b2314'; ctx.fillRect(px - 2, py - 2, 12 * u + 4, 9 * u + 4); ctx.fillStyle = '#b98a2e'; ctx.fillRect(px, py, 12 * u, 9 * u); ctx.drawImage(realCanvas(s, o.key, o.fake), px + 2, py + 2, 12 * u - 4, 9 * u - 4); }); } });   // Build 763: the pictures you have out hang under the awning
         drawables.push({ y: st.y + 0.9, draw: () => {
           ctx.drawImage(yourStallFrontSprite(!!m.open), sx, st.y * T - cy, 48 * u, 14 * u);
+          S.cakeOrders(s).filter(q => q.left).slice(0, 2).forEach((q, i) => ctx.drawImage(cakeBoxIcon(q.left), sx + (33 - i * 13) * u, st.y * T - cy - 13 * u, 16 * u, 16 * u));   // Build 836: cakes waiting to be collected
           let k = 0; for (const it of m.counter.slots) { if (!it || k >= 6) continue; const sp = s.species[it.species], im = it.kind === 'dish' ? wheelIcon(S.wheelLookOf(it)) : it.kind === 'fert' ? fertIcon(fertLook(it.fert)) : !sp ? null : it.kind === 'seed' ? plantIcon(sp.genome) : it.kind === 'product' ? driedSprite(sp, true) : produceSprite(sp, true, !!it.u); if (!im) continue; ctx.drawImage(im, sx + (2 + k * 7.5) * u, st.y * T - cy - 6 * u, 8 * u, 8 * u); k++; }
         } });
       } else {
@@ -3879,6 +3886,7 @@ export class Game {
     { const Hs = MARKET.homeSign; drawables.push({ y: Hs.y + 1, draw: () => ctx.drawImage(roadSignSprite('FARM'), Hs.x * T - cx - 10 * u, (Hs.y + 1) * T - cy - 24 * u, 36 * u, 24 * u) }); }
     { const Ex = MARKET.exchange, ups = EX.COMPANIES.slice(0, 3).map(c => EX.change(s, c.id) >= 0 ? 1 : 0), open = /^hall/.test(this.stairs?.dir || ''); drawables.push({ y: Ex.y + Ex.h, draw: () => { const ex = Ex.x * T - cx, ey = (Ex.y + Ex.h) * T - cy - 72 * u; ctx.drawImage(exchangeFrontSprite(open, ups), ex, ey, 76 * u, 72 * u); [8, 22, 48, 62].forEach((wx, k) => glassSweep(ctx, ex + (wx - 1) * u, ey + 27 * u, 9, 12, u, now, 8100, 380, 3000 - k * 260)); } }); }   // Build 222: the Exchange's front (704: the light runs along its windows, one after another)
     if (m.artSold && m.artSold.n !== this.artSoldN) { const q = m.artSold; if (this.artSoldN !== undefined && q.n > this.artSoldN) { this.ui.toast(`Sold: ${titleOf(s, q.key)}, to ${q.who} for ${formatMoney(q.price)}. ${q.people} more ${q.people === 1 ? 'person knows' : 'people know'} your farm.`); this.sound.play('coins'); } this.artSoldN = q.n; } else if (!m.artSold) this.artSoldN = 0;   // Build 763: one bought at your price
+    for (const n of m.npcs) { const q = n.cakeFor && n.phase === 'do' && S.cakeOrder(s, n.cakeFor); if (q && !(this.cakeHere || (this.cakeHere = new Set())).has(`${q.id}:${q.day}`)) { this.cakeHere.add(`${q.id}:${q.day}`); this.ui.toast(`${q.who} is at your stall for the cake.`); } }   // Build 836
     for (const n of m.npcs) {
       const sat = M.sitting(n), frame = n.phase === 'do' || n.phase === 'buy' ? 0 : Math.floor((now / 110 + n.id * 3) % 4), nx = Math.round(n.x * T - T / 2) - cx, ny = Math.round(n.y * T) - cy - PLAYER_H * u + 3 * u;
       drawables.push({ y: n.y, draw: () => {
@@ -3896,6 +3904,7 @@ export class Game {
             const c = b.kind === 'offer' ? '#3b2314' : '#b5532b';
             if (b.kind === 'offer') { P(6, 2, 3, 1, c); P(8, 3, 1, 2, c); P(7, 5, 1, 1, c); P(7, 7, 1, 1, c); } else { P(7, 2, 1, 4, c); P(7, 7, 1, 1, c); }
           }
+          else if (b.kind === 'cake') { const P = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(bx + x * u, by + y * u, w * u, h * u); }; P(1, 8, 8, 1, '#8b93a0'); P(2, 5, 6, 3, '#e88fb0'); P(2, 5, 6, 1, '#f8e8cf'); P(3, 3, 4, 2, '#e88fb0'); P(3, 3, 4, 1, '#f8e8cf'); P(4, 1, 2, 2, '#c8323c'); P(7, 5, 1, 3, '#c76a8d'); }   // Build 836
           else if (b.kind === 'goods') { const P = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(bx + x * u, by + y * u, w * u, h * u); }; P(1, 4, 8, 5, '#8c5a2b'); P(1, 4, 8, 1, '#b98a4c'); P(3, 2, 4, 1, '#5a3a1e'); P(3, 2, 1, 2, '#5a3a1e'); P(6, 2, 1, 2, '#5a3a1e'); P(4, 6, 2, 1, '#f6c453'); }   // Build 773: a case under their arm
           else if (b.kind === 'art') { const P = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(bx + x * u, by + y * u, w * u, h * u); }; P(1, 1, 8, 8, '#8c5a2b'); P(2, 2, 6, 6, '#8fc4ef'); P(6, 3, 1, 1, '#f6c453'); P(2, 6, 6, 2, '#5fa14a'); P(3, 5, 3, 1, '#5fa14a'); }   // Build 761: a picture under their arm
           else { ctx.fillStyle = '#8a6a44'; ctx.fillRect(bx + 2 * u, by + 5 * u, u, u); ctx.fillRect(bx + 4.5 * u, by + 5 * u, u, u); ctx.fillRect(bx + 7 * u, by + 5 * u, u, u); }

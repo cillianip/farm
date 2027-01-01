@@ -1,5 +1,6 @@
 // The rules of the game: time, growth, actions, the crate and the cart, sleep, breeding, compost. Pure JS, testable in Node.
 import { artNight, mendPictures } from './dealer.js';
+import { cakeTick, cakeMorning } from './cakeorder.js';   // Build 836
 import { forumNight } from './forum.js';   // Build 763
 import { CONFIG } from './config.js';
 import { makeRng, randomSeed, hashString } from './rng.js';
@@ -55,7 +56,7 @@ import { catchUpGoals } from './goals.js';
 import { coldTick, stampOld, coldInv, freshness, isSpoiled, isPoor, isFrozen } from './cold.js';
 import { sliceFood, sliceEnergy, pieceWord } from './board.js';
 import { millTick, crockTick, riseTick, bakeTick, bedtimeOvens, ovenHeat, millTake, flourItem } from './bakery.js';
-import { mixIn } from './cake.js'; export * from './cake.js'; export * from './cakedeco.js';   /* Build 834 */
+import { mixIn } from './cake.js'; export * from './cake.js'; export * from './cakedeco.js'; export * from './cakeorder.js';   /* Build 834 */
 export * from './bakery.js';   // Build 248
 export * from './board.js';   // Build 251
 export * from './pie.js';   // Build 294
@@ -646,6 +647,7 @@ export function tick(state, dtMinutes, opts = {}) {
   drainNeeds(state, dtMinutes, !!opts.asleep);
   { const k = Math.floor(state.minutes / 10); if (RAIL_AT.get(state) !== k) { RAIL_AT.set(state, k); coverRailPass(state); } }   // Build 390: the cover rails, every ten minutes
   if (state.market?.at) M.marketTick(state, dtMinutes);
+  cakeTick(state);   // Build 836: cakes left at the stall, and days missed
   M.PITCH.truck = !!state.icecream?.truck; if (state.icecream?.truck) truckTick(state, dtMinutes, { open: M.marketOpen(state), here: !!state.market?.at, wet: !!weatherToday(state)?.rain, hot: !!weatherToday(state)?.heat, season: seasonIndex(state), MK: M.MARKET, earn });   // Build 451: the ice cream truck sells while the market is open
   if (state.icecream?.store?.open) makerTick(state);   // Build 453: the maker at the machines
   if (state.icecream?.store?.open) storeTick(state, dtMinutes, { open: M.marketOpen(state), wet: !!weatherToday(state)?.rain, hot: !!weatherToday(state)?.heat, season: seasonIndex(state), earn });   // Build 452: and the store
@@ -3429,6 +3431,7 @@ export function sleep(state, opts = {}) {
   else if (report.loan?.late) report.lines.push(`The loan is overdue: ${report.loan.taken ? `the bank took ${formatMoney(report.loan.taken)}, a quarter of the night's sales, and` : 'the bank'} added ${formatMoney(report.loan.interest)} interest. ${formatMoney(report.loan.owed)} still owed.`);
   else if (report.loan?.interest != null) report.lines.push(`The bank added ${formatMoney(report.loan.interest)} interest: ${formatMoney(report.loan.owed)} owed. Pay back at the Bank in the Exchange.`);
   forumNight(state);   // Build 790
+  for (const t of cakeMorning(state)) note('town', t);   // Build 836
   for (const t of artNight(state)) note('town', t);   // Build 763: a fake you sold, found out
   { const said = crewNight(state); if (said) { report.crew = said; note('farm', said); } }   // Build 307: the crew's night
   // breeder

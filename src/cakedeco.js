@@ -86,7 +86,7 @@ export function saveDeco(state, x, y, ops, rev) {
   const L = tidyOps(ops, CAKE_TIERS[K.layers.length]), no = cakeShort(state, K, L); if (no) return fail(no); const N = cakeUses(L), U = K.used || { icing: {}, tops: {} }, W = K.worth || { raw: 0, gain: 0, sc: 0, st: 0, n: 0 };
   const take = (want, get) => { for (let i = 0; i < state.inventory.slots.length && want > 0; i++) { const it = state.inventory.slots[i]; if (!get(it)) continue; const k = Math.min(want, it.qty), ic = it.kind === 'icing', p = ic ? it.raw : pilePrice(state, { species: it.species, q: it.q || 0 }); W.raw = r2(W.raw + p * k); W.gain = r2(W.gain + (ic ? it.gain : gainOn(p)) * k); W.sc = r2(W.sc + (ic ? it.sc : 1) * k); W.st = r2(W.st + (ic ? it.st : (it.q || 0) / 3) * k); W.n += k; removeFromSlot(state.inventory, i, k); want -= k; } };
   for (const c in N.icing) { take(N.icing[c] - (U.icing[c] || 0), it => isIcing(state, it, c)); U.icing[c] = Math.max(U.icing[c] || 0, N.icing[c]); } for (const k in N.tops) { take(N.tops[k] - (U.tops[k] || 0), it => isTop(state, it, k)); U.tops[k] = Math.max(U.tops[k] || 0, N.tops[k]); }
-  if (L.length || K.used) { K.used = U; K.worth = W; } K.ops = L; K.rev++; return { ok: true, msg: '', rev: K.rev };
+  if (L.length || K.used) { K.used = U; K.worth = W; } K.ops = L; K.rev++; return { ok: true, msg: '', rev: K.rev, used: K.used || null };
 }
 // the whole cake: what went in, and its grade: the layers count for two thirds of it, icing and toppings the rest
 export function cakeSum(K) {

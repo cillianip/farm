@@ -7,7 +7,7 @@ export const CONFIG = {
   render: (typeof localStorage !== 'undefined' && localStorage.getItem('farm-render')) || 'sharp',
   scale: (typeof localStorage !== 'undefined' && [3, 4].includes(+localStorage.getItem('farm-scale'))) ? +localStorage.getItem('farm-scale') : 4,
   screenEdge: 12,
-  build: 835,
+  build: 836,
   emoteMs: 2200,   // Build 310: how long an emote's bubble stays over the head                  // bump every build: a save from an older build is copied aside before it is upgraded
   layout: 8,                   // never bump: the game is public, so a map change must move old saves over in migrate(), not drop them            // px of margin around the near-fullscreen canvas
   world: { w: 64, h: 56, border: 3, chunk: 4, startChunks: 4 },   // tree border depth; 4×4 chunks; start with 2×2 chunks. Build 613 (Cillian: more land, not cheaper land): 8 rows more to the south, two rows of plots (CHUNK_RANGE in world.js); an older save gets the rows put in above the cave's (migrate)
@@ -446,6 +446,7 @@ export const CONFIG = {
       { id: 'breadline', name: 'Bread machines', need: { bread: 100 }, items: ['mixer', 'proofer', 'tunnel', 'vat'] }, { id: 'brewery', name: 'the brewery', title: 'Ale', need: { bread: 300 }, fee: 20000, items: ['mashtun', 'copper', 'hopseeds', 'cask'] },
       { id: 'soup', name: 'soup', title: 'Soup', need: { bread: 500 }, fee: 40000, items: ['tubs', 'blender'] },
       { id: 'soupline', name: 'Soup machines', need: { soup: 100 }, items: ['stockpot'] },
+      { id: 'cake', name: 'cakes', title: 'Cake', need: { bread: 100 }, people: 500, stall: true, fee: 75000, items: ['caketable', 'cakeboxes', 'caketins'] },
       { id: 'pie', name: 'pies', title: 'Pie', need: { soup: 500 }, fee: 100000, items: ['pieboxes'] },
       { id: 'pieline', name: 'Pie machines', need: { pie: 100 }, items: ['piefill'] }],
     // Build 301: the ladder raised (needs 48 to 100, 300 to 500; fees $6,000/$25,000/$60,000 to $10,000/$40,000/$100,000); Excellent needs a score of excellent.score and on average excellent.stars stars; jam's multiplier by grade; machineRest: how much of a cold rest a machine gives against a fridge   // Build 294
@@ -455,7 +456,7 @@ export const CONFIG = {
     // Build 294: pie. fill: crops' worth of filling a pie (a jar of jam is jarUnits); wet bands: under bands[0] wants a closed lid, under bands[1] vented, above a lattice; past soggy it soaks the pastry (soak: how fast); chopped is cutDrier drier; depth: one kind of filling is depth[0] as good, full at depth[1] kinds; heat: the oven it likes; a jar's gain share in it is jamShare
     pie: { fill: 3, jarUnits: 2, jamWet: 0.3, cutDrier: 0.05, bands: [0.5, 0.66], soggy: 0.8, soak: 3, depth: [0.88, 3], heat: 2, excellent: 0.95, mults: [0.8, 2, 4, 5.5, 7.5], jamShare: 0.3, grain: 2, garlic: 0.2, garlicSlope: 1.2, sugarMax: 12, soften: 0.6, watery: 0.88, wateryShare: 0.25, floral: 0.2, sharp: 0.4, dessert: 0.75, sharpShare: 0.2, vegGreen: 0.12, vegEarthy: 0.25, lidBake: { closed: 0.85, vented: 0.95, lattice: 1, open: 1.15 }, restLift: 0.06 }, pieboxes: { pack: 12, price: 6 },
     // Build 834: cakes, part one. perLayer: flour a tin; wants: how much of each to one flour (batter) or one block of butter (icing); perButter: what a block ices; strokes: how long it takes to mix; dyes: what a crop colours icing
-    cake: { perLayer: 4, extra: 36, sugarMax: 24, strokes: 4, heat: 2, table: { price: 5000 }, box: { pack: 6, price: 30 }, tops: { strawberry: 'Strawberries', blueberry: 'Blueberries', lavender: 'Lavender' }, mults: [0.8, 2, 4, 5.5, 7.5], tins: { price: 300, holds: 3 }, batter: { flour: 12, wants: { egg: [0.4, 0.65], butter: [0.2, 0.4], sugar: [0.8, 1.25], milk: [0, 0.3] } }, icing: { perButter: 2, wants: { sugar: [2.5, 4.5], milk: [0.2, 1] } },
+    cake: { perLayer: 4, extra: 36, sugarMax: 24, strokes: 4, heat: 2, table: { price: 5000 }, order: { people: 500, base: 2200, pow: 0.7, size: [0, 0.5, 1, 2.5], colour: 0.15, topping: 0.15, name: 0.1, tip: 0.15, late: [0, 0.03, 0.06], from: 12, mix: [0.5, 0.38, 0.12], fancy: 0.4, named: 0.45, first: [10, 90], most: 4, lose: 5 }, box: { pack: 6, price: 30 }, tops: { strawberry: 'Strawberries', blueberry: 'Blueberries', lavender: 'Lavender' }, mults: [0.8, 2, 4, 5.5, 7.5], tins: { price: 300, holds: 3 }, batter: { flour: 12, wants: { egg: [0.4, 0.65], butter: [0.2, 0.4], sugar: [0.8, 1.25], milk: [0, 0.3] } }, icing: { perButter: 2, wants: { sugar: [2.5, 4.5], milk: [0.2, 1] } },
       dyes: { beetroot: 'pink', saffron: 'yellow', carrot: 'orange', spinach: 'green', blueberry: 'lilac' },
       colours: { cream: { name: 'Cream', c: [40, 0.62, 0.9] }, pink: { name: 'Pink', c: [342, 0.62, 0.79] }, yellow: { name: 'Yellow', c: [45, 0.82, 0.72] }, orange: { name: 'Orange', c: [24, 0.8, 0.7] }, green: { name: 'Green', c: [92, 0.36, 0.68] }, lilac: { name: 'Lilac', c: [268, 0.42, 0.8] }, purple: { name: 'Purple', c: [262, 0.36, 0.42] } } },
     breadbags: { pack: 12, price: 4 }, salt: { pack: 12, price: 3, worth: 0.25 } },

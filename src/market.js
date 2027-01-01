@@ -2,6 +2,7 @@
 // there, at full price with no daily order and a tip on top; the other stalls sell seeds from elsewhere and hardware
 // on the spot. Pure rules; sim.js ticks it and game.js draws it. Nothing here touches the farm's tiles.
 import { placeHcart } from './hcart.js';   // Build 805
+import { dueCake, startCake, endCake, cakeComing } from './cakeorder.js';   // Build 836
 import { LOOKS, dueCaller, dueBuyer, startCaller, endCaller, callerTick } from './dealer.js';   // Build 761
 import { CONFIG } from './config.js';
 import { makeRng, hashString } from './rng.js';
@@ -135,7 +136,7 @@ export function depart(state, dest) {
 }
 // Build 226: a night spent at the market (you passed out there): the square starts a fresh day round you, the stall shut
 export function wakeHere(state) {
-  const m = ensureMarket(state); m.npcs = []; m.nextAt = null; m.haggle = m.caller = null; m.open = false;
+  const m = ensureMarket(state); m.npcs = []; m.nextAt = null; m.haggle = m.caller = m.cake = null; m.open = false;
   if (m.today.day !== dayOf(state)) closeDay(m, state), m.today = { day: dayOf(state), fee: 0, spent: 0, spentTrade: 0, sold: 0, money: 0, tips: 0, visitors: 0 };
 }
 // Build 289: shared: in co-op someone else is already at the market (arriving) or still there (leaving), so its day goes on
@@ -156,7 +157,7 @@ function arriveAt(state, dest, shared) {
     else { m.at = false; m.room = 'square'; const p = m.farmPos; if (p) { state.player.x = p.x; state.player.y = p.y; state.player.dir = p.dir; } }
     return;
   }
-  m.haggle = m.caller = null; m.open = false; m.room = 'square';   // Build 132: you open the stall yourself each visit; Build 138: you arrive in the square, not the cellar
+  m.haggle = m.caller = m.cake = null; m.open = false; m.room = 'square';   // Build 132: you open the stall yourself each visit; Build 138: you arrive in the square, not the cellar
   if (dest === 'market') { m.at = true; m.npcs = []; m.nextAt = null; m.lifetime.trips++; if (m.today.day !== dayOf(state)) closeDay(m, state), m.today = { day: dayOf(state), fee: 0, spent: 0, spentTrade: 0, sold: 0, money: 0, tips: 0, visitors: 0 }; state.player.x = MARKET.start.x; state.player.y = MARKET.start.y; state.player.dir = 'up'; }
   else { m.at = false; m.npcs = []; const p = m.farmPos; if (p) { state.player.x = p.x; state.player.y = p.y; state.player.dir = p.dir; } }
 }
@@ -203,6 +204,11 @@ function bringArt(state, o) {
   const m = state.market, L = LOOKS[o.look], n = spawnShopper(state, null); n.plan = ['yours']; n.art = o; n.lane = 0; n.qty = 1; if (L.variant != null) n.variant = L.variant;
   if (L.guard != null) { const g = spawnShopper(state, null); g.plan = ['yours']; g.lane = 0.5; g.x += 0.8; g.y += 0.6; g.variant = L.guard; g.guard = n.id; }
 }
+// Build 836: someone who wants a cake made, and someone come to collect theirs: they stand at the end of your counter till it shuts
+function bringCakes(state) {
+  const m = state.market, o = dueCake(state); if (o) { const n = spawnShopper(state, null); n.plan = ['yours']; n.cakeAsk = o; n.lane = 0; n.qty = 1; n.variant = o.look; }
+  for (const q of cakeComing(state)) { const n = spawnShopper(state, null); n.plan = ['cake']; n.cakeFor = q.id; n.lane = 0; n.variant = q.look; }
+}
 // one step toward a point; true when there
 function walkTo(n, [tx, ty], step) {
   const dx = tx - n.x, dy = ty - n.y, d = Math.hypot(dx, dy);
@@ -217,6 +223,7 @@ export const seatsOf = (all = false) => MARKET.seats.map((b, bi) => [b, bi]).fil
 function spotFor(state, key, taken) {
   const R = MARKET.ring;
   if (key === 'yours') return { at: R[1], ring: 1, face: 'up', mins: CONFIG.market.pauseMinutes, buy: true };
+  if (key === 'cake') { const at = [[12.6, 5.75], [8.7, 5.75], [12.6, 6.6], [8.7, 6.6]], used = new Set((state.market?.npcs || []).filter(q => q.cakeFor && q.spot).map(q => q.spot.k)), k = Math.max(0, at.findIndex((_, i) => !used.has(i))); return { at: [...at[k]], k, ring: 1, face: 'up', mins: 1e6 }; }   // Build 836
   if (key === 'seeds') return { at: [5, 6.5], via: [6.9, 6.6], ring: 0, face: 'up', mins: 3 };   // via: step in front first, clear of the stall's corner
   if (key === 'hardware') return { at: [17, 6.5], via: [14.7, 6.6], ring: 2, face: 'up', mins: 3 };
   if (key.startsWith('deco')) { const d = MARKET.deco[+key.slice(4)]; if (d.spot) return { ...d.spot, at: [...d.spot.at], face: 'up', mins: 3 }; return d.back ? { at: [d.x + 1, d.y - 0.6], ring: d.x < 11 ? 5 : 3, face: 'down', mins: 3 } : { at: [d.x + 1, d.y + 1.6], ring: d.x < 11 ? 5 : 3, face: 'up', mins: 3 }; }
@@ -233,7 +240,7 @@ export const seatTaken = state => { const set = new Set(); for (const n of state
 function nextErrand(state, n) {
   while (n.plan.length) {
     const key = n.plan.shift(), spot = spotFor(state, key, seatTaken(state)); if (!spot || (spot.buy && (n.shopped || !state.market.open))) continue;   // Build 132: a shut stall is not on anyone's list
-    if (!spot.seat) { const k = (n.id % 3) - 1; spot.at = [spot.at[0] + k * 0.55, spot.at[1] + (n.id % 2) * 0.25]; }   // side by side, not on top of each other
+    if (!spot.seat && key !== 'cake') { const k = (n.id % 3) - 1; spot.at = [spot.at[0] + k * 0.55, spot.at[1] + (n.id % 2) * 0.25]; }   // side by side, not on top of each other
     n.spot = spot; n.route = [...ringPathOf(n, spot.ring), ...(spot.via ? [spot.via] : []), spot.at]; n.phase = 'walk'; return;
   }
   n.spot = null; n.route = [...ringPathOf(n, 4), [MARKET.entry[0] + (n.lane || 0) * 0.6, MARKET.entry[1]], [MARKET.spawn[0] + (n.lane || 0) * 0.6, MARKET.spawn[1]]]; n.phase = 'out';   // home, by the gate
@@ -242,11 +249,12 @@ function nextErrand(state, n) {
 // it is settled; they talk to nobody else meanwhile. `folk`: who is at the market now (the game says, each tick)
 export const meAt = state => state.actorSlot ?? 0;
 const folkOf = m => m.folk?.length ? m.folk : [0];
-export const talking = (m, k) => (m.caller?.by ?? -1) === k ? 'caller' : (m.haggle?.by ?? -1) === k ? 'haggle' : null;
+export const talking = (m, k) => (m.cake?.by ?? -1) === k ? 'cake' : (m.caller?.by ?? -1) === k ? 'caller' : (m.haggle?.by ?? -1) === k ? 'haggle' : null;
 export const someoneFree = state => { const m = ensureMarket(state); return folkOf(m).some(k => !talking(m, k)); };
 function talkTick(state) {
   const m = state.market, now = state.minutes, F = folkOf(m), c = m.caller, h = m.haggle;
   if (c?.by != null) { if (!F.includes(c.by)) c.by = null; c.until = now + CONFIG.art.deal.wait; }   /* talked to, they wait as long as it takes: looking a picture up is slow */
+  { const q = m.cake; if (q?.by != null) { if (!F.includes(q.by)) q.by = null; q.until = now + CONFIG.art.deal.wait; } }   // Build 836
   if (h?.by != null && !F.includes(h.by)) { h.by = null; h.until = now + CONFIG.market.sell.waitMinutes; }
   if (h && h.by == null && !someoneFree(state)) h.until = Math.max(h.until, now + CONFIG.market.sell.waitMinutes);   /* nobody free to answer: they stand and wait */
 }
@@ -259,7 +267,8 @@ export function marketTick(state, dtMinutes) {
     if (now >= m.nextAt) { spawnShopper(state); const r = makeRng(state.seed ^ hashString('next' + m.count)); m.nextAt = now + r.range(C.arrivalMinutes[0], C.arrivalMinutes[1]) / k; }
   } else m.nextAt = null;
   talkTick(state);
-  { const o = marketOpen(state) && (dueCaller(state) || dueBuyer(state)); if (o) bringArt(state, o); } callerTick(state);   // Build 761
+  if (m.cake && (now >= m.cake.until || !m.npcs.some(n => n.id === m.cake.npc))) endCake(state, 'walk', '"I can\'t wait all day."'); if (marketOpen(state)) bringCakes(state);   // Build 836
+  { const o = marketOpen(state) && !m.cake && !m.npcs.some(n => n.cakeAsk) && (dueCaller(state) || dueBuyer(state)); if (o) bringArt(state, o); } callerTick(state);   // Build 761
   if (m.haggle && (now >= m.haggle.until || !haggler(state))) endHaggle(state, haggler(state), 'walk', '"Never mind."');   // Build 131: they waited long enough
   if (m.haggle && !m.counter.slots.some(it => it && itemKey(it) === m.haggle.key)) endHaggle(state, haggler(state), 'walk', '"Oh, it\'s gone."');   // Build 182: taken back: no more bargaining over it
   const keep = [];
@@ -271,13 +280,13 @@ export function marketTick(state, dtMinutes) {
       if (n.route.length && walkTo(n, n.route[0], step)) n.route.shift();
       if (!n.route.length) {
         if (n.phase === 'out') continue;   // through the gate and gone
-        n.phase = 'do'; n.t = 0; n.dir = n.spot.face; if (n.spot.buy) { n.shopped = true; if (n.art && m.open && !m.caller) startCaller(state, n); else if (n.guard == null) buy(state, n); }
+        n.phase = 'do'; n.t = 0; n.dir = n.spot.face; if (n.cakeFor) n.bubble = { kind: 'cake' }; if (n.spot.buy) { n.shopped = true; if (n.cakeAsk && m.open && !m.cake) startCake(state, n); else if (n.art && m.open && !m.caller) startCaller(state, n); else if (n.guard == null) buy(state, n); }
       }
     }
     else if (n.phase === 'do') {
-      if (m.haggle?.npc === n.id || m.caller?.npc === n.id || (n.guard != null && m.npcs.some(q => q.id === n.guard && q.phase !== 'out'))) { keep.push(n); continue; }   // Build 131: bargaining: they wait for your answer
+      if (m.haggle?.npc === n.id || m.caller?.npc === n.id || m.cake?.npc === n.id || (n.guard != null && m.npcs.some(q => q.id === n.guard && q.phase !== 'out'))) { keep.push(n); continue; }   // Build 131: bargaining: they wait for your answer
       n.t += dtMinutes;
-      if (n.t >= n.spot.mins) { n.bubble = null; const sp = n.spot; n.ri = sp.ring; nextErrand(state, n); n.route.unshift(lanePt(n, sp.ring)); if (sp.via) n.route.unshift(sp.via); }   // back to the round first (off the bench first), so nobody cuts a stall's corner
+      if (n.t >= n.spot.mins || (n.spot.k != null && !n.cakeFor)) { n.bubble = null; const sp = n.spot; n.ri = sp.ring; nextErrand(state, n); n.route.unshift(lanePt(n, sp.ring)); if (sp.via) n.route.unshift(sp.via); }   // back to the round first (off the bench first), so nobody cuts a stall's corner
     }
     keep.push(n);
   }
@@ -368,7 +377,7 @@ export const ledgerRows = state => { const m = ensureMarket(state); return [...(
 export const STALL_LOCKED = () => `Your stall needs a licence first: order one from the catalogue at the DELIVERY sign (${formatMoney(CONFIG.unlocks.stall)}). Buying here needs none`;
 export function setOpen(state, open) { const m = ensureMarket(state); if (!m.at) return fail('You are not at the market'); if (open && !state.unlocks?.stall) return fail(STALL_LOCKED());
   if (open && !m.open && !feePaid(state)) { const fee = pitchFee(state); if (state.money < fee) return fail(`The pitch costs ${formatMoney(fee)} today`); state.money = r2(state.money - fee); m.today.fee = r2((m.today.fee || 0) + fee); m.today.feeDay = dayOf(state); }
-  m.open = !!open; if (!open && m.haggle) endHaggle(state, haggler(state), 'walk', '"Oh, you\'re shutting."'); if (!open && m.caller) endCaller(state, 'no', '"Oh, you\'re shutting."'); return { ok: true, msg: '' }; }
+  m.open = !!open; if (!open && m.haggle) endHaggle(state, haggler(state), 'walk', '"Oh, you\'re shutting."'); if (!open && m.cake) endCake(state, 'walk', '"Oh, you\'re shutting."'); if (!open && m.caller) endCaller(state, 'no', '"Oh, you\'re shutting."'); return { ok: true, msg: '' }; }
 function buy(state, n) {
   const m = state.market, C = CONFIG.market, S = C.sell, r = makeRng(state.seed ^ hashString('buy' + n.id));
   const stacks = m.counter.slots.map((it, i) => ({ it, i })).filter(s => s.it && sellable(s.it) && !(m.haggle && itemKey(s.it) === m.haggle.key));   // Build 182: what someone is bargaining over is theirs till they settle
