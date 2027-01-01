@@ -5,6 +5,7 @@
 // bread takes more steps than jam, so each grade pays more.
 import { sugAdd, sugarHeat, sugarLift, sugarRaw, sugarCooked, sugarLead, grabSugar, giveSugar } from './sugar.js';   /* 796 */
 import { masteryMult, masteryTier } from './ladder.js';   /* Build 612: mastery */
+import { isCakeTray, tinOut, layersOut } from './cake.js';   /* Build 834 */
 import { CONFIG } from './config.js';
 import { tileAt } from './world.js';
 import { addItem, removeFromSlot, hasRoom } from './items.js';
@@ -239,9 +240,9 @@ export const bowlTiles = state => objTiles(state, 'bowl');
 export const doughIn = o => sum(o?.flour);
 const mixing = o => !(o.knead > 0);
 const bowlAt = (state, x, y) => { const o = tileAt(state.world, x, y)?.obj; return o?.kind === 'bowl' ? o : null; };
-export function setShape(state, x, y, shape) { const o = bowlAt(state, x, y); if (!o || !BREADS[shape]) return fail(''); o.shape = shape; return { ok: true, msg: '' }; }
+export function setShape(state, x, y, shape) { const o = bowlAt(state, x, y); if (!o || !BREADS[shape]) return fail(''); if (o.mix && !(o.mix.stir || o.mix.flour?.length || o.mix.extra?.length || o.mix.sugar)) delete o.mix; if (o.mix) return fail('Take out what is in the bowl first'); o.shape = shape; return { ok: true, msg: '' }; }
 // flour from a pocket; a fresh crop goes in as something in the dough
-export function addToBowl(state, x, y, slotIndex, n = Infinity) {
+export function addToBowl(state, x, y, slotIndex, n = Infinity) { if (bowlAt(state, x, y)?.mix) return fail('The bowl is set for cake');
   const o = bowlAt(state, x, y), it = state.inventory.slots[slotIndex], BW = K().bowl; if (!o) return fail(''); if (!mixing(o)) return fail('It is kneaded: what is in stays in');
   if (it?.kind === 'flour') { const room = BW.flour - sum(o.flour); if (room <= 0) return fail(`The bowl holds ${BW.flour} flour`); const k = Math.min(n, it.qty, room); put(o.flour = o.flour || [], it, k, state.minutes); removeFromSlot(state.inventory, slotIndex, k); return { ok: true, msg: '', float: `+${k} flour` }; }
   { const no = meatRefusal(it, false); if (no) return fail(no); }   // Build 355
@@ -305,12 +306,12 @@ export function trayIn(state, x, y, slotIndex) {
 }
 // Build 394: an egg beaten and brushed over the dough (or the pie) in the oven before it bakes: a glossy golden crust
 export function eggWash(state, x, y, slotIndex = null) {
-  const o = tileAt(state.world, x, y)?.obj; if (o?.kind !== 'oven' || !o.tray) return fail('A tray in the oven first'); if (o.tray.baked > 0) return fail('Too late: it is baking'); if (o.tray.wash) return fail('Washed already');
+  const o = tileAt(state.world, x, y)?.obj; if (o?.kind !== 'oven' || !o.tray) return fail('A tray in the oven first'); if (o.tray.baked > 0) return fail('Too late: it is baking'); if (o.tray.wash) return fail('Washed already'); if (isCakeTray(o.tray)) return fail('Cake wants no egg wash');
   const i = slotIndex != null && state.inventory.slots[slotIndex]?.kind === 'egg' ? slotIndex : state.inventory.slots.findIndex(it => it?.kind === 'egg'); if (i < 0) return fail('An egg from the coop');
   removeFromSlot(state.inventory, i, 1); o.tray.wash = 1; return { ok: true, msg: '', float: 'Egg wash' };
 }
 export function trayOut(state, x, y) {
-  const o = tileAt(state.world, x, y)?.obj; if (o?.kind !== 'oven' || !o.tray) return fail(''); if (o.tray.baked > 0) return fail('It is baking: take the bread out instead'); const J = o.tray.pie ? judgePie(state, o.tray) : judgeBread(state, o.tray);
+  const o = tileAt(state.world, x, y)?.obj; if (o?.kind !== 'oven' || !o.tray) return fail(''); if (o.tray.baked > 0) return fail('It is baking: take the bread out instead'); if (isCakeTray(o.tray)) return tinOut(state, o); const J = o.tray.pie ? judgePie(state, o.tray) : judgeBread(state, o.tray);
   const { baked, bakeMins, heatMins, ...d } = o.tray; if (addItem(state.inventory, { kind: 'tray', name: J.name, dough: d, tint: mixTint(state, d.flour), qty: 1 })) return fail('No pocket free'); o.tray = null; return { ok: true, msg: '' };
 }
 export function setOven(state, x, y, h) { const o = tileAt(state.world, x, y)?.obj; if (o?.kind !== 'oven' || !(h >= 0 && h < K().oven.heats.length)) return fail(''); if (h && !o.tray) return fail('Put a tray in first'); if (h && o.burnt) return fail('Scrape it out first'); o.heat = h; state.lineRev = (state.lineRev || 0) + 1; return { ok: true, msg: '' }; }
@@ -325,7 +326,7 @@ export function noteBread(state, J, d, colours, from, auto = false) {
 }
 export function breadOut(state, x, y) {
   const o = tileAt(state.world, x, y)?.obj; if (o?.kind !== 'oven' || !o.tray) return fail('Nothing in it'); if (o.burnt) return fail('Burnt: scrape it out'); if (!(o.tray.baked > 0)) return fail('It hasn\'t baked yet: turn the heat on');
-  const d = o.tray; if (d.pie) return pieOut(state, o, d);   // Build 294
+  const d = o.tray; if (isCakeTray(d)) return layersOut(state, o); if (d.pie) return pieOut(state, o, d);   // Build 294
   const J = judgeBread(state, d); o.heat = 0; o.tray = null; state.lineRev = (state.lineRev || 0) + 1;
   o.ready = { ...bite(J), dish: d.shape, name: J.name, grade: J.grade, each: J.each, raw: J.bags ? r2(J.raw / J.bags) : 0, bags: J.bags, made: state.minutes, note: J.note, colours: breadColours(state, d), from: lead(d.flour).concat(lead(d.extra)).map(it => it.species) };
   noteBread(state, J, d, o.ready.colours, o.ready.from);

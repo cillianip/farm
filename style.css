@@ -1461,3 +1461,5 @@ html, body { overscroll-behavior: none; touch-action: manipulation; -webkit-text
 .big .tr-hist small { font-size: 18px; line-height: 1; } .big .tr-bars em, .big .tr-bars b { font-size: 16px; line-height: 1; } .big .tr-bars em { top: -16px; } .big .tr-bars b { bottom: -17px; } .big .tr-bars { margin: 18px 0; } .big .tr-cert-top { font-size: 22px; line-height: 1; } .big .tr-cert-top span { font-size: 18px; } .big .tr-cert-foot { font-size: 16px; line-height: 1; }
 #panel-box.big[data-key="treasury"] .coop-tabs { margin: 8px 0; } #panel-box.big[data-key="treasury"] .coop-tabs button, .big .ex-tabs button { font: 18px/1 VT323, monospace; padding: 2px 12px; } .big .tr-certs { gap: 5px; } .big .ex-orders { border-top: 0; padding-top: 0; } .big .ex-orders .pc-sec { margin: 0 0 4px; } .big .ex-news { margin-top: 0; }
 #panel-box[data-key="treasury"] #panel-close { border-color: #f0d470; color: #f0d470; }
+
+.mix-dot { display: inline-block; width: 12px; height: 12px; margin-right: 6px; border: 2px solid #6b4a2b; vertical-align: -2px; }
